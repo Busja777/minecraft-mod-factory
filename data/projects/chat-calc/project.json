@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "ChatCalc-1.2.zip",
+      "changelog": "## Chat Calc 1.2\n\n- **History**: Chat Calc remembers your last 10 results, for all characters of your account and across logins and `/reload`.\n- `/calc history` lists them in your own chat window, newest at the bottom, each with the sum you typed and its answer.\n- `ans` stands for the last result in a new sum: `/calc 12g 50s * 3`, then `/calc ans / 4` or `/calc ans - 7g 50s`. A gold result stays gold, a plain number stays a plain number, and the exact value is kept, so `/calc 10g / 3` followed by `/calc ans * 3` gives 10g again. Before the first result, `ans` tells you there is nothing to use yet.\n- `/calc clear` deletes the history.\n- Only answers are remembered, not failed sums or the help. Nothing is sent to other players, and every sum from 1.1 works as before.\n- The new messages are in German on a German client; `history`, `clear` and `ans` are typed in English in every language, like `/calc help`.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

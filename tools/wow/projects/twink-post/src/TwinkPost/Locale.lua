@@ -33,6 +33,16 @@ T.deDE = {
   ["You cannot forget the character you are playing."] = "Den Charakter, den du gerade spielst, kannst du nicht vergessen.",
   ["Several characters are called %s. Use Name-Realm."] = "Mehrere Charaktere heißen %s. Gib Name-Realm an.",
   ["No character called %s."] = "Kein Charakter heißt %s.",
+  -- favourites (1.2)
+  ["Favourites come first. Mark one with /twinkpost fav Name."] = "Favoriten stehen ganz oben. Markiere einen mit /twinkpost fav Name.",
+  ["/twinkpost fav Name marks or unmarks a favourite, /twinkpost unfav Name unmarks one. Favourites come first in the menu at the mailbox."] =
+    "/twinkpost fav Name markiert einen Favoriten oder nimmt die Markierung zurück, /twinkpost unfav Name nimmt sie zurück. Favoriten stehen am Briefkasten ganz oben in der Auswahl.",
+  ["%s is now a favourite and comes first in the menu at the mailbox."] = "%s ist jetzt ein Favorit und steht am Briefkasten ganz oben in der Auswahl.",
+  ["%s is no longer a favourite."] = "%s ist kein Favorit mehr.",
+  ["%s is already a favourite."] = "%s ist schon ein Favorit.",
+  ["%s is not a favourite."] = "%s ist kein Favorit.",
+  ["Favourites: %s"] = "Favoriten: %s",
+  ["No favourites yet."] = "Noch keine Favoriten.",
   -- help
   ["/twinkpost lists your characters, /twinkpost forget Name or Name-Realm removes one. At a mailbox, the button next to the recipient box on the Send Mail tab fills in one of them."] =
     "/twinkpost zeigt deine Charaktere, /twinkpost forget Name oder Name-Realm entfernt einen. Am Briefkasten trägt die Schaltfläche neben dem Empfängerfeld beim Verschicken von Post einen davon ein.",

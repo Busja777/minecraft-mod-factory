@@ -109,6 +109,10 @@ test("addon defines only its own globals", function(wow)
   wow.slash("/tp forget Lumi")
   wow.slash("/tp forget Nobody")
   wow.slash("/tp what")
+  wow.slash("/tp fav Grok")
+  wow.slash("/tp fav")
+  wow.slash("/tp unfav Grok")
+  ns.button:Click()
   local allowed = { TwinkPostDB = true, SLASH_TWINKPOST1 = true, SLASH_TWINKPOST2 = true }
   for k in pairs(_G) do
     if not mine[k] and not allowed[k] then error("unexpected global " .. tostring(k)) end
@@ -389,7 +393,8 @@ local function commands(text)
   for cmd, rest in text:gmatch("(/t%a*)([^,%.%(%)]*)") do
     if cmd == "/twinkpost" or cmd == "/tp" then
       local word = rest:match("^ (%a+)")
-      out[#out + 1] = (word == "forget" or word == "list") and (cmd .. " " .. word) or cmd
+      local known = word == "forget" or word == "list" or word == "fav" or word == "unfav"
+      out[#out + 1] = known and (cmd .. " " .. word) or cmd
     end
   end
   return table.concat(out, ", ")
@@ -461,7 +466,7 @@ test("German texts keep every placeholder and command of the English text, in or
     eq(commands(text), commands(key), "the commands stay: " .. key)
     eq(text:find("|", 1, true), nil, "no | in a German text: " .. key)
   end
-  eq(n, 10, "every text on screen has its German one")
+  eq(n, 18, "every text on screen has its German one")
   eq(commands("/twinkpost lists, /twinkpost forget Name removes, /tp list."), "/twinkpost, /twinkpost forget, /tp list")
 end)
 
@@ -472,4 +477,228 @@ test("an English client keeps the English texts", function(wow)
   eq(wow.chat[1], PREFIX .. "No character called Nobody.")
   ns.button.scripts.OnEnter(ns.button)
   eq(wow.tooltip.lines[2], "Click to pick one of your characters as the recipient.")
+end)
+
+-- 1.2: favourites ---------------------------------------------------------------------------------------
+
+local STAR = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:0|t "
+
+local function copy(t)
+  if type(t) ~= "table" then return t end
+  local out = {}
+  for k, v in pairs(t) do out[k] = copy(v) end
+  return out
+end
+
+test("core: favourites are marked, unmarked and toggled", function(wow)
+  local ns = boot(wow)
+  local chars = account().chars
+  eq(ns.SetFavorite(chars, "Grok", true), "added")
+  eq(chars["Grok-Silvermoon"].favorite, true)
+  local result, key = ns.SetFavorite(chars, "Grok", true)
+  eq(result, "already")
+  eq(key, "Grok-Silvermoon")
+  eq(ns.SetFavorite(chars, "Grok", false), "removed")
+  eq(chars["Grok-Silvermoon"].favorite, nil, "unmarked leaves no flag behind")
+  eq(ns.SetFavorite(chars, "Grok", false), "notfavorite")
+  eq(ns.SetFavorite(chars, "Grok"), "added", "toggle on")
+  eq(ns.SetFavorite(chars, "Grok"), "removed", "toggle off")
+  eq(chars["Grok-Silvermoon"].favorite, nil)
+  ns.SetFavorite(chars, "Lumi")
+  ns.SetFavorite(chars, "Ash")
+  eq(table.concat(ns.Favorites(chars), ","), "Ash-Argent Dawn,Lumi-Silvermoon")
+  eq(#ns.Favorites(nil), 0)
+end)
+
+test("core: favourites by name ignore case, unknown and ambiguous names change nothing", function(wow)
+  local ns = boot(wow)
+  local chars = account().chars
+  chars["Brakk-Argent Dawn"] = char("Brakk", "Argent Dawn", "WARRIOR", 10, "Alliance")
+  local result, key = ns.SetFavorite(chars, "lUMI")
+  eq(result, "added")
+  eq(key, "Lumi-Silvermoon", "the key as the game wrote it")
+  eq(select(2, ns.SetFavorite(chars, "ash-argent dawn")), "Ash-Argent Dawn", "Name-Realm with spaces")
+  eq(select(2, ns.SetFavorite(chars, "ASH-ArgentDawn")), "Ash-Argent Dawn", "Name-Realm as in the recipient box")
+  eq(ns.SetFavorite(chars, "Brakk"), "several")
+  eq(ns.SetFavorite(chars, "Brakk", false), "several")
+  eq(chars["Brakk-Silvermoon"].favorite, nil)
+  eq(chars["Brakk-Argent Dawn"].favorite, nil)
+  eq(ns.SetFavorite(chars, "brakk-argentdawn"), "added")
+  eq(ns.SetFavorite(chars, "Nobody"), "missing")
+  eq(ns.SetFavorite(chars, ""), "missing")
+  eq(ns.SetFavorite(chars, { secret = true }), "missing", "a secret name")
+  eq(ns.SetFavorite(nil, "Lumi"), "missing")
+  eq(table.concat(ns.Favorites(chars), ","), "Brakk-Argent Dawn,Lumi-Silvermoon")
+end)
+
+test("core: favourites come first, then own faction, then by name", function(wow)
+  local ns = boot(wow)
+  local chars = account().chars
+  eq(names(ns.Candidates(chars, "Yubi-Silvermoon", "Silvermoon", { "ArgentDawn" }, "Alliance")),
+    "Ash-ArgentDawn,Brakk,Lumi,Grok", "without favourites as in 1.1")
+  chars["Grok-Silvermoon"].favorite = true
+  chars["Lumi-Silvermoon"].favorite = true
+  local list = ns.Candidates(chars, "Yubi-Silvermoon", "Silvermoon", { "ArgentDawn" }, "Alliance")
+  eq(names(list), "Lumi,Grok,Ash-ArgentDawn,Brakk", "a favourite of the other faction still comes before the rest")
+  eq(list[1].favorite, true)
+  eq(list[3].favorite, false)
+  chars["Far-Kazzak"].favorite = true
+  chars["Bao-Silvermoon"].favorite = true
+  eq(names(ns.Candidates(chars, "Yubi-Silvermoon", "Silvermoon", { "ArgentDawn" }, "Alliance")),
+    "Lumi,Grok,Ash-ArgentDawn,Brakk", "a favourite that cannot get mail from here stays out")
+  eq(#ns.Candidates(chars, "Yubi-Silvermoon", "Silvermoon", {}, "Neutral"), 0, "and a Pandaren still sends nothing")
+end)
+
+test("core: a favourite gets a star in its label", function(wow)
+  local ns = boot(wow)
+  local c = { name = "Grok", realm = "Silvermoon", realmKey = "Silvermoon", level = 80, faction = "Horde", favorite = true }
+  eq(ns.Label(c, "Silvermoon", "Horde"), STAR .. "Grok  |cff9d9d9dLevel 80|r")
+  c.favorite = false
+  eq(ns.Label(c, "Silvermoon", "Horde"), "Grok  |cff9d9d9dLevel 80|r")
+end)
+
+test("the menu lists favourites first, with a star, and a click only fills the box", function(wow)
+  local ns, w = boot(wow, { saved = account(), realms = { "ArgentDawn" } })
+  wow.slash("/tp fav ash")
+  wow.slash("/tp fav Grok")
+  ns.button:Click()
+  local items = w.lastMenu()
+  eq(#items, 4)
+  eq(items[1].text, STAR .. "|cff3fc7ebAsh|r  |cff9d9d9dLevel 45, Argent Dawn|r")
+  eq(items[2].text, STAR .. "Grok  |cff9d9d9dLevel 80, Horde|r")
+  eq(items[3].text, "|cffc69b6dBrakk|r  |cff9d9d9dLevel 70|r")
+  items[1].callback()
+  eq(SendMailNameEditBox:GetText(), "Ash-ArgentDawn", "a connected realm is written Name-Realm")
+  items[2].callback()
+  eq(SendMailNameEditBox:GetText(), "Grok")
+  eq(#w.sent, 0, "nothing is sent")
+end)
+
+test("without the game's menu system the chat list puts favourites first too", function(wow)
+  local ns = boot(wow, { saved = account(), menu = false })
+  wow.slash("/tp fav Grok")
+  wow.chat = {}
+  ns.OpenMenu(ns.button)
+  eq(#wow.chat, 3)
+  eq(wow.chat[1], "  " .. STAR .. "Grok  |cff9d9d9dLevel 80, Horde|r")
+end)
+
+test("/tp fav and /tp unfav answer in chat", function(wow)
+  local saved = account()
+  saved.chars["Brakk-Argent Dawn"] = char("Brakk", "Argent Dawn", "WARRIOR", 10, "Alliance")
+  boot(wow, { saved = saved })
+  wow.slash("/tp fav")
+  eq(wow.chat[1], PREFIX .. "No favourites yet.")
+  wow.slash("/tp fav grok")
+  eq(wow.chat[2], PREFIX .. "Grok-Silvermoon is now a favourite and comes first in the menu at the mailbox.")
+  wow.slash("/twinkpost FAV Lumi-Silvermoon")
+  eq(wow.chat[3], PREFIX .. "Lumi-Silvermoon is now a favourite and comes first in the menu at the mailbox.")
+  wow.slash("/tp fav")
+  eq(wow.chat[4], PREFIX .. "Favourites: Grok-Silvermoon, Lumi-Silvermoon")
+  wow.slash("/tp fav Lumi")
+  eq(wow.chat[5], PREFIX .. "Lumi-Silvermoon is no longer a favourite.", "fav again unmarks")
+  wow.slash("/tp unfav Grok")
+  eq(wow.chat[6], PREFIX .. "Grok-Silvermoon is no longer a favourite.")
+  wow.slash("/tp unfav Grok")
+  eq(wow.chat[7], PREFIX .. "Grok-Silvermoon is not a favourite.")
+  wow.slash("/tp fav Brakk")
+  eq(wow.chat[8], PREFIX .. "Several characters are called Brakk. Use Name-Realm.")
+  wow.slash("/tp fav Nobody")
+  eq(wow.chat[9], PREFIX .. "No character called Nobody.")
+  wow.slash("/tp favourite Ash")
+  eq(wow.chat[10], PREFIX .. "Ash-Argent Dawn is now a favourite and comes first in the menu at the mailbox.")
+  wow.slash("/tp unfav")
+  eq(wow.chat[11]:find("/twinkpost lists", 1, true) ~= nil, true, "unfav without a name shows the help")
+  eq(TwinkPostDB.chars["Ash-Argent Dawn"].favorite, true)
+  eq(TwinkPostDB.chars["Grok-Silvermoon"].favorite, nil)
+  eq(TwinkPostDB.chars["Lumi-Silvermoon"].favorite, nil)
+end)
+
+test("/twinkpost marks favourites with a star and explains fav before the help", function(wow)
+  boot(wow, { saved = account() })
+  wow.slash("/tp fav Ash")
+  wow.chat = {}
+  wow.slash("/twinkpost")
+  eq(wow.chat[1], PREFIX .. "Known characters: 7")
+  eq(wow.chat[2], "  " .. STAR .. "|cff3fc7ebAsh|r - Argent Dawn, Level 45, Alliance")
+  eq(wow.chat[3], "  Far - Kazzak, Level 80, Alliance", "the 1.1 order: by realm, then name")
+  eq(wow.chat[#wow.chat - 1], PREFIX .. "/twinkpost fav Name marks or unmarks a favourite, /twinkpost unfav Name unmarks one. Favourites come first in the menu at the mailbox.")
+  eq(wow.chat[#wow.chat]:find("/twinkpost forget", 1, true) ~= nil, true, "the 1.1 help stays the last line")
+end)
+
+test("the button's tooltip names the favourites", function(wow)
+  local ns = boot(wow, { saved = account() })
+  ns.button.scripts.OnEnter(ns.button)
+  eq(wow.tooltip.lines[2], "Click to pick one of your characters as the recipient.")
+  eq(wow.tooltip.lines[3], "Favourites come first. Mark one with /twinkpost fav Name.")
+end)
+
+test("favourites are saved per account and survive a reload and a relog", function(wow)
+  local ns, w = boot(wow, { saved = account() })
+  wow.slash("/tp fav Grok")
+  wow.fire("PLAYER_LEVEL_UP", 81)
+  wow.fire("MAIL_SHOW")
+  eq(TwinkPostDB.chars["Grok-Silvermoon"].favorite, true)
+  -- the next login, on another character of the same account
+  local saved = copy(TwinkPostDB)
+  TwinkPostDB = nil
+  ns, w = boot(wow, { saved = saved, player = "Brakk", class = "WARRIOR" })
+  eq(ns.me, "Brakk-Silvermoon")
+  eq(TwinkPostDB.chars["Grok-Silvermoon"].favorite, true, "kept through PrepareDB")
+  eq(names(ns.CurrentCandidates()), "Grok,Lumi,Yubi")
+  -- Grok logs in himself: recording him keeps the flag
+  saved = copy(TwinkPostDB)
+  TwinkPostDB = nil
+  ns = boot(wow, { saved = saved, player = "Grok", class = "SHAMAN", faction = "Horde" })
+  eq(TwinkPostDB.chars["Grok-Silvermoon"].favorite, true)
+  eq(TwinkPostDB.chars["Grok-Silvermoon"].faction, "Horde")
+end)
+
+test("1.1 saved data: no favourites, everything kept, broken flags dropped", function(wow)
+  local saved = account()
+  saved.chars["Lumi-Silvermoon"].favorite = "yes"
+  saved.chars["Brakk-Silvermoon"].favorite = 1
+  local ns = boot(wow, { saved = saved })
+  eq(TwinkPostDB.version, 1, "the format is unchanged, the flag is only added")
+  local count = 0
+  for _ in pairs(TwinkPostDB.chars) do count = count + 1 end
+  eq(count, 7)
+  eq(TwinkPostDB.chars["Lumi-Silvermoon"].favorite, nil)
+  eq(TwinkPostDB.chars["Brakk-Silvermoon"].favorite, nil)
+  eq(#ns.Favorites(TwinkPostDB.chars), 0)
+  eq(names(ns.CurrentCandidates()), "Brakk,Lumi,Grok", "the 1.1 order")
+  local db = ns.PrepareDB({ version = 1, chars = { ["A-Silvermoon"] = { name = "A", realm = "Silvermoon", favorite = true } } })
+  eq(db.chars["A-Silvermoon"].favorite, true)
+end)
+
+test("a forgotten favourite is gone, also from the favourites", function(wow)
+  boot(wow, { saved = account() })
+  wow.slash("/tp fav Grok")
+  wow.slash("/tp forget Grok")
+  wow.chat = {}
+  wow.slash("/tp fav")
+  eq(wow.chat[1], PREFIX .. "No favourites yet.")
+end)
+
+test("German client: favourites in German, names and commands unchanged", function(wow)
+  local ns, w = german(wow, { saved = account() })
+  wow.slash("/tp fav")
+  eq(wow.chat[1], PREFIX .. "Noch keine Favoriten.")
+  wow.slash("/tp fav Grok")
+  eq(wow.chat[2], PREFIX .. "Grok-Silvermoon ist jetzt ein Favorit und steht am Briefkasten ganz oben in der Auswahl.")
+  wow.slash("/tp fav Grok")
+  eq(wow.chat[3], PREFIX .. "Grok-Silvermoon ist kein Favorit mehr.")
+  wow.slash("/tp unfav Grok")
+  eq(wow.chat[4], PREFIX .. "Grok-Silvermoon ist kein Favorit.")
+  wow.slash("/tp fav Lumi")
+  wow.slash("/tp fav")
+  eq(wow.chat[6], PREFIX .. "Favoriten: Lumi-Silvermoon")
+  ns.button.scripts.OnEnter(ns.button)
+  eq(wow.tooltip.lines[3], "Favoriten stehen ganz oben. Markiere einen mit /twinkpost fav Name.")
+  ns.button:Click()
+  eq(w.lastMenu()[1].text, STAR .. "Lumi  |cff9d9d9dStufe 12|r")
+  wow.chat = {}
+  wow.slash("/twinkpost")
+  eq(wow.chat[#wow.chat - 1], PREFIX .. "/twinkpost fav Name markiert einen Favoriten oder nimmt die Markierung zurück, /twinkpost unfav Name nimmt sie zurück. Favoriten stehen am Briefkasten ganz oben in der Auswahl.")
+  eq(#w.sent, 0)
 end)

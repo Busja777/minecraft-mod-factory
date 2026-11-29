@@ -48,6 +48,7 @@ local function onEnter(self)
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
   GameTooltip:AddLine(L["Twink Post"])
   GameTooltip:AddLine(L["Click to pick one of your characters as the recipient."], 1, 1, 1)
+  GameTooltip:AddLine(L["Favourites come first. Mark one with /twinkpost fav Name."], 1, 1, 1, true)
   GameTooltip:Show()
 end
 

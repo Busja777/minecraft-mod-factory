@@ -11,7 +11,8 @@ local _, ns = ...
 -- (GOLD_AMOUNT "%d Gold", SILVER_AMOUNT "%d Silber", COPPER_AMOUNT "%d Kupfer").
 -- Numbers keep the decimal point in every language (1.5, 1,250.5): the calculator reads "1,5" as no
 -- number, so the German texts say so.
--- Slash commands stay English: players type them as they are (/calc, /chatcalc, /calc help).
+-- Slash commands stay English: players type them as they are (/calc, /chatcalc, /calc help,
+-- /calc history, /calc clear), and so does the word ans for the last result.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -48,6 +49,12 @@ T.deDE = {
   ["An operator is missing before \"%s\"."] = "Vor „%s“ fehlt ein Rechenzeichen.",
   ["That is too long: at most %d characters."] = "Das ist zu lang: höchstens %d Zeichen.",
   ["That could not be calculated."] = "Das ließ sich nicht berechnen.",
+  -- 1.2: the history and "ans" (the word stays English, like the slash commands)
+  ["There is no earlier result for \"%s\" yet."] = "Für „%s“ gibt es noch kein früheres Ergebnis. Rechne zuerst etwas aus.",
+  ["No results yet. Your last %d results are listed here, and %s in a sum is the last one."] =
+    "Noch keine Ergebnisse. Hier stehen deine letzten %d Ergebnisse, und %s in einer Rechnung ist das letzte davon.",
+  ["Your last results, newest at the bottom (%s is the newest):"] = "Deine letzten Ergebnisse, das neueste steht unten (%s ist das neueste):",
+  ["History cleared."] = "Verlauf gelöscht.",
 }
 
 local own = GetLocale and T[GetLocale()]

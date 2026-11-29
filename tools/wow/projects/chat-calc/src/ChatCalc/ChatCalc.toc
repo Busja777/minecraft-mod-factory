@@ -2,6 +2,7 @@
 ## Title: Chat Calc
 ## Notes: A calculator in your chat box that also counts in gold, silver and copper.
 ## Version: @version@
+## SavedVariables: ChatCalcDB
 ## IconTexture: Interface\Icons\INV_Misc_Coin_01
 
 Locale.lua

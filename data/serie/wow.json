@@ -313,9 +313,9 @@
       "art": "RF",
       "was": "Rechner im Chat, auch mit Gold",
       "updates": [
-        "Verlauf",
         "Stapel und Prozent",
-        "Mini-Fenster"
+        "Mini-Fenster",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
@@ -397,9 +397,9 @@
       "art": "RF",
       "was": "Eigene Charaktere per Klick als Post-Empfänger",
       "updates": [
-        "Favoriten",
         "zuletzt benutzt",
-        "andere Realms"
+        "andere Realms",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
