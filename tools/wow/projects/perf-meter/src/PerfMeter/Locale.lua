@@ -15,7 +15,9 @@ local _, ns = ...
 -- sperren/entsperren (LOCK "Sperren", UNLOCK_FRAME "Fenster entsperren"), Kampf (COMBAT "Kampf"),
 -- Speicher (memory), FPS (frames per second), einblenden/ausblenden (show/hide).
 -- Slash commands and their words stay English: players type them as they are (/perfmeter lock,
--- /perfmeter unlock, /perfmeter reset, /pm).
+-- /perfmeter unlock, /perfmeter reset, /perfmeter lag 300, /perfmeter lag off, /pm).
+-- 1.2: "Lag" stays as it is (German players say Lag), Latenz as the German client names latency,
+-- Grenze for the player's limit.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -35,6 +37,16 @@ T.deDE = {
   ["The meter is back at the top of the screen."] = "Die Anzeige ist wieder oben am Bildschirm.",
   ["/perfmeter shows or hides the meter, /perfmeter lock or unlock fixes or frees it, /perfmeter reset puts it back at the top."] =
     "/perfmeter blendet die Anzeige ein oder aus, /perfmeter lock oder unlock sperrt oder entsperrt sie, /perfmeter reset setzt sie wieder nach oben.",
+  -- 1.2: lag warning
+  ["Lag warning: latency at %d ms or more."] = "Lag-Warnung: Latenz ab %d ms.",
+  ["Lag warning: your latency is %d ms, at or above your limit of %d ms."] =
+    "Lag-Warnung: Deine Latenz liegt bei %d ms, deine Grenze ist %d ms.",
+  ["The lag warning is on, at %d ms or more."] = "Die Lag-Warnung ist an, ab %d ms.",
+  ["The lag warning is off. /perfmeter lag on turns it back on."] = "Die Lag-Warnung ist aus. /perfmeter lag on schaltet sie wieder ein.",
+  ["The lag warning takes a number from %d to %d ms, for example /perfmeter lag 300."] =
+    "Die Lag-Warnung braucht eine Zahl von %d bis %d ms, zum Beispiel /perfmeter lag 300.",
+  ["/perfmeter lag 300 warns you in chat at 300 ms latency or more, /perfmeter lag off turns the warning off."] =
+    "/perfmeter lag 300 warnt dich im Chat ab 300 ms Latenz, /perfmeter lag off schaltet die Warnung aus.",
 }
 
 local own = GetLocale and T[GetLocale()]
