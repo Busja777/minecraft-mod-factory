@@ -39,7 +39,8 @@
 //   and selects one patch through "When" (author-guide.md#conditions). Config menu texts:
 //   config.Production.name / .description / .values.<value> in i18n/default.json, which Content
 //   Patcher reads itself (config.md, "Translations": all keys optional, not case-sensitive). The
-//   ConfigSchema Description is also the English description text.
+//   ConfigSchema Description is also the English description text. German texts (since 1.1) are in
+//   de.js and go to i18n/de.json with the same keys.
 // - Not used on purpose: DeluxeProduceCareDivisor and DeluxeProduceLuckMultiplier. Modding:Animal
 //   data calls them "Quantity modifiers" but gives plain numbers as defaults (1200 and 0), so their
 //   type is not clear from the docs. DeluxeProduceMinimumFriendship (default 200) is clear, but the
@@ -50,6 +51,8 @@
 //
 // Other packs of the series: Machine Tempo edits Data/Machines (cheese press, loom …) and Fish Pond
 // Bounty edits Data/FishPondData. This pack only edits Data/FarmAnimals.
+
+import { CONFIG_DE } from './de.js';
 
 // Data/FarmAnimals key → vanilla produce interval in days, the wiki page that says it (revision)
 // and its sentence. fasterAt: the documented friendship for one day less (sheep only).
@@ -171,12 +174,20 @@ export default async function () {
   }
   const i18n = configKeys(CONFIG, { Production: { ...CONFIG_TEXT.Production, description: CONFIG.Production.Description } }, 'English');
   for (const level of Object.keys(LEVELS)) if (!i18n[`config.Production.values.${level}`].startsWith(`${level}:`)) throw new Error(`English label of ${level} must start with "${level}:"`);
+  const de = configKeys(CONFIG, CONFIG_DE, 'German');
+  // the German texts say the same: every number of an English text is in its German text
+  // (decimal comma), and they use the Du-form
+  for (const key of Object.keys(i18n)) {
+    for (const n of i18n[key].match(/\d+(\.\d+)?/g) || []) if (!de[key].includes(n.replace('.', ','))) throw new Error(`de.js: ${key} lacks ${n}`);
+  }
+  for (const [key, text] of Object.entries(de)) if (/\b(Sie|Ihnen|Ihr|Ihre)\b/.test(text)) throw new Error(`${key}: German config texts use the Du-form`);
   return {
     'content.json': {
       Format: '2.9.0',
       ConfigSchema: CONFIG,
       Changes: changes
     },
-    'i18n/default.json': i18n
+    'i18n/default.json': i18n,
+    'i18n/de.json': de
   };
 }

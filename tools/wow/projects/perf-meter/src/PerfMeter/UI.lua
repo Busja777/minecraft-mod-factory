@@ -14,7 +14,8 @@ end
 local function fillTooltip(owner)
   GameTooltip:SetOwner(owner, "ANCHOR_BOTTOM")
   GameTooltip:AddLine(L["Perf Meter"])
-  local lines = ns.TooltipLines(ns.reading or ns.Read(), ns.scan, GetTime(), ns.InCombat(), ns.db.locked)
+  local lines = ns.TooltipLines(ns.reading or ns.Read(), ns.scan, GetTime(), ns.InCombat(), ns.db.locked,
+    ns.Lagging() and ns.db.lagLimit or nil)
   for _, line in ipairs(lines) do GameTooltip:AddLine(line, 1, 1, 1) end
   GameTooltip:Show()
 end
@@ -67,7 +68,7 @@ end
 
 function ns.Refresh()
   if not ui or not ui:IsShown() then return end
-  ui.text:SetText(ns.MeterText(ns.reading or ns.Read()))
+  ui.text:SetText(ns.MeterText(ns.reading or ns.Read(), ns.Lagging()))
   local width = ui.text:GetStringWidth()
   if type(width) == "number" and width > 0 then ui:SetWidth(width + 16) end
   if ns.tooltipOwner == ui then fillTooltip(ui) end
@@ -113,13 +114,38 @@ end
 local function print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cffffd100" .. L["Perf Meter"] .. ":|r " .. msg)
 end
+ns.Print = print
+
+-- "/perfmeter lag", "/perfmeter lag 300", "/perfmeter lag off", "/perfmeter lag on" (1.2).
+local function lagCommand(rest)
+  local action, value = ns.ParseLag(rest)
+  if action == "bad" then
+    print(string.format(L["The lag warning takes a number from %d to %d ms, for example /perfmeter lag 300."], ns.LAG_MIN, ns.LAG_MAX))
+    return
+  end
+  if action == "set" then
+    ns.db.lagLimit, ns.db.lagOff = value, nil
+  elseif action == "on" then
+    ns.db.lagOff = nil
+  elseif action == "off" then
+    ns.db.lagOff = true
+  end
+  if action ~= "status" then
+    ns.ResetLag()
+    ns.Refresh()
+  end
+  print(ns.LagStatus(ns.db))
+end
 
 SLASH_PERFMETER1 = "/perfmeter"
 SLASH_PERFMETER2 = "/pm"
 SlashCmdList.PERFMETER = function(msg)
   if not ns.db then return end
   local cmd = strtrim(msg or ""):lower()
-  if cmd == "" then
+  local word, rest = cmd:match("^(%S+)%s*(.*)$")
+  if word == "lag" then
+    lagCommand(rest)
+  elseif cmd == "" then
     ns.SetShown(not ns.IsShown())
   elseif cmd == "show" then
     ns.SetShown(true)
@@ -135,6 +161,7 @@ SlashCmdList.PERFMETER = function(msg)
     ns.ResetPosition()
     print(L["The meter is back at the top of the screen."])
   else
+    print(L["/perfmeter lag 300 warns you in chat at 300 ms latency or more, /perfmeter lag off turns the warning off."])
     print(L["/perfmeter shows or hides the meter, /perfmeter lock or unlock fixes or frees it, /perfmeter reset puts it back at the top."])
   end
 end

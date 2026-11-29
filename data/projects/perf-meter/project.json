@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "PerfMeter-1.2.zip",
+      "changelog": "## Perf Meter 1.2\n\n- New **lag warning**: when your home or world latency stays at or above your limit (250 ms unless you change it) for five seconds, Perf Meter writes one short line in your own chat window (nobody else sees it) and shows a red (!) on the meter and a line in its tooltip.\n- The mark goes away once your latency has been clearly lower again (below 80 % of your limit) for five seconds. Only then can a new warning come, and never more than one every five minutes.\n- `/pm lag 300` sets your own limit (100 to 2000 ms), `/pm lag off` turns the warning off, `/pm lag on` turns it back on, `/pm lag` tells you the current setting. The setting is saved for your whole account.\n- Like the numbers on the meter, the warning works while the meter is shown. Latencies the game does not give out are skipped and never warn.\n- Everything from 1.1 stays as it was: the meter's place, the lock, whether it is shown, and the German texts, which now include the lag warning.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

@@ -59,7 +59,7 @@ test("addon defines only its own globals", function(wow, installed, before)
   wow.slash("/calc 12g 50s * 3")
   wow.slash("/calc 1/0")
   wow.slash("/chatcalc")
-  local allowed = { SLASH_CHATCALC1 = true, SLASH_CHATCALC2 = true, SLASH_CHATCALC3 = true }
+  local allowed = { ChatCalcDB = true, SLASH_CHATCALC1 = true, SLASH_CHATCALC2 = true, SLASH_CHATCALC3 = true }
   for _, name in ipairs(STAND_IN) do installed[name] = true end
   for k in pairs(_G) do
     if not before[k] and not installed[k] and not allowed[k] then error("unexpected global " .. tostring(k)) end
@@ -473,7 +473,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     eq(select(2, key:gsub("/calc", "")), select(2, text:gsub("/calc", "")), "the commands stay: " .. key)
     eq(text:find("|", 1, true), nil, "no | in a German text: " .. key)
   end
-  eq(n, 23, "every text on screen has its German one")
+  eq(n, 27, "every text on screen has its German one (23 of 1.1, 4 of 1.2)")
 end)
 
 test("an English client keeps the English texts; other clients get English texts with their own letters", function(wow)
@@ -511,4 +511,258 @@ test("coin letters: the client's own when the calculator reads them back, the En
   GOLD_AMOUNT_SYMBOL, SILVER_AMOUNT_SYMBOL, COPPER_AMOUNT_SYMBOL = nil, nil, nil
   eq(letters(), "g s c", "a client without the constants")
   eq(ns.PlainMoney(120003), "12g 3c")
+end)
+
+-- 1.2: history and ans --------------------------------------------------------------------------------
+
+-- Writes the saved table the way the client stores SavedVariables (a Lua file) and reads it back.
+local function serialize(v)
+  if type(v) == "table" then
+    local parts = {}
+    for k, x in pairs(v) do
+      local key = type(k) == "number" and ("[" .. k .. "]") or ("[" .. string.format("%q", k) .. "]")
+      parts[#parts + 1] = key .. " = " .. serialize(x)
+    end
+    return "{ " .. table.concat(parts, ", ") .. " }"
+  elseif type(v) == "string" then
+    return string.format("%q", v)
+  elseif type(v) == "number" then
+    return string.format("%.17g", v)
+  end
+  return tostring(v)
+end
+
+-- /reload or a new login: the addon's files run again, the client fills ChatCalcDB, then ADDON_LOADED.
+local function reload(wow, g)
+  local file = "return " .. serialize(ChatCalcDB)
+  for i = #wow.frames, 1, -1 do wow.frames[i] = nil end
+  ChatCalcDB = nil
+  client(g)
+  local ns = wow.load(ADDON_DIR, ADDON_NAME)
+  ChatCalcDB = assert(loadstring(file))()
+  wow.fire("ADDON_LOADED", "ChatCalc")
+  wow.fire("PLAYER_LOGIN")
+  return ns
+end
+
+local function entry(input, v, gold) return { input = input, v = v, gold = gold } end
+
+test("history: pure rules for remembering, order and the cap", function(wow)
+  local ns = boot(wow)
+  eq(ns.HISTORY_SIZE, 10)
+  local h = {}
+  ns.Remember(h, "1 + 1", { v = 2 })
+  ns.Remember(h, "  12g * 3 = ", { v = 360000, gold = true })
+  eq(#h, 2)
+  eq(h[1].input, "1 + 1", "oldest first")
+  eq(h[2].input, "12g * 3", "trimmed, without the trailing =")
+  eq(h[2].gold, true)
+  eq(ns.LastResult(h).v, 360000)
+  eq(ns.LastResult(h).gold, true)
+  eq(ns.LastResult({}), nil)
+  eq(ns.LastResult(nil), nil)
+  for i = 1, 15 do ns.Remember(h, tostring(i), { v = i }) end
+  eq(#h, 10, "at most ten results")
+  eq(h[1].input, "6", "the oldest ones go first")
+  eq(h[10].input, "15")
+  eq(ns.LastResult(h).v, 15)
+  ns.Remember(h, "", { v = 1 })
+  ns.Remember(h, "x", nil)
+  eq(#h, 10, "nothing broken is remembered")
+  eq(h[10].input, "15")
+end)
+
+test("history: the saved table is checked when it is read", function(wow)
+  local ns = boot(wow)
+  eq(#ns.CleanDB(nil).history, 0)
+  eq(#ns.CleanDB("broken").history, 0)
+  eq(#ns.CleanDB({ history = 5 }).history, 0)
+  local db = ns.CleanDB({ future = "kept", history = {
+    entry("1 + 1", 2), "junk", entry("", 1), entry("a", 0 / 0), entry("b", 1e16), entry("c", "5"),
+    entry("d", 5, "yes"), entry(string.rep("1", 201), 1), entry("12g", 120000, true),
+  } })
+  eq(#db.history, 2, "only valid entries stay")
+  eq(db.history[1].input, "1 + 1")
+  eq(db.history[2].gold, true)
+  eq(db.future, "kept", "other fields are left alone")
+  local long = { history = {} }
+  for i = 1, 14 do long.history[i] = entry(tostring(i), i) end
+  db = ns.CleanDB(long)
+  eq(#db.history, 10)
+  eq(db.history[1].input, "5", "the newest ten stay")
+end)
+
+test("history: which words are commands", function(wow)
+  local ns = boot(wow)
+  eq(ns.Command(""), "help")
+  eq(ns.Command(nil), "help")
+  eq(ns.Command(" HELP "), "help")
+  eq(ns.Command("?"), "help")
+  eq(ns.Command("history"), "history")
+  eq(ns.Command("  History "), "history")
+  eq(ns.Command("clear"), "clear")
+  eq(ns.Command("CLEAR"), "clear")
+  eq(ns.Command("1 + 1"), nil)
+  eq(ns.Command("ans"), nil, "ans alone is a sum")
+  eq(ns.Command("history 2"), nil)
+end)
+
+test("ans: the last result in a new sum", function(wow)
+  local ns = boot(wow)
+  local plain, gold = { v = 42 }, { v = 375000, gold = true }
+  eq(ns.Evaluate("ans", nil, plain).v, 42)
+  eq(ns.Evaluate("ans * 2", nil, plain).v, 84)
+  eq(ns.Evaluate("ANS + 1", nil, plain).v, 43, "any case")
+  eq(ns.Evaluate("Ans/2", nil, plain).v, 21, "without spaces")
+  eq(ns.Evaluate("-ans", nil, plain).v, -42)
+  eq(ns.Evaluate("(ans - 2) ^ 2", nil, plain).v, 1600)
+  eq(ns.Evaluate("ans + ans", nil, plain).v, 84)
+  local r = ns.Evaluate("ans / 3", nil, gold)
+  eq(r.v, 125000)
+  eq(r.gold, true, "gold stays gold")
+  eq(ns.Evaluate("ans - 7g 50s", nil, gold).v, 300000)
+  eq(ns.Evaluate("ans / 12g 50s", nil, gold).gold, nil, "gold / gold is a ratio as before")
+  eq(select(2, ns.Evaluate("ans + 5", nil, gold)), "Gold and plain numbers cannot be added or subtracted: write 5g, 5s or 5c.")
+  eq(select(2, ns.Evaluate("ans ^ 2", nil, gold)), "Powers only work with plain numbers.")
+  eq(select(2, ns.Evaluate("2 ans", nil, plain)), "An operator is missing before \"ans\".")
+  eq(select(2, ns.Evaluate("ans g", nil, plain)), "\"g\" needs a number in front of it, like 12g.")
+  eq(select(2, ns.Evaluate("ans * 10 ^ 15", nil, plain)), "The number is too large.")
+  eq(select(2, ns.Evaluate("answer", nil, plain)), "Unknown \"answer\". Use numbers, + - * / % ^, parentheses and g, s, c.")
+end)
+
+test("ans with an empty history gives a clear message", function(wow)
+  local ns = boot(wow)
+  eq(problem(ns, "ans"), "There is no earlier result for \"ans\" yet.")
+  eq(problem(ns, "2 * ANS"), "There is no earlier result for \"ANS\" yet.", "the word as typed")
+  wow.slash("/calc ans + 1")
+  eq(last(wow), GP .. "ans + 1: |cffff6060There is no earlier result for \"ans\" yet.|r")
+  eq(#ChatCalcDB.history, 0, "a failed sum is not remembered")
+  ns = boot(wow, { symbols = { g = "ans", s = "s", c = "c" } })
+  eq(ns.CoinWords().ans, nil, "a coin letter never takes the place of ans")
+  eq(ns.CoinSymbols().g, "g")
+end)
+
+test("ans in chat: answers are remembered and reused", function(wow)
+  boot(wow, { money = false })
+  wow.slash("/calc 12g 50s * 3")
+  wow.slash("/calc ans / 4")
+  eq(last(wow), GP .. "ans / 4 = 9g 37s 50c (9.375g, 93,750c)")
+  wow.slash("/calc ans * 4")
+  eq(last(wow), GP .. "ans * 4 = 37g 50s (37.5g, 375,000c)")
+  wow.slash("/calc ans / 7")
+  eq(last(wow), GP .. "ans / 7 = ~5g 35s 71c (5.357143g, ~53,571c)")
+  wow.slash("/calc ans * 7")
+  eq(last(wow), GP .. "ans * 7 = 37g 50s (37.5g, 375,000c)", "the exact value is kept, not the rounded copper")
+  wow.slash("/calc 1 / 0")
+  wow.slash("/calc ans")
+  eq(last(wow), GP .. "ans = 37g 50s (37.5g, 375,000c)", "a failed sum does not replace the last result")
+  wow.slash("/calc help")
+  wow.slash("/calc history")
+  eq(#ChatCalcDB.history, 6, "help and history are no results")
+  eq(#game.sent, 0, "SendChatMessage is never called")
+end)
+
+test("/calc history lists the last results in the player's own chat", function(wow)
+  boot(wow, { money = false })
+  wow.slash("/calc history")
+  eq(last(wow), GP .. "No results yet. Your last 10 results are listed here, and ans in a sum is the last one.")
+  wow.slash("/calc 2 ^ 10")
+  wow.slash("/calc 12g 50s * 3 =")
+  wow.slash("/calc 5 + |cffff0000")
+  wow.slash("/calc 5 + 5 |")
+  local count = #wow.chat
+  wow.slash("/calc history")
+  eq(#wow.chat, count + 3, "a heading and one line per result")
+  eq(wow.chat[count + 1], GP .. "Your last results, newest at the bottom (ans is the newest):")
+  eq(wow.chat[count + 2], GP .. "1. 2 ^ 10 = 1,024")
+  eq(wow.chat[count + 3], GP .. "2. 12g 50s * 3 = 37g 50s (37.5g, 375,000c)")
+  for i = 1, 12 do wow.slash("/calc " .. i .. " * 2") end
+  count = #wow.chat
+  wow.slash("/calc HISTORY")
+  eq(#wow.chat, count + 11, "ten results")
+  eq(wow.chat[count + 2], GP .. "1. 3 * 2 = 6")
+  eq(wow.chat[count + 11], GP .. "10. 12 * 2 = 24", "newest at the bottom")
+  eq(#game.sent, 0)
+end)
+
+test("history lines escape what was typed", function(wow)
+  local ns = boot(wow, { money = false })
+  local lines = ns.HistoryLines({ entry("5 || 5", 1) })
+  eq(lines[2], "1. 5 |||| 5 = 1", "a saved | is shown, never run")
+  ChatCalcDB.history = { entry("|cffff0000 1", 1) }
+  wow.slash("/calc history")
+  eq(has(last(wow), "1. ||cffff0000 1 = 1"), true)
+end)
+
+test("/calc clear deletes the history", function(wow)
+  boot(wow)
+  wow.slash("/calc 1 + 1")
+  wow.slash("/calc 2 + 2")
+  wow.slash("/calc clear")
+  eq(last(wow), GP .. "History cleared.")
+  eq(#ChatCalcDB.history, 0)
+  wow.slash("/calc ans")
+  eq(has(last(wow), "There is no earlier result"), true, "ans is empty again")
+  wow.slash("/calc history")
+  eq(has(last(wow), "No results yet."), true)
+  wow.slash("/calc Clear")
+  eq(last(wow), GP .. "History cleared.", "clearing an empty history is fine")
+  local ns = reload(wow)
+  eq(#ChatCalcDB.history, 0, "still empty after a reload")
+end)
+
+test("history stays after a reload, per account", function(wow)
+  boot(wow, { money = false })
+  wow.slash("/calc 10g / 3")
+  wow.slash("/calc 6 * 7")
+  local ns = reload(wow, { money = false })
+  eq(#ChatCalcDB.history, 2)
+  eq(ns.db, ChatCalcDB, "the addon uses the saved table")
+  eq(ChatCalcDB.history[1].input, "10g / 3")
+  wow.slash("/calc ans + 1")
+  eq(last(wow), GP .. "ans + 1 = 43")
+  wow.slash("/calc clear")
+  wow.slash("/calc 10g / 3")
+  ns = reload(wow, { money = false })
+  wow.player = "Brakk"
+  wow.slash("/calc ans * 3")
+  eq(last(wow), GP .. "ans * 3 = 10g (10g, 100,000c)", "exact after the round trip through the saved file")
+  ChatCalcDB = { history = { entry("1 + 1", 2), { input = 5 } } }
+  ns = reload(wow, { money = false })
+  eq(#ChatCalcDB.history, 1, "a broken entry from the file is dropped")
+  ChatCalcDB = nil
+  ns = reload(wow)
+  eq(type(ChatCalcDB), "table", "a first login creates the table")
+  eq(#ChatCalcDB.history, 0)
+end)
+
+test("1.1 behaviour is unchanged with a history", function(wow)
+  local ns = boot(wow, { money = false })
+  wow.slash("/calc 5")
+  eq(ns.Evaluate("2 + 2").v, 4, "Evaluate without a last result works as before")
+  eq(problem(ns, "* 3"), "Something is missing before \"*\".", "an operator at the start does not mean ans")
+  wow.slash("/calc")
+  eq(last(wow), GP .. "/calc 12g 50s * 3 counts in gold, silver and copper, /calc (5 + 3) ^ 2 works with plain numbers. You can use + - * / % ^ and parentheses.")
+  wow.slash("/calc 12g 50s * 3")
+  eq(last(wow), GP .. "12g 50s * 3 = 37g 50s (37.5g, 375,000c)")
+  eq(ns.Calculate("2+2").v, 4)
+  eq(ns.Calculate("history"), nil)
+end)
+
+test("German client: history texts in German, the words stay English", function(wow)
+  local ns = german(wow, { money = false })
+  wow.slash("/calc history")
+  eq(last(wow), GP .. "Noch keine Ergebnisse. Hier stehen deine letzten 10 Ergebnisse, und ans in einer Rechnung ist das letzte davon.")
+  eq(problem(ns, "ans"), "Für „ans“ gibt es noch kein früheres Ergebnis. Rechne zuerst etwas aus.")
+  wow.slash("/calc 12g 50s * 3")
+  wow.slash("/calc ans / 2")
+  eq(last(wow), GP .. "ans / 2 = 18G 75S (18.75G, 187,500K)")
+  local count = #wow.chat
+  wow.slash("/calc history")
+  eq(wow.chat[count + 1], GP .. "Deine letzten Ergebnisse, das neueste steht unten (ans ist das neueste):")
+  eq(wow.chat[count + 3], GP .. "2. ans / 2 = 18G 75S (18.75G, 187,500K)")
+  wow.slash("/calc clear")
+  eq(last(wow), GP .. "Verlauf gelöscht.")
+  wow.slash("/calc verlauf")
+  eq(has(last(wow), "Unbekannt: „verlauf“"), true, "a German command word is no command, as in 1.1")
 end)

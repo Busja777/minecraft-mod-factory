@@ -8,9 +8,10 @@ local L = ns.L
 --   term       := unary { ("*" | "x" | "/" | "%") unary }
 --   unary      := ("+" | "-") unary | power
 --   power      := atom [ "^" unary ]                 (right to left: 2^3^2 = 2^9, -2^2 = -4)
---   atom       := number [ coin { number coin } ] | "(" expression ")"
+--   atom       := number [ coin { number coin } ] | "ans" | "(" expression ")"
 --   number     := 12 | 12.5 | .5 | 1,250,000 | 1,250.75
 --   coin       := g | s | c (also gold, silver, copper and the client's own coin letters)
+--   ans        := the last result (1.2), gold stays gold
 --
 -- A value is { v = number, gold = true|nil }. Amounts with coins are kept in copper; a plain number
 -- has no unit. Gold and plain numbers only mix where it makes sense (12g * 3, 100g / 4, 100g / 12g).
@@ -25,6 +26,9 @@ ns.COPPER = { g = 10000, gold = 10000, s = 100, silver = 100, c = 1, copper = 1 
 local TIMES = { x = true, ["\195\151"] = true }
 local DIVIDE = { ["\195\183"] = true }
 
+-- 1.2: the word for the last result. It is never taken as a coin letter.
+ns.ANS = "ans"
+
 local OPERATORS = { ["+"] = true, ["-"] = true, ["*"] = true, ["/"] = true, ["%"] = true, ["^"] = true, ["("] = true, [")"] = true }
 
 -- The client's own coin letters (GOLD_AMOUNT_SYMBOL and friends) count as well, so "12k" works in
@@ -37,7 +41,7 @@ function ns.CoinWords()
     local symbol = _G[name]
     if type(symbol) == "string" then
       symbol = symbol:lower()
-      if symbol ~= "" and not TIMES[symbol] and not DIVIDE[symbol] and not words[symbol]
+      if symbol ~= "" and not TIMES[symbol] and not DIVIDE[symbol] and not words[symbol] and symbol ~= ns.ANS
         and not symbol:find("[%s%d%.,%+%-%*/%%%^%(%)|]") then
         words[symbol] = copper
       end
@@ -113,6 +117,8 @@ function ns.Tokenize(text, coins)
         tokens[#tokens + 1] = { kind = "op", op = "*", text = word }
       elseif DIVIDE[lower] then
         tokens[#tokens + 1] = { kind = "op", op = "/", text = word }
+      elseif lower == ns.ANS then
+        tokens[#tokens + 1] = { kind = "ans", text = word }
       elseif coins[lower] then
         tokens[#tokens + 1] = { kind = "coin", copper = coins[lower], text = word }
       else
@@ -179,7 +185,8 @@ function ns.Apply(op, a, b)
 end
 
 -- Recursive descent over the tokens; every rule of the grammar above is one function.
-local function Parser(tokens)
+-- ans is the last result ({ v, gold }) or nil when there is none yet.
+local function Parser(tokens, ans)
   local p = { pos = 1 }
 
   local function peek() return tokens[p.pos] end
@@ -221,6 +228,9 @@ local function Parser(tokens)
       return value(copper, true)
     elseif t.kind == "coin" then
       fail(L["\"%s\" needs a number in front of it, like 12%s."], ns.Escape(t.text), ns.Escape(t.text))
+    elseif t.kind == "ans" then
+      if not ans then fail(L["There is no earlier result for \"%s\" yet."], ns.Escape(t.text)) end
+      return value(ans.v, ans.gold)
     elseif t.op == "(" then
       local inner = expression()
       nextToken() -- the ")" (CheckParentheses made sure it is there)
@@ -285,7 +295,8 @@ local function Parser(tokens)
 end
 
 -- Text → value table, or nil and a message for the player.
-function ns.Evaluate(text, coins)
+-- ans (1.2) is the last result, { v = number, gold = true|nil }, or nil when the history is empty.
+function ns.Evaluate(text, coins, ans)
   text = strtrim(text or "")
   text = text:gsub("=%s*$", "")
   local sym = ns.CoinSymbols()
@@ -295,7 +306,7 @@ function ns.Evaluate(text, coins)
     local tokens = ns.Tokenize(text, coins)
     if #tokens == 0 then fail(L["Type something to calculate, like /calc 12%s 50%s * 3."], sym.g, sym.s) end
     ns.CheckParentheses(tokens)
-    return Parser(tokens).run()
+    return Parser(tokens, ans).run()
   end)
   if ok then
     if result.v == 0 then result.v = 0 end -- no "-0"
@@ -379,4 +390,73 @@ function ns.ResultText(input, result)
   local sym = ns.CoinSymbols()
   return string.format("%s = %s (%s%s, %s%s)", shown, money, ns.FormatNumber(result.v / 10000), sym.g,
     (rounded and "~" or "") .. ns.FormatNumber(copper), sym.c)
+end
+
+-- 1.2: the history ----------------------------------------------------------------------------------
+-- ChatCalcDB (SavedVariables, per account) = { history = { { input = "12g * 3", v = 360000, gold = true }, ... } },
+-- oldest first, newest last, at most HISTORY_SIZE entries. Only results are kept; nothing leaves the
+-- player's own computer.
+
+ns.HISTORY_SIZE = 10
+
+-- What a /calc line asks for: "help", "history", "clear" or nil for a sum.
+function ns.Command(input)
+  local lower = strtrim(input or ""):lower()
+  if lower == "" or lower == "help" or lower == "?" then return "help" end
+  if lower == "history" then return "history" end
+  if lower == "clear" then return "clear" end
+  return nil
+end
+
+-- One saved entry, or nil when it is broken (an edited file or a future format).
+local function cleanEntry(e)
+  if type(e) ~= "table" or type(e.input) ~= "string" or type(e.v) ~= "number" then return nil end
+  if e.v ~= e.v or e.v > ns.MAX_VALUE or e.v < -ns.MAX_VALUE then return nil end
+  if e.input == "" or #e.input > ns.MAX_INPUT then return nil end
+  if e.gold ~= nil and e.gold ~= true then return nil end
+  return { input = e.input, v = e.v, gold = e.gold }
+end
+
+-- The saved table as it comes from the file → always a valid table; other fields are kept.
+function ns.CleanDB(db)
+  if type(db) ~= "table" then db = {} end
+  local history = {}
+  if type(db.history) == "table" then
+    for _, e in ipairs(db.history) do
+      local clean = cleanEntry(e)
+      if clean then history[#history + 1] = clean end
+    end
+  end
+  while #history > ns.HISTORY_SIZE do table.remove(history, 1) end
+  db.history = history
+  return db
+end
+
+-- Remembers a result; the oldest one goes when the list is full. Returns the history.
+function ns.Remember(history, input, result)
+  local text = strtrim((strtrim(input or ""):gsub("=%s*$", "")))
+  local entry = cleanEntry({ input = text, v = result and result.v, gold = result and result.gold or nil })
+  if not entry then return history end
+  history[#history + 1] = entry
+  while #history > ns.HISTORY_SIZE do table.remove(history, 1) end
+  return history
+end
+
+-- The last result for "ans", or nil.
+function ns.LastResult(history)
+  local e = history and history[#history]
+  if not e then return nil end
+  return { v = e.v, gold = e.gold }
+end
+
+-- The chat lines of /calc history: a heading and one numbered line per result, newest last.
+function ns.HistoryLines(history)
+  if not history or #history == 0 then
+    return { string.format(L["No results yet. Your last %d results are listed here, and %s in a sum is the last one."], ns.HISTORY_SIZE, ns.ANS) }
+  end
+  local lines = { string.format(L["Your last results, newest at the bottom (%s is the newest):"], ns.ANS) }
+  for i, e in ipairs(history) do
+    lines[#lines + 1] = i .. ". " .. ns.ResultText(e.input, e)
+  end
+  return lines
 end

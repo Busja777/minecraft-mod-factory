@@ -69,11 +69,12 @@ local function onUpdate()
   end
 end
 
--- Starts a round of the given seconds. false when one is already running.
-function ns.Start(seconds)
+-- Starts a round of the given seconds; with low and high (1.2) only rolls of that range can win.
+-- false when one is already running.
+function ns.Start(seconds, low, high)
   if ns.Running() then return false end
   rollPattern = rollPattern or ns.RollPattern()
-  ns.round = ns.NewRound(GetTime(), seconds)
+  ns.round = ns.NewRound(GetTime(), seconds, low, high)
   shownLeft = nil
   frame:RegisterEvent("CHAT_MSG_SYSTEM")
   frame:SetScript("OnUpdate", onUpdate)
@@ -102,18 +103,10 @@ end
 
 frame:SetScript("OnEvent", function(_, event, ...)
   if event == "PLAYER_LOGIN" then
-    RollCallDB = type(RollCallDB) == "table" and RollCallDB or {}
-    local db = RollCallDB
-    db.version = 1
     -- The last result survives a reload; a round that was still running is not kept.
-    local last = db.last
-    if type(last) ~= "table" or type(last.rolls) ~= "table" or last.open then
-      db.last = nil
-    else
-      last.unreadable = tonumber(last.unreadable) or 0
-      last.repeats = tonumber(last.repeats) or 0
-      ns.round = last
-    end
+    local db, last = ns.Migrate(RollCallDB)
+    RollCallDB = db
+    if last then ns.round = last end
     ns.db = db
   elseif event == "CHAT_MSG_SYSTEM" then
     onSystem((...))

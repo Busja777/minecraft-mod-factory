@@ -78,6 +78,7 @@ function ns.PrepareDB(db)
       if type(c.level) ~= "number" then c.level = nil end
       if type(c.class) ~= "string" then c.class = nil end
       if type(c.faction) ~= "string" then c.faction = nil end
+      if c.favorite ~= true then c.favorite = nil end -- since 1.2; 1.1 data has none
     end
   end
   return db
@@ -105,7 +106,8 @@ function ns.Recipient(c, myRealmKey)
 end
 
 -- The characters the player can send mail to from here: of this account, on this realm or a
--- connected one, Alliance or Horde, not the character being played. Own faction first, then by name.
+-- connected one, Alliance or Horde, not the character being played. Favourites first (since 1.2),
+-- then own faction, then by name.
 -- An empty list when the player's own faction cannot use mail (or is unknown).
 function ns.Candidates(chars, me, myRealmKey, connected, myFaction)
   local list = {}
@@ -116,13 +118,14 @@ function ns.Candidates(chars, me, myRealmKey, connected, myFaction)
       and realms[c.realmKey:lower()] and ns.FACTIONS[c.faction or ""] then
       list[#list + 1] = {
         key = key, name = c.name, realm = c.realm, realmKey = c.realmKey, class = c.class,
-        level = c.level, faction = c.faction,
+        level = c.level, faction = c.faction, favorite = c.favorite == true,
         sameFaction = c.faction == myFaction, sameRealm = sameRealm(c.realmKey, myRealmKey),
         recipient = ns.Recipient(c, myRealmKey),
       }
     end
   end
   table.sort(list, function(a, b)
+    if a.favorite ~= b.favorite then return a.favorite end
     if a.sameFaction ~= b.sameFaction then return a.sameFaction end
     if a.name ~= b.name then return a.name < b.name end
     return a.key < b.key
@@ -159,14 +162,18 @@ function ns.FactionName(faction)
   return ns.GameText(t[1], t[2])
 end
 
--- One line of the menu or the chat list: the name in its class colour, then in grey the level, the
--- realm when it is not the player's own and the faction when it is not the player's own.
+-- The star in front of a favourite: the game's own raid target star.
+ns.FAVORITE_MARK = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:0|t "
+
+-- One line of the menu or the chat list: a star for a favourite, the name in its class colour, then in
+-- grey the level, the realm when it is not the player's own and the faction when it is not the player's own.
 function ns.Label(c, myRealmKey, myFaction)
   local extra = {}
   extra[#extra + 1] = ns.LevelText(c.level)
   if not sameRealm(c.realmKey, myRealmKey) then extra[#extra + 1] = c.realm end
   if myFaction == nil or c.faction ~= myFaction then extra[#extra + 1] = ns.FactionName(c.faction) end
   local text = ns.ClassColored(c.name, c.class)
+  if c.favorite == true then text = ns.FAVORITE_MARK .. text end
   if #extra > 0 then text = text .. "  |cff9d9d9d" .. table.concat(extra, ", ") .. "|r" end
   return text
 end
@@ -211,4 +218,34 @@ function ns.Forget(chars, wanted, me)
   if found[1] == me then return "self", found[1] end
   chars[found[1]] = nil
   return "forgotten", found[1]
+end
+
+-- Favourites (since 1.2): a flag on the saved character, so it is shared by the whole account, kept
+-- across reloads and gone with a forgotten character.
+
+-- Marks (on = true), unmarks (on = false) or toggles (on = nil) a character by name or Name-Realm.
+-- Returns "added" or "removed" with the key, "already" or "notfavorite" with the key when nothing
+-- changes, "several" or "missing".
+function ns.SetFavorite(chars, wanted, on)
+  local found = ns.FindChars(chars, wanted)
+  if #found == 0 then return "missing" end
+  if #found > 1 then return "several" end
+  local key = found[1]
+  local c = chars[key]
+  local is = c.favorite == true
+  if on == nil then on = not is end
+  if on and is then return "already", key end
+  if not on and not is then return "notfavorite", key end
+  c.favorite = on or nil
+  return on and "added" or "removed", key
+end
+
+-- The keys of every favourite, sorted.
+function ns.Favorites(chars)
+  local list = {}
+  for key, c in pairs(chars or {}) do
+    if type(c) == "table" and c.favorite == true then list[#list + 1] = key end
+  end
+  table.sort(list)
+  return list
 end

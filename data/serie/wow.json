@@ -313,9 +313,9 @@
       "art": "RF",
       "was": "Rechner im Chat, auch mit Gold",
       "updates": [
-        "Verlauf",
         "Stapel und Prozent",
-        "Mini-Fenster"
+        "Mini-Fenster",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
@@ -374,8 +374,8 @@
       "was": "Sammelt /roll-Würfe, zeigt den Gewinner (Retail nur außerhalb von Instanzen)",
       "updates": [
         "Stechen",
-        "Bereichsfilter",
-        "Ansage im Gruppenchat"
+        "Ansage im Gruppenchat",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
@@ -386,8 +386,8 @@
       "was": "FPS, Latenz, Speicher der Addons",
       "updates": [
         "Top-Liste",
-        "Lag-Warnung",
-        "Verlaufskurve"
+        "Verlaufskurve",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
@@ -397,9 +397,9 @@
       "art": "RF",
       "was": "Eigene Charaktere per Klick als Post-Empfänger",
       "updates": [
-        "Favoriten",
         "zuletzt benutzt",
-        "andere Realms"
+        "andere Realms",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {

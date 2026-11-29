@@ -10,7 +10,7 @@ local _, ns = ...
 --   würfeln / Wurf (RANDOM_ROLL_RESULT "würfelt. Ergebnis"), Gewinner, Gleichstand, Sekunden.
 -- The addon's name stays "Roll Call" (title and chat prefix), like the names of the other addons.
 -- Slash commands and their words stay English: players type them as they are (/rollcall start,
--- /rollcall stop, /rolls, and the game's own /roll).
+-- /rollcall stop, /rollcall range, /rolls, and the game's own /roll).
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -23,6 +23,7 @@ T.deDE = {
   ["Winner: %s with %d (%s, not 1-100)."] = "Gewinner: %s mit %d (%s, nicht 1-100).",
   ["Tie at %d: %s."] = "Gleichstand bei %d: %s.",
   ["No rolls were seen."] = "Es wurden keine Würfe gesehen.",
+  ["No roll in the range %s was seen."] = "Es wurde kein Wurf im Bereich %s gesehen.",
   -- the window
   ["No roll call yet."] = "Noch keine Würfelrunde.",
   ["Collecting rolls: %d seconds left"] = "Würfe werden gesammelt: noch %d Sekunden",
@@ -31,6 +32,7 @@ T.deDE = {
   ["Some lines could not be read here, rolls may be missing."] =
     "Einige Zeilen ließen sich hier nicht lesen, es können Würfe fehlen.",
   ["Orange ranges are not 1-100."] = "Orange Bereiche sind nicht 1-100.",
+  ["Only rolls of %s count, orange ones cannot win."] = "Nur Würfe von %s zählen, orange können nicht gewinnen.",
   ["Only the first roll counts: %d more ignored."] = "Nur der erste Wurf zählt: %d weitere ignoriert.",
   ["Waiting for /roll ..."] = "Warte auf /roll ...",
   ["Stop"] = "Beenden",
@@ -45,9 +47,21 @@ T.deDE = {
   ["Roll call started for %d seconds. Everyone can /roll now."] =
     "Würfelrunde für %d Sekunden gestartet. Jetzt kann jeder mit /roll würfeln.",
   ["No roll call is running."] = "Es läuft keine Würfelrunde.",
+  -- the range filter (1.2)
+  ["Only rolls of %s count in this roll call (%s)."] = "In dieser Würfelrunde zählen nur Würfe von %s (%s).",
+  ["From the next roll call on, only rolls of %s count (%s). /rollcall range off counts every range again."] =
+    "Ab der nächsten Würfelrunde zählen nur Würfe von %s (%s). Mit /rollcall range off zählt wieder jeder Bereich.",
+  ["Only rolls of %s count (%s). /rollcall range off counts every range again."] =
+    "Es zählen nur Würfe von %s (%s). Mit /rollcall range off zählt wieder jeder Bereich.",
+  ["Every range counts; ranges other than 1-100 are shown in orange."] =
+    "Jeder Bereich zählt, Bereiche außer 1-100 werden orange angezeigt.",
+  ["The range must look like 1-100: whole numbers from 0 to 1000000, the first lower than the second."] =
+    "Der Bereich muss wie 1-100 aussehen: ganze Zahlen von 0 bis 1000000, die erste kleiner als die zweite.",
   -- help
   ["/rollcall start 30 collects rolls for 30 seconds (5 to 120), /rollcall stop ends it early, /rollcall shows the last result."] =
     "/rollcall start 30 sammelt 30 Sekunden lang Würfe (5 bis 120), /rollcall stop beendet die Runde vorzeitig, /rollcall zeigt das letzte Ergebnis.",
+  ["/rollcall start 30 1-100 counts only rolls of 1-100, /rollcall range 1-100 keeps that for every roll call, /rollcall range off counts every range again."] =
+    "/rollcall start 30 1-100 zählt nur Würfe von 1-100, /rollcall range 1-100 behält das für jede Würfelrunde bei, /rollcall range off zählt wieder jeden Bereich.",
 }
 
 local own = GetLocale and T[GetLocale()]

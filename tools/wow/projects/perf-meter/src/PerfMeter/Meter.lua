@@ -59,10 +59,34 @@ function ns.ScanMemory(now)
   return true
 end
 
+-- 1.2: the lag watch, one step per reading. The warning goes only to the player's own chat frame.
+ns.lag = ns.NewLagState()
+
+-- After a change of the settings: the watch starts again, the cooldown of the last warning stays.
+function ns.ResetLag()
+  local lastWarn = ns.lag.lastWarn
+  ns.lag = ns.NewLagState()
+  ns.lag.lastWarn = lastWarn
+end
+
+function ns.WatchLag(reading, now)
+  if not ns.db or ns.db.lagOff then return end
+  local worst = ns.WorstLatency(reading)
+  if ns.LagStep(ns.lag, worst, ns.db.lagLimit, now) and ns.Print then
+    ns.Print(ns.LagWarning(worst, ns.db.lagLimit))
+  end
+end
+
+-- Whether the meter shows the lag mark right now.
+function ns.Lagging()
+  return ns.db ~= nil and not ns.db.lagOff and ns.lag.alert and true or false
+end
+
 -- One second of the meter: maybe a memory scan, then the new numbers on screen.
 function ns.Tick(now)
   if ns.ShouldScan(ns.lastScan, now, ns.InCombat()) then ns.ScanMemory(now) end
   ns.reading = ns.Read()
+  ns.WatchLag(ns.reading, now)
   if ns.Refresh then ns.Refresh() end
 end
 
@@ -72,7 +96,7 @@ ns.eventFrame = frame
 frame:SetScript("OnEvent", function(_, event)
   if event == "PLAYER_LOGIN" then
     PerfMeterDB = type(PerfMeterDB) == "table" and PerfMeterDB or {}
-    ns.db = PerfMeterDB
+    ns.db = ns.LagSettings(PerfMeterDB) -- 1.1 saved no lag settings: the defaults are filled in
     if ns.Setup then ns.Setup() end
   end
 end)

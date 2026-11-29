@@ -106,13 +106,14 @@ function ns.FormatMemory(kb)
 end
 
 -- The one line on the meter: "60 fps  42/58 ms  AddOns 31.2 MB", each value in its colour.
-function ns.MeterText(reading)
+-- lagging (1.2): a red "(!)" after the latency while the lag warning is up.
+function ns.MeterText(reading, lagging)
   local fps = ns.Colored("fps", reading.fps, reading.fps and string.format(ns.L["%d fps"], ns.Round(reading.fps)))
   local home = ns.Colored("latency", reading.home, reading.home and tostring(ns.Round(reading.home)))
   local world = ns.Colored("latency", reading.world, reading.world and tostring(ns.Round(reading.world)))
   local memory = ns.Colored("memory", reading.memory, reading.memory and ns.FormatMemory(reading.memory))
   return fps .. "  " .. home .. "/" .. world .. " " .. ns.GameText("MILLISECONDS_ABBR", "ms")
-    .. "  " .. ns.GameText("ADDONS", "AddOns") .. " " .. memory
+    .. (lagging and (" " .. ns.LAG_MARK) or "") .. "  " .. ns.GameText("ADDONS", "AddOns") .. " " .. memory
 end
 
 -- Whether a memory scan may run now: never in combat, otherwise at most once per SCAN_INTERVAL.
@@ -155,11 +156,15 @@ function ns.AddonMemoryLine(entry)
 end
 
 -- Every line of the tooltip. scan: { total, entries, at } or nil before the first scan.
-function ns.TooltipLines(reading, scan, now, inCombat, locked)
+-- lagLimit (1.2): the limit in ms while the lag warning is up, nil otherwise.
+function ns.TooltipLines(reading, scan, now, inCombat, locked, lagLimit)
   local lines = {}
   if reading.fps then lines[#lines + 1] = ns.GameFormat("MAINMENUBAR_FPS_LABEL", "Framerate: %.0f fps", reading.fps) end
   if reading.home and reading.world then
     lines[#lines + 1] = ns.GameFormat("MAINMENUBAR_LATENCY_LABEL", "Latency:\n%.0f ms (home)\n%.0f ms (world)", reading.home, reading.world)
+  end
+  if lagLimit then
+    lines[#lines + 1] = ns.COLORS.bad .. string.format(ns.L["Lag warning: latency at %d ms or more."], lagLimit) .. "|r"
   end
   lines[#lines + 1] = " "
   if scan then
@@ -174,4 +179,88 @@ function ns.TooltipLines(reading, scan, now, inCombat, locked)
   if inCombat then lines[#lines + 1] = ns.GREY .. ns.L["Memory is not measured during combat."] .. "|r" end
   if not locked then lines[#lines + 1] = ns.GREY .. ns.L["Drag to move. /perfmeter lock keeps it in place."] .. "|r" end
   return lines
+end
+
+-- 1.2: lag warning -------------------------------------------------------------------------------------
+-- When the home or world latency stays at or above the player's limit for LAG_SAMPLES readings in a row
+-- (one reading per second while the meter is shown), the meter is marked and one line goes to the player's
+-- own chat. The mark goes away and a new warning becomes possible only after LAG_SAMPLES readings in a row
+-- below LAG_RECOVER of the limit (hysteresis), and two warnings are always at least LAG_COOLDOWN seconds apart.
+-- Unknown or secret latencies count neither way.
+-- Saved as PerfMeterDB.lagLimit (ms) and PerfMeterDB.lagOff (true when turned off); 1.1 saved neither.
+
+ns.LAG_DEFAULT = 250   -- the same value at which latency turns red
+ns.LAG_MIN, ns.LAG_MAX = 100, 2000
+ns.LAG_SAMPLES = 5
+ns.LAG_RECOVER = 0.8
+ns.LAG_COOLDOWN = 300  -- five minutes
+ns.LAG_MARK = "|cffff4040(!)|r"
+
+-- The saved settings made valid in place: a missing or broken limit becomes the default, a limit outside
+-- LAG_MIN..LAG_MAX is clamped, lagOff is true or nil. Returns db.
+function ns.LagSettings(db)
+  local limit = db.lagLimit
+  if type(limit) ~= "number" or limit ~= limit then
+    limit = ns.LAG_DEFAULT
+  else
+    limit = math.min(ns.LAG_MAX, math.max(ns.LAG_MIN, ns.Round(limit)))
+  end
+  db.lagLimit = limit
+  db.lagOff = db.lagOff == true or nil
+  return db
+end
+
+-- The words after "/perfmeter lag": "" (status), "on", "off" or a number of ms ("300" or "300ms").
+-- Returns "status", "on", "off", or "set" and the limit, or "bad" when it is no number in LAG_MIN..LAG_MAX.
+function ns.ParseLag(text)
+  text = (type(text) == "string" and text or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
+  if text == "" then return "status" end
+  if text == "on" or text == "off" then return text end
+  local digits = text:match("^(%d+)%s*ms$") or text:match("^(%d+)$")
+  local value = digits and tonumber(digits)
+  if not value or value < ns.LAG_MIN or value > ns.LAG_MAX then return "bad" end
+  return "set", value
+end
+
+-- The higher of the known latencies of a reading, nil when neither is known.
+function ns.WorstLatency(reading)
+  local home, world = ns.Plain(reading.home), ns.Plain(reading.world)
+  if home and world then return math.max(home, world) end
+  return home or world
+end
+
+function ns.NewLagState()
+  return { high = 0, low = 0, alert = false, lastWarn = nil }
+end
+
+-- One reading of the lag watch. state is changed in place; returns true when a warning is due now.
+function ns.LagStep(state, latency, limit, now)
+  latency = ns.Plain(latency)
+  if not latency or latency <= 0 then return false end -- not known: no step either way
+  if latency >= limit then
+    state.high, state.low = state.high + 1, 0
+    if not state.alert and state.high >= ns.LAG_SAMPLES then
+      state.alert = true
+      if not state.lastWarn or now - state.lastWarn >= ns.LAG_COOLDOWN then
+        state.lastWarn = now
+        return true
+      end
+    end
+  else
+    state.high = 0
+    if latency < limit * ns.LAG_RECOVER then state.low = state.low + 1 else state.low = 0 end
+    if state.alert and state.low >= ns.LAG_SAMPLES then state.alert = false end
+  end
+  return false
+end
+
+-- The line in the player's own chat.
+function ns.LagWarning(latency, limit)
+  return string.format(ns.L["Lag warning: your latency is %d ms, at or above your limit of %d ms."], ns.Round(latency), limit)
+end
+
+-- The answer to "/perfmeter lag" and its settings.
+function ns.LagStatus(db)
+  if db.lagOff then return ns.L["The lag warning is off. /perfmeter lag on turns it back on."] end
+  return string.format(ns.L["The lag warning is on, at %d ms or more."], db.lagLimit)
 end

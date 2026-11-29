@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "TwinkPost-1.2.zip",
+      "changelog": "## Twink Post 1.2\n\n- **Favourites**: mark the characters you mail most with `/twinkpost fav Name` (or `Name-Realm`). They come first in the menu next to the recipient box, each with a star, ahead of everyone else.\n- `/tp fav Name` again, or `/tp unfav Name`, unmarks one. `/tp fav` alone lists your favourites. Names work in any case, and a name that two characters share asks for `Name-Realm`.\n- Favourites are saved for the whole account, so every character sees the same ones. A favourite on a connected realm is still filled in as Name-Realm.\n- `/twinkpost` shows a star next to each favourite. Forgetting a character also removes it from the favourites.\n- As before, a click only fills in the recipient box. Nothing is sent until you press Send yourself.\n- Your saved characters from 1.0 and 1.1 are kept. All new texts are in German as well.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

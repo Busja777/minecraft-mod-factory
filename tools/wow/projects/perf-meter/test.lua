@@ -389,7 +389,7 @@ local function placeholders(text)
 end
 
 -- Every command in a text with its words: "/perfmeter lock, /perfmeter reset, /pm".
-local WORDS = { show = true, hide = true, lock = true, unlock = true, reset = true }
+local WORDS = { show = true, hide = true, lock = true, unlock = true, reset = true, lag = true }
 local function commands(text)
   local out = {}
   for cmd, rest in text:gmatch("(/p[em]%a*)([^,%.%(%)]*)") do
@@ -460,7 +460,7 @@ test("German texts keep every placeholder and command of the English text, in or
     eq(commands(text), commands(key), "the commands stay: " .. key)
     eq(text:find("|", 1, true), nil, "no | in a German text: " .. key)
   end
-  eq(n, 10, "every text on screen has its German one")
+  eq(n, 16, "every text on screen has its German one (10 in 1.1, 6 more for the lag warning in 1.2)")
   eq(commands("/perfmeter lock or unlock fixes it, /perfmeter reset puts it back. Short form: /pm."), "/perfmeter lock, /perfmeter reset, /pm")
 end)
 
@@ -472,4 +472,289 @@ test("an English client keeps the English texts", function(wow)
   eq(plain(lastChat(wow)), "Perf Meter: The meter is locked.")
   wow.slash("/pm help")
   eq(plain(lastChat(wow)), "Perf Meter: /perfmeter shows or hides the meter, /perfmeter lock or unlock fixes or frees it, /perfmeter reset puts it back at the top.")
+end)
+
+-- 1.2: lag warning ------------------------------------------------------------------------------------
+
+-- Steps the pure lag watch through a list of latencies, one second apart from `from`. Returns the warnings.
+local function steps(ns, state, list, limit, from)
+  local warned = {}
+  for i, ms in ipairs(list) do
+    if ns.LagStep(state, ms, limit or 250, (from or 0) + i) then warned[#warned + 1] = i end
+  end
+  return table.concat(warned, ",")
+end
+
+local function rep(value, n)
+  local t = {}
+  for i = 1, n do t[i] = value end
+  return t
+end
+
+-- A chat line to other players would go through SendChatMessage: any call fails the test.
+local function noPublicChat()
+  SendChatMessage = function() error("SendChatMessage must never be called") end
+end
+
+local function lagLines(wow)
+  local out = {}
+  for _, line in ipairs(wow.chat) do
+    if plain(line):find("Lag warning:", 1, true) or plain(line):find("Lag-Warnung:", 1, true) then out[#out + 1] = plain(line) end
+  end
+  return out
+end
+
+test("lag watch: a warning only after five readings in a row at or above the limit", function(wow)
+  local ns = boot(wow)
+  local s = ns.NewLagState()
+  eq(steps(ns, s, { 300, 300, 300, 300 }), "", "four readings are not enough")
+  eq(s.alert, false)
+  eq(steps(ns, s, { 250 }, 250, 4), "1", "the fifth, exactly at the limit, warns")
+  eq(s.alert, true)
+  eq(steps(ns, s, rep(900, 30), 250, 5), "", "one warning, not one per second")
+  s = ns.NewLagState()
+  eq(steps(ns, s, { 300, 300, 300, 300, 249, 300, 300, 300, 300 }), "", "a reading below the limit starts the count again")
+  eq(steps(ns, s, { 300 }, 250, 9), "1")
+  s = ns.NewLagState()
+  eq(steps(ns, s, rep(260, 10), 300), "", "below a higher limit: nothing")
+  eq(steps(ns, ns.NewLagState(), rep(120, 5), 100), "5", "a low limit")
+end)
+
+test("lag watch: hysteresis, the mark goes only after five readings well below the limit", function(wow)
+  local ns = boot(wow)
+  local s = ns.NewLagState()
+  steps(ns, s, rep(400, 5))
+  eq(s.alert, true)
+  steps(ns, s, rep(240, 20), 250, 5)
+  eq(s.alert, true, "just below the limit is not back to normal")
+  steps(ns, s, { 150, 150, 150, 150, 230, 150, 150, 150, 150 }, 250, 25)
+  eq(s.alert, true, "a reading between 200 and 250 ms starts the count again")
+  steps(ns, s, { 199 }, 250, 34)
+  eq(s.alert, false, "five readings below 80 % of the limit")
+  eq(steps(ns, s, rep(400, 5), 250, 400), "5", "after the cooldown it warns again")
+end)
+
+test("lag watch: at most one warning every five minutes", function(wow)
+  local ns = boot(wow)
+  local s = ns.NewLagState()
+  eq(steps(ns, s, rep(400, 5), 250, 0), "5")
+  steps(ns, s, rep(50, 5), 250, 5)
+  eq(s.alert, false)
+  eq(steps(ns, s, rep(400, 5), 250, 10), "", "too soon: marked, but no second line")
+  eq(s.alert, true, "the meter still shows the mark")
+  eq(steps(ns, s, rep(400, 600), 250, 15), "", "the same lag never warns twice")
+  steps(ns, s, rep(50, 5), 250, 615)
+  eq(steps(ns, s, rep(400, 5), 250, 620), "5", "a new lag after the cooldown warns")
+  eq(ns.LagStep({ high = 4, low = 0, alert = false, lastWarn = 0 }, 400, 250, 300), true, "300 s exactly is enough")
+  eq(ns.LagStep({ high = 4, low = 0, alert = false, lastWarn = 0 }, 400, 250, 299), false)
+end)
+
+test("lag watch: unknown, zero and secret latencies count neither way", function(wow)
+  local ns = boot(wow)
+  local s = ns.NewLagState()
+  eq(steps(ns, s, { 300, 300, false, 300, 0, { secret = true }, 0 / 0, 300 }), "", "only four real readings")
+  eq(ns.LagStep(s, nil, 250, 9), false, "nil")
+  eq(s.high, 4)
+  eq(steps(ns, s, { 300 }), "1")
+  steps(ns, s, { 50, 50, 50, 50, { secret = true }, false })
+  ns.LagStep(s, nil, 250, 20)
+  eq(s.alert, true, "secret readings do not end it")
+  eq(s.low, 4)
+  eq(ns.WorstLatency({ home = 40, world = 300 }), 300)
+  eq(ns.WorstLatency({ home = 400 }), 400)
+  eq(ns.WorstLatency({ world = { secret = true }, home = 80 }), 80)
+  eq(ns.WorstLatency({}), nil)
+end)
+
+test("lag command: numbers, limits, on, off and bad input", function(wow)
+  local ns = boot(wow)
+  local function parse(text) local a, v = ns.ParseLag(text) return a .. (v and (" " .. v) or "") end
+  eq(parse(""), "status")
+  eq(parse("   "), "status")
+  eq(parse(nil), "status")
+  eq(parse("on"), "on")
+  eq(parse(" OFF "), "off")
+  eq(parse("300"), "set 300")
+  eq(parse("300ms"), "set 300")
+  eq(parse("300 MS"), "set 300")
+  eq(parse("100"), "set 100", "lowest limit")
+  eq(parse("2000"), "set 2000", "highest limit")
+  eq(parse("99"), "bad")
+  eq(parse("2001"), "bad")
+  eq(parse("0"), "bad")
+  eq(parse("-300"), "bad")
+  eq(parse("3.5"), "bad")
+  eq(parse("300x"), "bad")
+  eq(parse("abc"), "bad")
+  eq(parse("on 300"), "bad")
+  eq(parse("99999999999999999999"), "bad")
+end)
+
+test("lag settings: 1.1 saved none, broken values become valid", function(wow)
+  local ns = boot(wow)
+  local db = ns.LagSettings({ point = { "TOP", "TOP", 0, -50 }, locked = true, hidden = false })
+  eq(db.lagLimit, 250, "default")
+  eq(db.lagOff, nil, "on by default")
+  eq(db.point[4], -50, "1.1 settings stay")
+  eq(db.locked, true)
+  eq(ns.LagSettings({ lagLimit = 50 }).lagLimit, 100, "clamped up")
+  eq(ns.LagSettings({ lagLimit = 5000 }).lagLimit, 2000, "clamped down")
+  eq(ns.LagSettings({ lagLimit = 333.6 }).lagLimit, 334)
+  eq(ns.LagSettings({ lagLimit = "300" }).lagLimit, 250, "not a number")
+  eq(ns.LagSettings({ lagLimit = 0 / 0 }).lagLimit, 250)
+  eq(ns.LagSettings({ lagOff = true }).lagOff, true)
+  eq(ns.LagSettings({ lagOff = "yes" }).lagOff, nil)
+  eq(ns.LagSettings({ lagOff = false }).lagOff, nil)
+end)
+
+test("lag in the game: one line in the player's own chat, a mark on the meter and in the tooltip", function(wow)
+  local ns = boot(wow)
+  noPublicChat()
+  local f = PerfMeterFrame
+  pc.world = 320
+  run(wow, 4)
+  eq(#lagLines(wow), 0, "four seconds: not yet")
+  eq(plain(f.text.text), "60 fps  40/320 ms  AddOns 140.1 MB")
+  run(wow, 1)
+  local lines = lagLines(wow)
+  eq(#lines, 1)
+  eq(lines[1], "Perf Meter: Lag warning: your latency is 320 ms, at or above your limit of 250 ms.")
+  eq(plain(f.text.text), "60 fps  40/320 ms (!)  AddOns 140.1 MB", "marked on the meter")
+  f.scripts.OnEnter(f)
+  eq(plain(wow.tooltip.lines[4]), "Lag warning: latency at 250 ms or more.", "right below the latency")
+  run(wow, 120)
+  eq(#lagLines(wow), 1, "two minutes of lag: still one line")
+  pc.world = 60
+  run(wow, 4)
+  eq(plain(f.text.text):find("(!)", 1, true) ~= nil, true, "the mark stays until it is really back to normal")
+  run(wow, 1)
+  eq(plain(f.text.text), "60 fps  40/60 ms  AddOns 140.1 MB", "back to normal: the mark is gone")
+  eq(plain(wow.tooltip.lines[4]), " ", "and the tooltip line")
+  pc.home = 500
+  run(wow, 30)
+  eq(#lagLines(wow), 1, "lag again within five minutes: marked, no second line")
+  eq(plain(f.text.text):find("(!)", 1, true) ~= nil, true)
+  pc.home = 40
+  run(wow, 5)
+  run(wow, 300)
+  pc.home = 500
+  run(wow, 5)
+  eq(#lagLines(wow), 2, "a new lag after the cooldown warns again")
+end)
+
+test("lag in the game: secret or missing latency never warns", function(wow)
+  local ns = boot(wow)
+  pc.home, pc.world = { secret = true }, { secret = true }
+  run(wow, 30)
+  pc.home, pc.world = 0, 0
+  run(wow, 30)
+  eq(#lagLines(wow), 0)
+  pc.home, pc.world = { secret = true }, 900
+  run(wow, 5)
+  eq(#lagLines(wow), 1, "the known value still counts")
+end)
+
+test("lag in the game: a hidden meter watches nothing", function(wow)
+  local ns = boot(wow)
+  wow.slash("/pm hide")
+  pc.home = 900
+  run(wow, 60)
+  eq(#lagLines(wow), 0)
+end)
+
+test("lag commands: set, show, turn off and on, bad numbers; saved for the account", function(wow)
+  local ns = boot(wow)
+  local f = PerfMeterFrame
+  wow.slash("/pm lag")
+  eq(plain(lastChat(wow)), "Perf Meter: The lag warning is on, at 250 ms or more.")
+  wow.slash("/perfmeter lag 400")
+  eq(plain(lastChat(wow)), "Perf Meter: The lag warning is on, at 400 ms or more.")
+  eq(PerfMeterDB.lagLimit, 400)
+  pc.world = 350
+  run(wow, 10)
+  eq(#lagLines(wow), 0, "below the new limit")
+  wow.slash("/pm LAG 300ms")
+  eq(PerfMeterDB.lagLimit, 300)
+  run(wow, 5)
+  eq(#lagLines(wow), 1)
+  eq(plain(f.text.text):find("(!)", 1, true) ~= nil, true)
+  wow.slash("/pm lag off")
+  eq(plain(lastChat(wow)), "Perf Meter: The lag warning is off. /perfmeter lag on turns it back on.")
+  eq(PerfMeterDB.lagOff, true)
+  eq(plain(f.text.text), "60 fps  40/350 ms  AddOns 140.1 MB", "the mark goes at once")
+  pc.world = 1500
+  run(wow, 400)
+  eq(#lagLines(wow), 1, "off: no warning")
+  wow.slash("/pm lag 50")
+  eq(plain(lastChat(wow)), "Perf Meter: The lag warning takes a number from 100 to 2000 ms, for example /perfmeter lag 300.")
+  wow.slash("/pm lag soon")
+  eq(plain(lastChat(wow)), "Perf Meter: The lag warning takes a number from 100 to 2000 ms, for example /perfmeter lag 300.")
+  eq(PerfMeterDB.lagLimit, 300, "bad input changes nothing")
+  eq(PerfMeterDB.lagOff, true)
+  wow.slash("/pm lag on")
+  eq(PerfMeterDB.lagOff, nil)
+  eq(plain(lastChat(wow)), "Perf Meter: The lag warning is on, at 300 ms or more.")
+  run(wow, 5)
+  eq(#lagLines(wow), 2, "on again")
+  wow.slash("/pm lag 250")
+  run(wow, 10)
+  eq(#lagLines(wow), 2, "a new limit right after a warning keeps the cooldown")
+  local saved = PerfMeterDB
+  ns = boot(wow, saved)
+  eq(PerfMeterDB.lagLimit, 250, "kept after a reload")
+  wow.slash("/pm lag off")
+  ns = boot(wow, PerfMeterDB)
+  eq(PerfMeterDB.lagOff, true, "off stays off after a reload")
+end)
+
+test("lag commands before login do nothing", function(wow)
+  model()
+  wow.load(ADDON_DIR, ADDON_NAME)
+  wow.slash("/pm lag 300")
+  eq(#wow.chat, 0)
+end)
+
+test("help: the lag line comes before the line of 1.0", function(wow)
+  local ns = boot(wow)
+  wow.slash("/pm help")
+  eq(plain(wow.chat[#wow.chat - 1]), "Perf Meter: /perfmeter lag 300 warns you in chat at 300 ms latency or more, /perfmeter lag off turns the warning off.")
+  eq(plain(lastChat(wow)), "Perf Meter: /perfmeter shows or hides the meter, /perfmeter lock or unlock fixes or frees it, /perfmeter reset puts it back at the top.")
+end)
+
+test("1.1 saved variables: everything kept, lag warning on at 250 ms, the meter as before", function(wow)
+  local ns = boot(wow, { point = { "BOTTOMLEFT", "BOTTOMLEFT", 300, 40 }, locked = true, hidden = false })
+  local f = PerfMeterFrame
+  eq(f.point[1], "BOTTOMLEFT")
+  eq(PerfMeterDB.locked, true)
+  eq(PerfMeterDB.hidden, false)
+  eq(PerfMeterDB.lagLimit, 250)
+  eq(PerfMeterDB.lagOff, nil)
+  eq(plain(f.text.text), "60 fps  40/55 ms  AddOns 140.1 MB", "no lag: the meter reads exactly as in 1.1")
+  local r = { fps = 59.6, home = 42.4, world = 120, memory = 600 * 1024 }
+  eq(ns.MeterText(r, false), ns.MeterText(r))
+  f.scripts.OnEnter(f)
+  eq(#wow.tooltip.lines, 10, "the tooltip as in 1.1: title, two game lines, gap, total, four addons, scan time")
+  ns = boot(wow, { lagLimit = 9999, lagOff = "x" })
+  eq(PerfMeterDB.lagLimit, 2000, "a broken saved limit is made valid at login")
+  eq(PerfMeterDB.lagOff, nil)
+end)
+
+test("German client: the lag warning and its commands in German", function(wow)
+  local ns = boot(wow, nil, "deDE")
+  local f = PerfMeterFrame
+  pc.home = 280
+  run(wow, 5)
+  eq(lagLines(wow)[1], "Perf Meter: Lag-Warnung: Deine Latenz liegt bei 280 ms, deine Grenze ist 250 ms.")
+  eq(plain(f.text.text), "60 FPS  280/55 ms (!)  AddOns 140.1 MB")
+  f.scripts.OnEnter(f)
+  eq(plain(wow.tooltip.lines[4]), "Lag-Warnung: Latenz ab 250 ms.")
+  f.scripts.OnLeave(f)
+  wow.slash("/pm lag")
+  eq(plain(lastChat(wow)), "Perf Meter: Die Lag-Warnung ist an, ab 250 ms.")
+  wow.slash("/pm lag off")
+  eq(plain(lastChat(wow)), "Perf Meter: Die Lag-Warnung ist aus. /perfmeter lag on schaltet sie wieder ein.")
+  wow.slash("/pm lag 5")
+  eq(plain(lastChat(wow)), "Perf Meter: Die Lag-Warnung braucht eine Zahl von 100 bis 2000 ms, zum Beispiel /perfmeter lag 300.")
+  wow.slash("/pm help")
+  eq(plain(wow.chat[#wow.chat - 1]), "Perf Meter: /perfmeter lag 300 warnt dich im Chat ab 300 ms Latenz, /perfmeter lag off schaltet die Warnung aus.")
 end)
