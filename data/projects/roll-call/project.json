@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "RollCall-1.2.zip",
+      "changelog": "## Roll Call 1.2\n\n- New: a **range filter**. `/rollcall start 30 1-100` counts only rolls of exactly 1-100 for this roll call; `/rollcall start 1-50` does the same with the usual 30 seconds.\n- Rolls of another range (like `/roll 1000`) are still listed in orange, but at the end of the list without a rank, and they can never win or cause a tie.\n- `/rollcall range 1-100` keeps the range for every roll call, also after a reload; `/rollcall range` shows it and `/rollcall range off` counts every range again.\n- When a range is set, the chat says which `/roll` to type (for example `/roll 50` for 1-50), and the window says that orange rolls cannot win.\n- Without a range everything works as in 1.1: every roll can win, other ranges than 1-100 are shown in orange.\n- The last result, the window's position and the German texts from 1.1 are kept.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

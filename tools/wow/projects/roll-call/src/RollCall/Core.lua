@@ -4,12 +4,16 @@ local _, ns = ...
 --
 -- A round is one roll call:
 --   { started, ends, seconds, open, ended, rolls = { entry, ... }, seen = { [name] = true },
---     repeats = number of later rolls of a player already listed, unreadable = number of secret lines }
+--     repeats = number of later rolls of a player already listed, unreadable = number of secret lines,
+--     strict, low, high = since 1.2: only rolls of exactly low-high can win (nil: every range can win) }
 -- An entry is one player's first roll: { name, roll, low, high, n = arrival order }.
 
 ns.DEFAULT_SECONDS = 30
 ns.MIN_SECONDS = 5
 ns.MAX_SECONDS = 120
+-- The range filter (1.2): whole numbers from MIN_LOW to MAX_HIGH, the low end lower than the high end.
+ns.MIN_LOW = 0
+ns.MAX_HIGH = 1000000
 
 -- The system line of a /roll, as a GlobalStrings constant (in the player's language) with the
 -- English text as fallback: "%s rolls %d (%d-%d)", German "%1$s würfelt. Ergebnis: %2$d (%3$d-%4$d)".
@@ -104,11 +108,80 @@ function ns.Seconds(word)
   return n, false
 end
 
-function ns.NewRound(now, seconds)
-  return {
+-- A range like "1-100" (1.2): low, high. nil for anything else, for low >= high and outside the limits.
+function ns.ParseRange(word)
+  if type(word) ~= "string" then return nil end
+  local a, b = word:match("^(%d+)%-(%d+)$")
+  local low, high = tonumber(a), tonumber(b)
+  if not low or not high then return nil end
+  if low < ns.MIN_LOW or high > ns.MAX_HIGH or low >= high then return nil end
+  return low, high
+end
+
+-- A saved range { low, high } as it may come back from the saved variables: a clean copy or nil.
+function ns.CleanRange(range)
+  if type(range) ~= "table" then return nil end
+  local low, high = range.low, range.high
+  if type(low) ~= "number" or type(high) ~= "number" then return nil end
+  if low ~= math.floor(low) or high ~= math.floor(high) then return nil end
+  if low < ns.MIN_LOW or high > ns.MAX_HIGH or low >= high then return nil end
+  return { low = low, high = high }
+end
+
+-- The words after /rollcall start: "", "30", "1-50" or "30 1-50".
+-- → seconds, changed, low, high (low and high nil without a range).
+-- → nil, "range" for a bad range, nil, "seconds" for anything else.
+function ns.StartArgs(rest)
+  local words = {}
+  for w in (rest or ""):gmatch("%S+") do words[#words + 1] = w end
+  if #words > 2 then return nil, "seconds" end
+  local timeWord, rangeWord = words[1] or "", words[2]
+  if #words == 1 and timeWord:find("^%d+%-") then timeWord, rangeWord = "", words[1] end
+  local seconds, changed = ns.Seconds(timeWord)
+  if not seconds then return nil, "seconds" end
+  if not rangeWord then return seconds, changed end
+  if not rangeWord:find("%d") then return nil, "seconds" end
+  local low, high = ns.ParseRange(rangeWord)
+  if not low then return nil, "range" end
+  return seconds, changed, low, high
+end
+
+-- The /roll a player types for a range: /roll for 1-100, /roll 50 for 1-50, /roll 10 20 otherwise.
+function ns.RollCommand(low, high)
+  if low == 1 and high == 100 then return "/roll" end
+  if low == 1 then return "/roll " .. high end
+  return "/roll " .. low .. " " .. high
+end
+
+-- low and high (1.2) make the round strict: only rolls of exactly that range can win.
+function ns.NewRound(now, seconds, low, high)
+  local round = {
     started = now, ends = now + seconds, seconds = seconds, open = true,
     rolls = {}, seen = {}, repeats = 0, unreadable = 0,
   }
+  if low and high then round.strict, round.low, round.high = true, low, high end
+  return round
+end
+
+-- The saved variables as the addon finds them at login (1.0, 1.1 or 1.2) → the cleaned table and the
+-- last finished round (nil when there is none or it was broken or still running).
+function ns.Migrate(saved)
+  local db = type(saved) == "table" and saved or {}
+  db.version = 2
+  db.range = ns.CleanRange(db.range) -- 1.2: the range for every roll call; nil before 1.2
+  local last = db.last
+  if type(last) ~= "table" or type(last.rolls) ~= "table" or last.open then
+    db.last = nil
+    return db, nil
+  end
+  last.unreadable = tonumber(last.unreadable) or 0
+  last.repeats = tonumber(last.repeats) or 0
+  if last.strict then
+    local r = ns.CleanRange(last)
+    if r then last.strict, last.low, last.high = true, r.low, r.high else last.strict = nil end
+  end
+  if not last.strict then last.strict, last.low, last.high = nil, nil, nil end
+  return db, last
 end
 
 -- Books a roll. → "added", "repeat" (the player already rolled in this round) or "closed".
@@ -143,38 +216,56 @@ function ns.Remaining(round, now)
   return left > 0 and left or 0
 end
 
--- A roll that is not the usual /roll (1-100), for example /roll 1000 or /roll 50 100.
-function ns.IsOdd(entry)
-  return entry.low ~= 1 or entry.high ~= 100
+-- A roll that is not the expected range: the round's range when it is strict (1.2), the usual
+-- /roll (1-100) otherwise, for example /roll 1000 or /roll 50 100.
+function ns.IsOdd(entry, round)
+  local low, high = 1, 100
+  if round and round.strict then low, high = round.low, round.high end
+  return entry.low ~= low or entry.high ~= high
+end
+
+-- Whether a roll can win: every roll, unless the round is strict and the roll is odd.
+function ns.Counts(entry, round)
+  return not (round and round.strict) or not ns.IsOdd(entry, round)
 end
 
 -- The rolls, highest first; equal rolls keep the order they arrived in. Each row has rank (equal
--- rolls share it: 1, 2, 2, 4), tie (another player rolled the same) and odd (not 1-100).
+-- rolls share it: 1, 2, 2, 4), tie (another player rolled the same), odd (not the expected range)
+-- and counts (can win). In a strict round the rolls that cannot win come last, without a rank.
 function ns.Standings(round)
   local list = {}
   if not round then return list end
-  for _, e in ipairs(round.rolls) do list[#list + 1] = e end
+  for _, e in ipairs(round.rolls) do
+    list[#list + 1] = { e = e, counts = ns.Counts(e, round) }
+  end
   table.sort(list, function(a, b)
-    if a.roll ~= b.roll then return a.roll > b.roll end
-    return a.n < b.n
+    if a.counts ~= b.counts then return a.counts end
+    if a.e.roll ~= b.e.roll then return a.e.roll > b.e.roll end
+    return a.e.n < b.e.n
   end)
   local count = {}
-  for _, e in ipairs(list) do count[e.roll] = (count[e.roll] or 0) + 1 end
+  for _, x in ipairs(list) do
+    if x.counts then count[x.e.roll] = (count[x.e.roll] or 0) + 1 end
+  end
   local rows = {}
-  for i, e in ipairs(list) do
-    local prev = rows[i - 1]
-    local rank = (prev and prev.roll == e.roll) and prev.rank or i
-    rows[i] = { name = e.name, roll = e.roll, low = e.low, high = e.high, rank = rank, tie = count[e.roll] > 1, odd = ns.IsOdd(e) }
+  for i, x in ipairs(list) do
+    local e, prev = x.e, rows[i - 1]
+    local rank
+    if x.counts then rank = (prev and prev.roll == e.roll) and prev.rank or i end
+    rows[i] = {
+      name = e.name, roll = e.roll, low = e.low, high = e.high, rank = rank,
+      tie = x.counts and count[e.roll] > 1, odd = ns.IsOdd(e, round), counts = x.counts,
+    }
   end
   return rows
 end
 
--- The highest rolls: one row for a clear winner, several for a tie, none without rolls.
+-- The highest rolls that can win: one row for a clear winner, several for a tie, none without rolls.
 function ns.Winners(round)
   local rows = ns.Standings(round)
   local top = {}
   for _, r in ipairs(rows) do
-    if r.roll ~= rows[1].roll then break end
+    if not r.counts or r.roll ~= rows[1].roll then break end
     top[#top + 1] = r
   end
   return top
@@ -184,14 +275,30 @@ function ns.RangeText(row)
   return string.format("%d-%d", row.low, row.high)
 end
 
+-- The note on how ranges count: the strict range of the round, or the 1.0 note when an odd roll is there.
+function ns.RangeNote(round)
+  local L = ns.L
+  if not round then return nil end
+  if round.strict then return string.format(L["Only rolls of %s count, orange ones cannot win."], ns.RangeText(round)) end
+  for _, e in ipairs(round.rolls) do
+    if ns.IsOdd(e, round) then return L["Orange ranges are not 1-100."] end
+  end
+  return nil
+end
+
 -- The result as one chat line.
 function ns.ResultText(round)
   local L = ns.L
   local top = ns.Winners(round)
-  if #top == 0 then return L["No rolls were seen."] end
+  if #top == 0 then
+    if round and round.strict and #round.rolls > 0 then
+      return string.format(L["No roll in the range %s was seen."], ns.RangeText(round))
+    end
+    return L["No rolls were seen."]
+  end
   if #top == 1 then
     local w = top[1]
-    if ns.IsOdd(w) then
+    if ns.IsOdd(w, round) then
       return string.format(L["Winner: %s with %d (%s, not 1-100)."], w.name, w.roll, ns.RangeText(w))
     end
     return string.format(L["Winner: %s with %d (%s)."], w.name, w.roll, ns.RangeText(w))

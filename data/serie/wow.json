@@ -374,8 +374,8 @@
       "was": "Sammelt /roll-Würfe, zeigt den Gewinner (Retail nur außerhalb von Instanzen)",
       "updates": [
         "Stechen",
-        "Bereichsfilter",
-        "Ansage im Gruppenchat"
+        "Ansage im Gruppenchat",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {

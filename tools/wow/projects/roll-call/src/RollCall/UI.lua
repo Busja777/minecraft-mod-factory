@@ -30,7 +30,7 @@ function ns.WindowRows(round)
   for i = 1, shown do
     local r = rows[i]
     out[i] = {
-      rank = r.rank .. ".",
+      rank = r.rank and (r.rank .. ".") or "-",
       name = r.name,
       roll = tostring(r.roll),
       range = (r.odd and ORANGE or GREY) .. ns.RangeText(r) .. "|r",
@@ -48,12 +48,8 @@ function ns.Notes(round)
   local notes = {}
   if not round then return notes end
   if round.unreadable > 0 then notes[#notes + 1] = RED .. L["Some lines could not be read here, rolls may be missing."] .. "|r" end
-  for _, r in ipairs(ns.Standings(round)) do
-    if r.odd then
-      notes[#notes + 1] = ORANGE .. L["Orange ranges are not 1-100."] .. "|r"
-      break
-    end
-  end
+  local rangeNote = ns.RangeNote(round)
+  if rangeNote then notes[#notes + 1] = ORANGE .. rangeNote .. "|r" end
   if round.repeats > 0 then notes[#notes + 1] = GREY .. string.format(L["Only the first roll counts: %d more ignored."], round.repeats) .. "|r" end
   if #round.rolls == 0 and round.open then notes[#notes + 1] = GREY .. L["Waiting for /roll ..."] .. "|r" end
   return notes
@@ -117,7 +113,12 @@ local function create()
   button:SetSize(100, 22)
   button:SetPoint("BOTTOM", 0, 10)
   button:SetScript("OnClick", function()
-    if ns.Running() then ns.Finish() else ns.Start(ns.DEFAULT_SECONDS) end
+    if ns.Running() then
+      ns.Finish()
+    else
+      local range = ns.db.range
+      ns.Start(ns.DEFAULT_SECONDS, range and range.low, range and range.high)
+    end
   end)
   f.button = button
 
@@ -151,6 +152,7 @@ function ns.ShowWindow()
 end
 
 local function help()
+  ns.Print(L["/rollcall start 30 1-100 counts only rolls of 1-100, /rollcall range 1-100 keeps that for every roll call, /rollcall range off counts every range again."])
   ns.Print(L["/rollcall start 30 collects rolls for 30 seconds (5 to 120), /rollcall stop ends it early, /rollcall shows the last result."])
 end
 
@@ -168,18 +170,46 @@ SlashCmdList.ROLLCALL = function(msg)
       ns.Report()
     end
   elseif cmd == "start" then
-    local seconds, changed = ns.Seconds(rest)
-    if not seconds then
+    -- StartArgs: seconds, changed, low, high; or nil and what was wrong ("range" or "seconds")
+    local seconds, changed, low, high = ns.StartArgs(rest)
+    local range = ns.db.range
+    if seconds and not low and range then low, high = range.low, range.high end
+    if not seconds and changed == "range" then
+      ns.Print(L["The range must look like 1-100: whole numbers from 0 to 1000000, the first lower than the second."])
+    elseif not seconds then
       help()
     elseif ns.Running() then
       ns.Print(L["A roll call is already running. /rollcall stop ends it."])
       ns.ShowWindow()
     else
-      ns.Start(seconds)
+      ns.Start(seconds, low, high)
       if changed then
         ns.Print(string.format(L["Roll call started for %d seconds (between 5 and 120). Everyone can /roll now."], seconds))
       else
         ns.Print(string.format(L["Roll call started for %d seconds. Everyone can /roll now."], seconds))
+      end
+      if low then
+        ns.Print(string.format(L["Only rolls of %s count in this roll call (%s)."], ns.RangeText(ns.round), ns.RollCommand(low, high)))
+      end
+    end
+  elseif cmd == "range" then
+    if rest == "off" then
+      ns.db.range = nil
+      ns.Print(L["Every range counts; ranges other than 1-100 are shown in orange."])
+    elseif rest == "" then
+      local range = ns.db.range
+      if range then
+        ns.Print(string.format(L["Only rolls of %s count (%s). /rollcall range off counts every range again."], ns.RangeText(range), ns.RollCommand(range.low, range.high)))
+      else
+        ns.Print(L["Every range counts; ranges other than 1-100 are shown in orange."])
+      end
+    else
+      local low, high = ns.ParseRange(rest)
+      if not low then
+        ns.Print(L["The range must look like 1-100: whole numbers from 0 to 1000000, the first lower than the second."])
+      else
+        ns.db.range = { low = low, high = high }
+        ns.Print(string.format(L["From the next roll call on, only rolls of %s count (%s). /rollcall range off counts every range again."], ns.RangeText(ns.db.range), ns.RollCommand(low, high)))
       end
     end
   elseif cmd == "stop" then
