@@ -2,9 +2,7 @@
 // tooltip and the labels of the AllowValues values (Content Patcher author-guide/config.md,
 // "Translations"). Du-form, short labels for the config menu, German decimal comma.
 //
-// PREPARED FOR THE PLANNED UPDATE "Deutsch" (data/serie/stardew.json, Nr. 24), NOT PART OF 1.0:
-// pack.js does not import this file yet. To ship it, import CONFIG_DE in pack.js and add
-// 'i18n/de.json': configKeys(CONFIG, CONFIG_DE, 'German') to the returned files.
+// Part of the pack since 1.1 (the planned update "Deutsch", data/serie/stardew.json, Nr. 24).
 //
 // Game names are the official German names: the [[de:…]] link of the English wiki page
 // (stardewvalleywiki.com, revision in brackets) and the German page of de.stardewvalleywiki.com
