@@ -40,11 +40,17 @@
     "cfName": "Black & White PVP",
     "projectId": 1513784,
     "status": "published",
-    "version": "1.0",
-    "lastPublishedAt": "2026-04-14T08:02:13.767Z",
-    "nextUpdateDue": "2026-05-08T09:30:15.183Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.1",
+    "lastPublishedAt": "2026-11-29T17:41:56.339Z",
+    "nextUpdateDue": "2026-12-22T22:36:04.629Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 9915658,
+        "version": "1.1",
+        "uploadedAt": "2026-11-29T17:41:56.339Z"
+      }
+    ],
     "game": "bedrock"
   },
   {
