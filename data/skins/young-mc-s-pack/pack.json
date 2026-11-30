@@ -161,15 +161,17 @@
           "story": "She never actually wears her green flannel, she just knots it around her waist and pushes up her round glasses whenever she has a better idea."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Fresh_Youth_Slim_Pack_V1_2_Complete.mcpack",
+      "status": "published",
       "note": "The first bell rings and the crew shows up in their best school-day layers: a cherry varsity jacket, a cosy knit with big headphones and a green flannel tied around the waist.",
       "media": [
         "media/v1.2-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 9934750,
+      "publishedAt": "2026-11-30T18:17:36.129Z",
+      "forged": true,
+      "changelog": "## V1.2 — Back to School Fits\n\n3 new skins join the pack: Cherry Varsity, Mocha Beats and Plaid Wrap.\n\nThe first bell rings and the crew shows up in their best school-day layers: a cherry varsity jacket, a cosy knit with big headphones and a green flannel tied around the waist.\n\nNew skins:\n- **Cherry Varsity** — She cheers louder than anyone in the bleachers, so the school gave her a cherry varsity jacket with a cream star on the chest to prove it.\n- **Mocha Beats** — He walks to class with his mint headphones on and his knit sleeves pulled over his hands, nodding along to beats only he can hear.\n- **Plaid Wrap** — She never actually wears her green flannel, she just knots it around her waist and pushes up her round glasses whenever she has a better idea.\n\nThis download contains all 19 skins of the pack, so new players get everything in one file.\n\n![V1.2 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/young-mc-s-pack/media/v1.2-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -248,5 +250,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo: a single blocky Minecraft-style teen figure in a dark green outfit, neon lime glowing stripes across the face and down the arms, a glowing lime cross on the chest, pale cyan eyes, short dark green hair, dramatic neon-green rim light and soft glow haze, dark navy-black background, centered, no text.",
-  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style teen figures side by side on a rainy night street with neon signs and wet reflective pavement. Left: Cyber Pink, deep magenta outfit with hot-pink glowing marks across the face, a pink cross on the chest and pink cuff stripes. Center: Street Gold, darker skin, black tee with a glowing yellow chevron, black pants, yellow-gold cap. Right: Toxic Lime, dark green outfit with neon lime glowing face stripes, lime chest cross and lime arm stripes. Above them, the title \"Young MC's Pack\" in big bold stylised graffiti letters."
+  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style teen figures side by side on a rainy night street with neon signs and wet reflective pavement. Left: Cyber Pink, deep magenta outfit with hot-pink glowing marks across the face, a pink cross on the chest and pink cuff stripes. Center: Street Gold, darker skin, black tee with a glowing yellow chevron, black pants, yellow-gold cap. Right: Toxic Lime, dark green outfit with neon lime glowing face stripes, lime chest cross and lime arm stripes. Above them, the title \"Young MC's Pack\" in big bold stylised graffiti letters.",
+  "collection": "media/collection.png"
 }

@@ -446,11 +446,17 @@
     "cfName": "Young MC's Pack",
     "projectId": 1493433,
     "status": "published",
-    "version": "1.1",
-    "lastPublishedAt": "2026-04-14T20:08:20.487Z",
-    "nextUpdateDue": "2026-05-07T16:14:28.241Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.2",
+    "lastPublishedAt": "2026-11-30T18:17:36.129Z",
+    "nextUpdateDue": "2026-12-25T17:59:37.261Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 9934750,
+        "version": "1.2",
+        "uploadedAt": "2026-11-30T18:17:36.129Z"
+      }
+    ],
     "game": "bedrock"
   },
   {
