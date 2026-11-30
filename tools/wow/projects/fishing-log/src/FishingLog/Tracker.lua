@@ -24,8 +24,9 @@ function ns.ReadSlots()
   local slots = {}
   local n = GetNumLootItems and ns.Number(GetNumLootItems()) or 0
   for i = 1, n do
-    local _, _, quantity, currencyID = GetLootSlotInfo(i)
-    slots[#slots + 1] = { item = isItemSlot(i, currencyID), quantity = quantity }
+    local _, name, quantity, currencyID = GetLootSlotInfo(i)
+    local link = GetLootSlotLink and GetLootSlotLink(i) -- 1.2: the kind of the catch
+    slots[#slots + 1] = { item = isItemSlot(i, currencyID), quantity = quantity, name = name, link = link }
   end
   return slots
 end
@@ -42,7 +43,10 @@ local function onLoot()
   counted = true
   if not isFishing() then return end
   local zone = ns.ZoneName(GetRealZoneText and GetRealZoneText())
-  ns.AddCatch(ns.session, ns.db.zones, zone, ns.CountItems(ns.ReadSlots()), GetTime())
+  local slots = ns.ReadSlots()
+  ns.AddCatch(ns.session, ns.db.zones, zone, ns.CountItems(slots), GetTime())
+  ns.AddFish(ns.session.fish, slots)
+  ns.AddFish(ns.db.fish, slots)
 end
 
 function ns.NewSessionNow()
@@ -52,8 +56,9 @@ end
 local function onLogin()
   FishingLogDB = FishingLogDB or {}
   local db = FishingLogDB
-  db.version = 1
+  db.version = 2 -- 1.2 adds fish; zones from 1.0/1.1 stay as they are
   db.zones = db.zones or {}
+  db.fish = ns.CleanFish(db.fish)
   ns.db = db
   ns.NewSessionNow()
 end

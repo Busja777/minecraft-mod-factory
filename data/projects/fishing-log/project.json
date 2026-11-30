@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "FishingLog-1.2.zip",
+      "changelog": "## Fishing Log 1.2\n\n- New **catches per kind**: Fishing Log now notes what you fish up, fish and everything else in a fishing loot window, with how many of each.\n- `/fl fish` lists all your catches per kind since this version, the most caught first. `/fl` now also names the three kinds you caught most this session.\n- Items are kept by their item ID, so a fish stays one entry even if you switch your client's language; names show the way your client writes them. Money and currencies are not listed.\n- The new lines are in German on German clients, like everything else. The commands stay English, for example `/fl fish`.\n- Everything from 1.1 stays as it was: your catches per zone, the session, the catches per hour and the German texts. Kinds count from your first catch with 1.2 on.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

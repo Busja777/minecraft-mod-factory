@@ -9,6 +9,7 @@ ns.RATE_MIN_CATCHES = 2    -- a rate from a single catch says nothing
 ns.RATE_MIN_SECONDS = 300  -- nor does one from the first few minutes: two quick catches are not 400 an hour
 ns.TOP_ZONES = 3           -- zones the session summary names
 ns.NO_RATE = "–"
+ns.TOP_FISH = 3            -- 1.2: kinds of catch the session summary names
 
 function ns.IsSecret(value)
   return issecretvalue ~= nil and issecretvalue(value) and true or false
@@ -41,7 +42,7 @@ function ns.ZoneLabel(zone)
 end
 
 function ns.NewSession(now)
-  return { start = now, first = nil, last = nil, catches = 0, items = 0, zones = {} }
+  return { start = now, first = nil, last = nil, catches = 0, items = 0, zones = {}, fish = {} }
 end
 
 -- slots: { { item = true|false, quantity = n }, ... } as read from the loot window.
@@ -111,4 +112,87 @@ function ns.Totals(zones)
     items = items + (z.items or 0)
   end
   return catches, items
+end
+
+-- 1.2: catches per kind ----------------------------------------------------------------------------------
+-- What came out of the water, per kind: fish, and everything else a fishing loot window holds.
+-- Saved as fish[key] = { count = n, name = "last name the game gave" }. The key is "item:<itemID>" from the
+-- item link, so a kind stays one entry when the client language changes; without a readable link the
+-- item name is the key. A slot with neither still counts as an item of the catch, just under no kind.
+
+local function text(value)
+  if value == nil or ns.IsSecret(value) or type(value) ~= "string" or value == "" then return nil end
+  return value
+end
+ns.Text = text
+
+function ns.FishKey(link, name)
+  local l = text(link)
+  local id = l and l:match("item:(%d+)")
+  if id then return "item:" .. id end
+  return text(name)
+end
+
+-- The item ID of a key, or nil for a key that is a name.
+function ns.FishID(key)
+  local id = type(key) == "string" and key:match("^item:(%d+)$")
+  return id and tonumber(id) or nil
+end
+
+-- Books the item slots of one loot window into a kind table (session or all time).
+function ns.AddFish(store, slots)
+  for _, slot in ipairs(slots) do
+    local q = slot.item and ns.Number(slot.quantity)
+    local key = q and q > 0 and ns.FishKey(slot.link, slot.name)
+    if key then
+      local e = store[key]
+      if type(e) ~= "table" then
+        e = { count = 0 }
+        store[key] = e
+      end
+      e.count = (ns.Number(e.count) or 0) + math.floor(q)
+      e.name = text(slot.name) or e.name
+    end
+  end
+end
+
+-- Saved kinds as they may come back: drops what is not an entry, repairs a broken count. Keeps the rest.
+function ns.CleanFish(store)
+  if type(store) ~= "table" then return {} end
+  for key, e in pairs(store) do
+    if type(key) ~= "string" or type(e) ~= "table" then
+      store[key] = nil
+    else
+      local c = ns.Number(e.count)
+      e.count = c and c > 0 and math.floor(c) or 0
+      if e.name ~= nil and not text(e.name) then e.name = nil end
+    end
+  end
+  return store
+end
+
+-- Kinds with the most caught first, ties by name. n limits the list.
+function ns.SortedFish(store, n)
+  local list = {}
+  for key, e in pairs(store) do
+    if type(e) == "table" then
+      list[#list + 1] = { key = key, name = text(e.name), count = ns.Number(e.count) or 0 }
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.count ~= b.count then return a.count > b.count end
+    local an, bn = a.name or a.key, b.name or b.key
+    if an ~= bn then return an < bn end
+    return a.key < b.key
+  end)
+  if n then
+    for i = #list, n + 1, -1 do list[i] = nil end
+  end
+  return list
+end
+
+-- A kind as it is shown: the game's current name for the item (client language), else the saved name,
+-- else the game's word for "Unknown".
+function ns.FishLabel(entry, gameName)
+  return text(gameName) or entry.name or ns.GameText("UNKNOWN", ns.UNKNOWN_ZONE)
 end
