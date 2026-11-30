@@ -14,7 +14,10 @@ local _, ns = ...
 -- No GlobalStrings constant is spliced into a sentence: the German sentence needs its own article
 -- and case. Game terms inside sentences are written as the German client names them: Fraktion
 -- (faction), Ruffenster (reputation panel), Rang (standing), Sitzung (session).
--- Slash commands and their words stay English: players type them as they are (/rs show, /rs reset).
+-- Slash commands and their words stay English: players type them as they are (/rs show, /rs reset,
+-- /rs others on, /rs others off).
+-- 1.2: "Weitere Fraktionen" for the other factions below the watched one, "Ruf bekommen" for gaining reputation,
+-- as the German client's chat says it ("Euer Ruf ... hat sich um ... verbessert" reads too formal here).
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -32,6 +35,14 @@ T.deDE = {
   ["Session started again."] = "Neue Sitzung gestartet.",
   ["/rs shows the watched faction in chat, /rs show opens the window, /rs reset starts a new session."] =
     "/rs zeigt die beobachtete Fraktion im Chat, /rs show öffnet das Fenster, /rs reset startet eine neue Sitzung.",
+  -- 1.2: several factions at once
+  ["Other factions"] = "Weitere Fraktionen", ["(%s per hour)"] = "(%s pro Stunde)", ["and %d more"] = "und %d weitere",
+  ["Other factions you gain reputation with are shown below the watched one."] =
+    "Weitere Fraktionen, bei denen du Ruf bekommst, stehen unter der beobachteten.",
+  ["Only the watched faction is shown. /rs others on shows the others again."] =
+    "Nur die beobachtete Fraktion wird angezeigt. /rs others on zeigt die anderen wieder an.",
+  ["/rs others off shows only the watched faction, /rs others on every faction you gain reputation with."] =
+    "/rs others off zeigt nur die beobachtete Fraktion, /rs others on jede Fraktion, bei der du Ruf bekommst.",
 }
 
 local own = GetLocale and T[GetLocale()]

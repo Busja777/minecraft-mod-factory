@@ -201,3 +201,53 @@ function ns.View(track, now)
     eta = ns.TimeToNext(needed, track.gained, seconds),
   }
 end
+
+-- 1.2: several factions at once ---------------------------------------------------------------------------
+
+ns.MAX_OTHERS = 6 -- rows for other factions in the window and the report; the rest is summed up as "and N more"
+
+-- An entry of the reputation panel's list (C_Reputation.GetFactionDataByIndex) is a faction with its own bar,
+-- unless it is a plain header ("The War Within", "Guild") or the game keeps its values to itself.
+-- Returns the factionID or nil.
+function ns.ListFaction(data)
+  if type(data) ~= "table" then return nil end
+  local id = ns.Plain(data.factionID)
+  if not id or id == 0 then return nil end
+  if ns.IsSecret(data.isHeader) or ns.IsSecret(data.isHeaderWithRep) then return nil end
+  if data.isHeader and not data.isHeaderWithRep then return nil end
+  return id
+end
+
+-- Every faction of the session except the watched one that gained or lost reputation, as views:
+-- the biggest gain first, equal gains by name. The second value counts the ones beyond max.
+function ns.Others(session, watchedID, now, max)
+  local list = {}
+  for id, track in pairs(session.factions) do
+    if id ~= watchedID and track.gained ~= 0 then
+      local view = ns.View(track, now)
+      view.id = id
+      list[#list + 1] = view
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.gained ~= b.gained then return a.gained > b.gained end
+    if a.name ~= b.name then return a.name < b.name end
+    return a.id < b.id
+  end)
+  max = max or ns.MAX_OTHERS
+  local hidden = 0
+  while #list > max do
+    table.remove(list)
+    hidden = hidden + 1
+  end
+  return list, hidden
+end
+
+-- Saved settings: 1.0 and 1.1 saved only the window position, which stays. 1.2 adds "others"
+-- (show the other factions, on unless the player turns it off). Anything broken becomes the default.
+function ns.Settings(db)
+  if type(db) ~= "table" then db = {} end
+  if type(db.others) ~= "boolean" then db.others = true end
+  if db.point ~= nil and type(db.point) ~= "table" then db.point = nil end
+  return db
+end

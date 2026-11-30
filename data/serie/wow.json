@@ -193,9 +193,9 @@
       "art": "RF",
       "was": "Ruf pro Stunde, Zeit bis zur nächsten Stufe",
       "updates": [
-        "mehrere Fraktionen",
         "Verlauf",
-        "Meldung bei neuer Stufe"
+        "Meldung bei neuer Stufe",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {

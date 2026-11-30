@@ -5,10 +5,21 @@
 local rep
 
 local function model()
-  rep = { watched = nil, major = {}, maxRenown = {}, friends = {}, ranks = {}, calls = {} }
+  rep = { watched = nil, major = {}, maxRenown = {}, friends = {}, ranks = {}, calls = {}, list = {}, byID = {} }
   C_Reputation = {
     GetWatchedFactionData = function() return rep.watched end,
     IsMajorFaction = function(id) return rep.major[id] ~= nil end,
+    -- 1.2: the reputation panel's list (rep.list, what is not under a collapsed header) and any faction by ID
+    -- (the list, then rep.byID for collapsed ones, then the watched one).
+    GetNumFactions = function() return rep.count or #rep.list end,
+    GetFactionDataByIndex = function(i) return rep.list[i] end,
+    GetFactionDataByID = function(id)
+      rep.calls[#rep.calls + 1] = id
+      for _, data in ipairs(rep.list) do if data.factionID == id then return data end end
+      if rep.byID[id] then return rep.byID[id] end
+      if rep.watched and rep.watched.factionID == id then return rep.watched end
+      return nil
+    end,
   }
   C_MajorFactions = {
     GetMajorFactionData = function(id) return rep.major[id] end,
@@ -26,8 +37,9 @@ local function standard(id, name, reaction, value, min, max)
   return { factionID = id, name = name, reaction = reaction, currentStanding = value, currentReactionThreshold = min, nextReactionThreshold = max }
 end
 
-local function boot(wow)
+local function boot(wow, setup)
   model()
+  if setup then setup() end
   local ns = wow.load(ADDON_DIR, ADDON_NAME)
   wow.fire("ADDON_LOADED", "RepSession")
   wow.fire("PLAYER_LOGIN")
@@ -455,7 +467,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     n = n + 1
     eq(placeholders(text), placeholders(key), key)
   end
-  eq(n, 16, "every text on screen has its German one")
+  eq(n, 22, "every text on screen has its German one (16 in 1.1, 6 more for the other factions in 1.2)")
 end)
 
 test("an English client keeps the English texts and the game's English names", function(wow)
@@ -471,4 +483,328 @@ test("an English client keeps the English texts and the game's English names", f
   eq(wow.chat[4], P .. "Next standing: 2,100 to go")
   wow.slash("/rs show")
   eq(RepSessionFrame.reset:GetText(), "Reset")
+end)
+
+-- 1.2: several factions at once -------------------------------------------------------------------------
+
+local GREEN, RED = "|cff40ff40", "|cffff6060"
+
+local function header(id, name, withRep)
+  return { factionID = id, name = name, isHeader = true, isHeaderWithRep = withRep == true,
+    reaction = 4, currentStanding = 0, currentReactionThreshold = 0, nextReactionThreshold = 3000 }
+end
+
+-- Three factions in the panel: the watched one, another regular one and a header.
+local function panel()
+  local watched = standard(2600, "The Severed Threads", 5, 4000, 3000, 9000)
+  local arathi = standard(2570, "Hallowfall Arathi", 6, 10000, 9000, 21000)
+  local assembly = standard(2594, "The Assembly of the Deeps", 5, 5000, 3000, 9000)
+  rep.watched = watched
+  rep.list = { header(1, "The War Within"), watched, arathi, assembly }
+  return watched, arathi, assembly
+end
+
+test("list entries: plain headers and secret entries are not factions, headers with a bar are", function(wow)
+  local ns = boot(wow)
+  eq(ns.ListFaction(nil), nil)
+  eq(ns.ListFaction({ factionID = 0 }), nil)
+  eq(ns.ListFaction(header(1, "The War Within")), nil)
+  eq(ns.ListFaction(header(2590, "Council of Dornogal", true)), 2590)
+  eq(ns.ListFaction(standard(2600, "x", 5, 1, 0, 3)), 2600)
+  eq(ns.ListFaction({ factionID = { secret = true } }), nil)
+  eq(ns.ListFaction({ factionID = 5, isHeader = { secret = true } }), nil)
+end)
+
+test("others: biggest gain first, ties by name, the watched one and unchanged ones left out, capped", function(wow)
+  local ns = boot(wow)
+  local session = { factions = {} }
+  local function add(id, name, gained)
+    local track = ns.NewTrack(0, { id = id, name = name, standing = "Friendly", kind = "standard", level = 5, value = 0, min = 0, max = 100 })
+    track.gained = gained
+    session.factions[id] = track
+  end
+  add(1, "Watched", 900)
+  add(2, "Bravo", 300)
+  add(3, "Alpha", 300)
+  add(4, "Lost", -50)
+  add(5, "Nothing", 0)
+  add(6, "Big", 2000)
+  local list, hidden = ns.Others(session, 1, 600)
+  eq(#list, 4)
+  eq(hidden, 0)
+  eq(list[1].name, "Big")
+  eq(list[2].name, "Alpha", "equal gains by name")
+  eq(list[3].name, "Bravo")
+  eq(list[4].name, "Lost", "a loss comes last")
+  eq(list[1].perHour, 12000)
+  list, hidden = ns.Others(session, nil, 60, 2)
+  eq(#list, 2)
+  eq(hidden, 3, "with no watched faction it counts too")
+  eq(list[1].name, "Big")
+  eq(list[2].name, "Watched")
+  list, hidden = ns.Others({ factions = {} }, nil, 0)
+  eq(#list, 0)
+  eq(hidden, 0)
+  eq(#ns.OtherLines(list, hidden), 0, "no rows when nothing else changed")
+end)
+
+test("saved settings: 1.1 kept its window position, 1.2 adds the others switch", function(wow)
+  local ns = boot(wow)
+  local db = ns.Settings({ point = { "TOPLEFT", "TOPLEFT", 40, -80 } })
+  eq(db.point[4], -80, "1.1 position kept")
+  eq(db.others, true, "other factions on by default")
+  eq(ns.Settings({ others = false }).others, false)
+  eq(ns.Settings({ others = "yes" }).others, true, "a broken switch is the default")
+  eq(ns.Settings({ point = "broken" }).point, nil)
+  eq(ns.Settings(nil).others, true)
+  eq(ns.Settings(7).others, true)
+end)
+
+test("a faction that is not watched counts from login, the report shows it below the watched one", function(wow)
+  local watched, arathi
+  local ns = boot(wow, function() watched, arathi = panel() end)
+  eq(ns.session.factions[2570] ~= nil, true, "baseline at login")
+  eq(ns.session.factions[1], nil, "headers are not tracked")
+  wow.clock = wow.clock + 600
+  arathi.currentStanding = 10750
+  watched.currentStanding = 4100
+  wow.fire("UPDATE_FACTION")
+  eq(ns.session.factions[2570].gained, 750)
+  eq(ns.Current().gained, 100, "the watched one as before")
+  wow.chat = {}
+  wow.slash("/rs")
+  eq(#wow.chat, 6)
+  eq(wow.chat[4], P .. "Next standing: 4,900 to go, about 8h 10m")
+  eq(wow.chat[5], P .. "Other factions:")
+  eq(wow.chat[6], P .. "Hallowfall Arathi " .. GREY .. "(Honored)|r: " .. GREEN .. "+750|r " .. GREY .. "(+4,500 per hour)|r")
+end)
+
+test("other factions: no rate before five minutes, a loss in red, a new standing counted", function(wow)
+  local watched, arathi, assembly
+  local ns = boot(wow, function() watched, arathi, assembly = panel() end)
+  wow.clock = wow.clock + 60
+  arathi.currentStanding, arathi.reaction, arathi.currentReactionThreshold, arathi.nextReactionThreshold = 21500, 7, 21000, 42000
+  assembly.currentStanding = 4900
+  wow.fire("UPDATE_FACTION")
+  local lines = ns.Lines(ns.Current(), ns.CurrentOthers())
+  eq(#lines, 7)
+  eq(lines[6][1], "Hallowfall Arathi " .. GREY .. "(Revered)|r")
+  eq(lines[6][2], GREEN .. "+11,500|r", "no rate yet")
+  eq(lines[7][2], RED .. "-100|r")
+  eq(ns.session.factions[2570].levels, 1)
+end)
+
+test("a faction under a collapsed header keeps counting by its ID", function(wow)
+  local watched, arathi
+  local ns = boot(wow, function() watched, arathi = panel() end)
+  rep.list = { header(1, "The War Within"), watched } -- the player collapses the header with Arathi in it
+  rep.byID[2570] = arathi
+  arathi.currentStanding = 10400
+  wow.fire("UPDATE_FACTION")
+  eq(ns.session.factions[2570].gained, 400)
+  rep.byID[2570] = nil -- the game no longer gives it out: the count stays
+  wow.fire("UPDATE_FACTION")
+  eq(ns.session.factions[2570].gained, 400)
+  rep.byID[2570] = { factionID = 9999, name = "Other" } -- an answer for another faction is not booked
+  wow.fire("UPDATE_FACTION")
+  eq(ns.session.factions[2570].gained, 400)
+end)
+
+test("other factions: renown and friendship factions in the list, a renown level-up counted right", function(wow)
+  local ns = boot(wow, function()
+    panel()
+    rep.list[#rep.list + 1] = header(2590, "Council of Dornogal", true)
+    rep.major[2590] = { name = "Council of Dornogal", renownLevel = 11, renownReputationEarned = 2300, renownLevelThreshold = 2500 }
+    rep.list[#rep.list + 1] = standard(2640, "Brann Bronzebeard", 4, 0, 0, 3000)
+    rep.friends[2640] = { friendshipFactionID = 2640, standing = 7000, reactionThreshold = 6000, nextThreshold = 9000, reaction = "Level 7" }
+  end)
+  wow.clock = wow.clock + 1800
+  rep.major[2590] = { name = "Council of Dornogal", renownLevel = 12, renownReputationEarned = 400, renownLevelThreshold = 2500 }
+  rep.friends[2640] = { friendshipFactionID = 2640, standing = 7300, reactionThreshold = 6000, nextThreshold = 9000, reaction = "Level 7" }
+  wow.fire("UPDATE_FACTION")
+  local others = ns.CurrentOthers()
+  eq(#others, 2)
+  eq(others[1].name, "Council of Dornogal")
+  eq(others[1].gained, 600)
+  eq(others[1].standing, "Renown 12")
+  eq(others[1].perHour, 1200)
+  eq(others[2].name, "Brann Bronzebeard")
+  eq(others[2].gained, 300)
+end)
+
+test("the watched faction is never listed twice; switching moves it out of the others", function(wow)
+  local watched, arathi
+  local ns = boot(wow, function() watched, arathi = panel() end)
+  watched.currentStanding, arathi.currentStanding = 4500, 10200
+  wow.fire("UPDATE_FACTION")
+  eq(ns.session.factions[2600].gained, 500, "read twice, booked once")
+  local others = ns.CurrentOthers()
+  eq(#others, 1)
+  eq(others[1].id, 2570)
+  rep.watched = arathi
+  wow.fire("UPDATE_FACTION")
+  eq(ns.Current().name, "Hallowfall Arathi")
+  eq(ns.Current().gained, 200)
+  others = ns.CurrentOthers()
+  eq(#others, 1)
+  eq(others[1].name, "The Severed Threads")
+  rep.watched = nil -- nothing watched: every changed faction is an other one
+  wow.fire("UPDATE_FACTION")
+  eq(#ns.CurrentOthers(), 2)
+  wow.chat = {}
+  wow.slash("/rs")
+  eq(wow.chat[1]:match("No faction is watched") ~= nil, true)
+  eq(wow.chat[2], P .. "Other factions:")
+  eq(#wow.chat, 4)
+end)
+
+test("more than six other factions: the rest as 'and N more'", function(wow)
+  local list = {}
+  local ns = boot(wow, function()
+    panel()
+    for i = 1, 9 do
+      list[i] = standard(3000 + i, "Faction " .. i, 5, 4000, 3000, 9000)
+      rep.list[#rep.list + 1] = list[i]
+    end
+  end)
+  for i = 1, 9 do list[i].currentStanding = 4000 + i * 10 end
+  wow.fire("UPDATE_FACTION")
+  wow.chat = {}
+  wow.slash("/rs")
+  eq(#wow.chat, 4 + 1 + 6 + 1)
+  eq(wow.chat[6]:match("^" .. P:gsub("%p", "%%%0") .. "Faction 9 ") ~= nil, true, "the biggest first")
+  eq(wow.chat[12], P .. GREY .. "and 3 more|r")
+end)
+
+test("secret values in the list are skipped, the counts stay", function(wow)
+  local watched, arathi
+  local ns = boot(wow, function() watched, arathi = panel() end)
+  arathi.currentStanding = 10300
+  wow.fire("UPDATE_FACTION")
+  arathi.currentStanding = { secret = true }
+  wow.fire("UPDATE_FACTION")
+  eq(ns.session.factions[2570].gained, 300)
+  rep.count = { secret = true } -- the game keeps the size of the list to itself: known ones are still read by ID
+  arathi.currentStanding = 10500
+  wow.fire("UPDATE_FACTION")
+  eq(ns.session.factions[2570].gained, 500)
+  rep.count = nil
+  rep.list[3] = { factionID = { secret = true }, name = "?" }
+  rep.byID[2570] = nil
+  wow.fire("UPDATE_FACTION")
+  eq(ns.session.factions[2570].gained, 500)
+end)
+
+test("a client without the list functions shows the watched faction as in 1.1", function(wow)
+  local ns = boot(wow, function()
+    panel()
+    C_Reputation.GetNumFactions, C_Reputation.GetFactionDataByIndex, C_Reputation.GetFactionDataByID = nil, nil, nil
+  end)
+  eq(ns.session.factions[2570], nil)
+  rep.watched.currentStanding = 4400
+  wow.fire("UPDATE_FACTION")
+  eq(ns.Current().gained, 400)
+  wow.chat = {}
+  wow.slash("/rs")
+  eq(#wow.chat, 4)
+end)
+
+test("/rs others off and on: saved for the account, the report follows, before login nothing", function(wow)
+  model()
+  local ns = wow.load(ADDON_DIR, ADDON_NAME)
+  SlashCmdList.REPSESSION("others off")
+  eq(#wow.chat, 0, "before login nothing happens")
+  wow.fire("PLAYER_LOGIN")
+  local watched, arathi = panel()
+  wow.fire("PLAYER_ENTERING_WORLD", true, false)
+  arathi.currentStanding = 10200
+  wow.fire("UPDATE_FACTION")
+  wow.slash("/rs others off")
+  eq(wow.chat[1], P .. "Only the watched faction is shown. /rs others on shows the others again.")
+  eq(RepSessionDB.others, false)
+  wow.chat = {}
+  wow.slash("/rs")
+  eq(#wow.chat, 4, "only the watched faction")
+  eq(ns.session.factions[2570].gained, 200, "still counted while hidden")
+  wow.slash("/rs others")
+  eq(wow.chat[5], P .. "Only the watched faction is shown. /rs others on shows the others again.", "/rs others tells the setting")
+  wow.slash("/rs  OTHERS ON ")
+  eq(wow.chat[6], P .. "Other factions you gain reputation with are shown below the watched one.")
+  eq(RepSessionDB.others, true)
+  wow.chat = {}
+  wow.slash("/rs")
+  eq(#wow.chat, 6)
+  wow.slash("/rs help")
+  eq(wow.chat[7], P .. "/rs shows the watched faction in chat, /rs show opens the window, /rs reset starts a new session.")
+  eq(wow.chat[8], P .. "/rs others off shows only the watched faction, /rs others on every faction you gain reputation with.")
+end)
+
+test("the window grows with the other factions and shrinks after a reset", function(wow)
+  local watched, arathi, assembly
+  local ns = boot(wow, function() watched, arathi, assembly = panel() end)
+  local heights = {}
+  wow.slash("/rs show")
+  local f = RepSessionFrame
+  local setHeight = f.SetHeight
+  f.SetHeight = function(self, h) heights[#heights + 1] = h end
+  arathi.currentStanding, assembly.currentStanding = 10200, 5100
+  wow.fire("UPDATE_FACTION")
+  eq(f.rows, 7)
+  eq(heights[#heights], 142 + 3 * 18)
+  eq(f.lines[5].left:GetText(), "Other factions")
+  eq(f.lines[6].left:GetText(), "Hallowfall Arathi " .. GREY .. "(Honored)|r")
+  eq(f.lines[7].right:GetText(), GREEN .. "+100|r")
+  eq(f.lines[7].left:IsShown(), true)
+  wow.slash("/rs others off")
+  eq(f.rows, 4)
+  eq(f.lines[5].left:IsShown(), false)
+  wow.slash("/rs others on")
+  eq(f.rows, 7)
+  f.reset:Click()
+  eq(f.rows, 4, "a new session has no other factions yet")
+  eq(heights[#heights], 142)
+  eq(f.lines[6].right:IsShown(), false)
+  eq(ns.session.factions[2570].gained, 0, "baseline again")
+  f.SetHeight = setHeight
+end)
+
+test("1.1 saved variables after the update: window position kept, other factions on", function(wow)
+  RepSessionDB = { point = { "TOPLEFT", "TOPLEFT", 40, -80 } }
+  local ns = boot(wow, function() panel() end)
+  eq(RepSessionDB.others, true)
+  eq(RepSessionDB.point[1], "TOPLEFT")
+  wow.slash("/rs show")
+  eq(RepSessionFrame.point[5], -80)
+  eq(RepSessionFrame:IsShown(), true)
+end)
+
+test("German client: the other factions and the new commands in German", function(wow)
+  germanClient(wow)
+  local watched, arathi
+  local list = {}
+  local ns = boot(wow, function()
+    watched, arathi = panel()
+    arathi.name = "Arathi von Heilsturz"
+    for i = 1, 7 do
+      list[i] = standard(3000 + i, "Fraktion " .. i, 5, 4000, 3000, 9000)
+      rep.list[#rep.list + 1] = list[i]
+    end
+  end)
+  wow.clock = wow.clock + 600
+  arathi.currentStanding = 12000
+  for i = 1, 7 do list[i].currentStanding = 4001 end
+  wow.fire("UPDATE_FACTION")
+  wow.chat = {}
+  wow.slash("/rs")
+  eq(wow.chat[5], P .. "Weitere Fraktionen:")
+  eq(wow.chat[6], P .. "Arathi von Heilsturz " .. GREY .. "(Wohlwollend)|r: " .. GREEN .. "+2.000|r " .. GREY .. "(+12.000 pro Stunde)|r")
+  eq(wow.chat[12], P .. GREY .. "und 2 weitere|r")
+  wow.slash("/rs others off")
+  eq(wow.chat[13], P .. "Nur die beobachtete Fraktion wird angezeigt. /rs others on zeigt die anderen wieder an.")
+  wow.slash("/rs others on")
+  eq(wow.chat[14], P .. "Weitere Fraktionen, bei denen du Ruf bekommst, stehen unter der beobachteten.")
+  wow.slash("/rs hilfe")
+  eq(wow.chat[16], P .. "/rs others off zeigt nur die beobachtete Fraktion, /rs others on jede Fraktion, bei der du Ruf bekommst.")
+  wow.slash("/rs show")
+  eq(RepSessionFrame.lines[5].left:GetText(), "Weitere Fraktionen")
 end)
