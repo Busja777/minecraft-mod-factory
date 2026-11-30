@@ -6,6 +6,7 @@ local L = ns.L
 ns.MIN_TIMER = 1          -- seconds
 ns.MAX_TIMER = 24 * 3600  -- a timer runs at most one day
 ns.MAX_LABEL = 40         -- characters of a timer's label
+ns.MAX_TIMERS = 5         -- 1.2: timers that can run at the same time
 
 local UNIT = { h = 3600, m = 60, s = 1 }
 
@@ -98,6 +99,102 @@ function ns.Expired(timer, now)
   return left ~= nil and left <= 0
 end
 
+-- 1.2: several timers. They are kept in a list, the one that runs out first comes first; the
+-- number a player sees ("/resetclock cancel 2") is the place in this list.
+local function sooner(a, b)
+  if a.endsAt ~= b.endsAt then return a.endsAt < b.endsAt end
+  return (a.endsAt - (a.seconds or 0)) < (b.endsAt - (b.seconds or 0)) -- the older one first
+end
+
+function ns.SortTimers(list)
+  table.sort(list, sooner)
+  return list
+end
+
+-- A saved timer from any version, made safe: nil when it cannot be used.
+local function cleanTimer(t, now)
+  if type(t) ~= "table" or type(t.endsAt) ~= "number" or t.endsAt ~= t.endsAt then return nil end
+  local seconds = t.seconds
+  if type(seconds) ~= "number" or seconds ~= seconds or seconds < ns.MIN_TIMER or seconds > ns.MAX_TIMER then
+    seconds = math.max(ns.MIN_TIMER, math.min(ns.MAX_TIMER, math.floor(t.endsAt - now)))
+  end
+  local label = type(t.label) == "string" and ns.CleanLabel(t.label) or nil
+  return { endsAt = t.endsAt, seconds = seconds, label = label }
+end
+
+-- Brings saved data of 1.0, 1.1 and 1.2 to the 1.2 shape. The single timer of 1.0/1.1
+-- (db.timer) moves into the list db.timers; nothing usable is thrown away, broken entries are.
+function ns.MigrateDB(db, now)
+  if type(db) ~= "table" then db = {} end
+  if type(db.settings) ~= "table" then db.settings = {} end
+  local list = {}
+  if type(db.timers) == "table" then
+    for _, t in ipairs(db.timers) do list[#list + 1] = cleanTimer(t, now) end
+  end
+  if db.timer ~= nil then list[#list + 1] = cleanTimer(db.timer, now) end
+  db.timer = nil
+  ns.SortTimers(list)
+  while #list > ns.MAX_TIMERS do table.remove(list) end -- keeps the ones that run out first
+  db.timers = list
+  db.version = 2
+  return db
+end
+
+-- Adds a timer to the list. Returns false when MAX_TIMERS are already running.
+function ns.AddTimer(list, timer)
+  if #list >= ns.MAX_TIMERS then return false end
+  list[#list + 1] = timer
+  ns.SortTimers(list)
+  return true
+end
+
+-- Takes the timers that have run out out of the list and returns them, in the order they ran out.
+function ns.TakeExpired(list, now)
+  local done, i = {}, 1
+  while list[i] do
+    if ns.Expired(list[i], now) then done[#done + 1] = table.remove(list, i) else i = i + 1 end
+  end
+  return done
+end
+
+-- What "/resetclock cancel <what>" means: "" (the only timer), "all", a number from the list or a
+-- label (any case). Returns the places in the list to stop, or nil and the reason:
+-- "none" (no timer runs), "which" (several run, say which), "number" (no such number), "label".
+function ns.PickTimers(list, what)
+  what = tostring(what or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if #list == 0 then return nil, "none" end
+  if what == "" then
+    if #list == 1 then return { 1 } end
+    return nil, "which"
+  end
+  if what:lower() == "all" then
+    local all = {}
+    for i = 1, #list do all[i] = i end
+    return all
+  end
+  if what:match("^%d+$") then
+    local n = tonumber(what)
+    if list[n] then return { n } end
+    return nil, "number"
+  end
+  local wanted = ns.CleanLabel(what)
+  wanted = wanted and wanted:lower()
+  for i, t in ipairs(list) do
+    if t.label and t.label:lower() == wanted then return { i } end
+  end
+  return nil, "label"
+end
+
+-- Removes the given places from the list and returns the removed timers in list order.
+function ns.RemoveTimers(list, places)
+  local gone, drop = {}, {}
+  for _, i in ipairs(places) do drop[i] = true end
+  for i = #list, 1, -1 do
+    if drop[i] then table.insert(gone, 1, table.remove(list, i)) end
+  end
+  return gone
+end
+
 -- Seconds until a reset, read through the given game function. nil when the function is missing,
 -- fails, or answers with something that is not a usable number (a secret value included).
 function ns.ResetSeconds(fn)
@@ -116,10 +213,21 @@ function ns.ResetText(label, seconds)
   return string.format(L["%s in %s."], label, ns.FormatDuration(seconds))
 end
 
-function ns.TimerText(timer, now)
+-- number: the timer's place in the list, shown only when several timers run.
+function ns.TimerText(timer, now, number)
   local left = ns.Remaining(timer, now)
   if not left then return L["No timer running. /resetclock timer 10m starts one."] end
-  return string.format(L["%s: %s left of %s."], named(timer), ns.FormatDuration(left), ns.FormatDuration(timer.seconds))
+  local text = string.format(L["%s: %s left of %s."], named(timer), ns.FormatDuration(left), ns.FormatDuration(timer.seconds))
+  if number then text = string.format(L["%d. %s"], number, text) end
+  return text
+end
+
+-- One line per timer: without numbers for a single timer (as in 1.0), numbered for several.
+function ns.TimerLines(list, now)
+  if #list == 0 then return { ns.TimerText(nil, now) } end
+  local lines = {}
+  for i, t in ipairs(list) do lines[i] = ns.TimerText(t, now, #list > 1 and i or nil) end
+  return lines
 end
 
 function ns.DoneText(timer, offline)
@@ -127,10 +235,32 @@ function ns.DoneText(timer, offline)
   return string.format(L["%s is up!"], named(timer))
 end
 
-function ns.StartedText(timer, replaced)
+-- running: how many timers run now, the new one included.
+function ns.StartedText(timer, running)
   local text = string.format(L["%s started: %s."], named(timer), ns.FormatDuration(timer.seconds))
-  if replaced then text = text .. " " .. L["It replaces the timer that was running."] end
+  if running and running > 1 then text = text .. " " .. string.format(L["%d timers are running now."], running) end
   return text
+end
+
+function ns.StoppedText(gone)
+  if #gone == 1 then
+    local t = gone[1]
+    return t.label and string.format(L["Timer \"%s\" stopped."], t.label) or L["Timer stopped."]
+  end
+  return string.format(L["%d timers stopped."], #gone)
+end
+
+function ns.PickText(why, list, what)
+  if why == "none" then return L["No timer is running."] end
+  if why == "which" then
+    return string.format(L["%d timers are running: /resetclock cancel 1 to %d stops one, /resetclock cancel all stops all."], #list, #list)
+  end
+  if why == "number" then return string.format(L["There is no timer %s. /resetclock timer lists them."], what) end
+  return string.format(L["No timer is called \"%s\". /resetclock timer lists them."], ns.CleanLabel(what) or "")
+end
+
+function ns.FullText()
+  return string.format(L["At most %d timers can run at once. /resetclock cancel stops one."], ns.MAX_TIMERS)
 end
 
 function ns.InvalidText(why)

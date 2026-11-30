@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "ResetClock-1.2.zip",
+      "changelog": "## Reset Clock 1.2\n\n- **Several timers at once**: up to five can run side by side, for example `/resetclock timer 10m tea` and `/resetclock timer 1h raid`. A new timer no longer replaces the one that is running.\n- `/resetclock timer` and `/resetclock` list all running timers, the one that runs out first at the top. With more than one they are numbered.\n- `/resetclock cancel 2` stops the second timer in the list, `/resetclock cancel tea` stops the timer with that label, `/resetclock cancel all` stops all of them. With a single timer, `/resetclock cancel` still stops it right away.\n- Each timer gets its own line in chat and its own raid warning when it runs out. Two timers that end in the same second play the sound only once.\n- The window shows a row for every running timer and grows and shrinks with them.\n- Everything from 1.1 stays: a timer that was running before the update keeps running, the window keeps its place, and the German texts now include everything about several timers.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

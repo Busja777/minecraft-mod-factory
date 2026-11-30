@@ -1,12 +1,14 @@
 local _, ns = ...
 local L = ns.L
 
--- A small movable window with the two countdowns and the timer, refreshed every second.
+-- A small movable window with the two countdowns and the timers, refreshed every second.
 
 local GREY = "|cff9d9d9d"
 local NOTHING = GREY .. "-|r"
 local SIZE = { 260, 100 } -- 1.1: 40 wider, room for "Wöchentliche Zurücksetzung"
 local LABEL = 160         -- width of the names on the left
+local ROW = 18            -- height of one line
+local ROWS = 2 + ns.MAX_TIMERS -- 1.2: both resets and up to MAX_TIMERS timers
 
 local ui
 
@@ -45,8 +47,8 @@ local function create()
   f.title:SetText(L["Reset Clock"])
 
   f.lines = {}
-  for i = 1, 3 do
-    local y = -32 - (i - 1) * 18
+  for i = 1, ROWS do
+    local y = -32 - (i - 1) * ROW
     local left = text(f, "GameFontNormalSmall")
     left:SetPoint("TOPLEFT", 16, y)
     left:SetWidth(LABEL) -- a long timer label ends in "..." instead of running into the time
@@ -65,25 +67,40 @@ local function create()
   return f
 end
 
--- The rows of the window as { label, value }.
+-- The rows of the window as { label, value }: both resets, then one row per timer (numbered when
+-- several run), or a single empty timer row.
 function ns.WindowLines(now)
   now = now or ns.Now()
   local daily, weekly = ns.DailySeconds(), ns.WeeklySeconds()
-  local timer = ns.Timer()
-  local left = ns.Remaining(timer, now)
-  return {
+  local lines = {
     { L["Daily reset"], daily and ns.FormatDuration(daily) or NOTHING },
     { L["Weekly reset"], weekly and ns.FormatDuration(weekly) or NOTHING },
-    { timer and timer.label or L["Timer"], left and ns.FormatDuration(left) or NOTHING },
   }
+  local timers = ns.Timers()
+  if #timers == 0 then lines[3] = { L["Timer"], NOTHING } end
+  for i, timer in ipairs(timers) do
+    local name = timer.label or L["Timer"]
+    if #timers > 1 then name = string.format(L["%d. %s"], i, name) end
+    lines[#lines + 1] = { name, ns.FormatDuration(ns.Remaining(timer, now)) }
+  end
+  return lines
 end
 
 function ns.Refresh()
   if not ui or not ui:IsShown() then return end
   local lines = ns.WindowLines()
   for i, line in ipairs(ui.lines) do
-    line.left:SetText(lines[i][1])
-    line.right:SetText(lines[i][2])
+    local row = lines[i]
+    line.left:SetText(row and row[1] or nil)
+    line.right:SetText(row and row[2] or nil)
+    line.left:SetShown(row ~= nil)
+    line.right:SetShown(row ~= nil)
+  end
+  -- The window grows with each timer beyond the first.
+  local height = SIZE[2] + math.max(0, #lines - 3) * ROW
+  if ui.height ~= height then
+    ui.height = height
+    ui:SetHeight(height)
   end
 end
 
