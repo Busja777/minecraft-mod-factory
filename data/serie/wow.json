@@ -169,9 +169,9 @@
       "art": "RF",
       "was": "Fänge je Zone, Fische pro Stunde",
       "updates": [
-        "je Fischart",
         "Bestwerte",
-        "Sitzungsfenster"
+        "Sitzungsfenster",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
@@ -182,8 +182,8 @@
       "was": "Kräuter und Erze pro Sitzung und Stunde",
       "updates": [
         "Wert in Gold",
-        "Ziele",
-        "Notizen je Zone"
+        "Notizen je Zone",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
@@ -193,9 +193,9 @@
       "art": "RF",
       "was": "Ruf pro Stunde, Zeit bis zur nächsten Stufe",
       "updates": [
-        "mehrere Fraktionen",
         "Verlauf",
-        "Meldung bei neuer Stufe"
+        "Meldung bei neuer Stufe",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
@@ -205,9 +205,9 @@
       "art": "RF",
       "was": "Tode nach Zone und Level",
       "updates": [
-        "eigene Notiz",
         "Statistik je Charakter",
-        "Serie ohne Tod (Hardcore)"
+        "Serie ohne Tod (Hardcore)",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
@@ -218,8 +218,8 @@
       "was": "Eigene Notizen je Zone, beim Betreten eingeblendet",
       "updates": [
         "auf der Weltkarte",
-        "Kategorien",
-        "Export/Import"
+        "Export/Import",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
@@ -229,9 +229,9 @@
       "art": "RF",
       "was": "Countdown bis Tages- und Wochenreset, Timer",
       "updates": [
-        "mehrere Timer",
         "Wochentags-Erinnerung",
-        "Server-/Ortszeit"
+        "Server-/Ortszeit",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {

@@ -1,23 +1,83 @@
 local _, ns = ...
 local L = ns.L
 
--- /zn shows the notes of the zone you are in; add, list, remove, all, window, popup, quiet and help do the rest.
+-- /zn shows the notes of the zone you are in; add, list, remove, all, cat, find, window, popup, quiet and
+-- help do the rest.
 
 local function help()
   ns.Print(L["/zn add <text> notes something for this zone, /zn list shows its notes, /zn remove <number> deletes one, /zn all lists every zone with notes, /zn window opens the notes window, /zn popup on or off switches the window on arrival, /zn quiet on or off switches the chat lines on arrival."])
+  ns.Print(string.format(L["/zn cat <number> <category> puts a note into a category (%s), /zn cat <number> none takes it out again, /zn list <category> shows only those notes of this zone, /zn find <category> shows them from every zone."], ns.CategoryWords()))
+end
+
+local function unknownCategory()
+  ns.Print(string.format(L["Unknown category. Choose one of: %s."], ns.CategoryWords()))
 end
 
 local function noZone()
   ns.Print(L["The game does not tell which zone you are in right now. Try again in a moment."])
 end
 
-local function list(key, name)
+local function noNotes(key, name)
+  ns.Print(string.format(L["No notes for %s yet. Add one with /zn add <text>."], name or ns.ZoneName(nil, key)))
+end
+
+-- /zn list, or /zn list <category> for only the notes of that category.
+local function list(key, name, rest)
+  local cat
+  if rest and rest ~= "" then
+    cat = ns.ParseCategory(rest)
+    if not cat then return unknownCategory() end
+  end
   if key == nil then return noZone() end
-  if #ns.NotesOf(ns.Zones(), key, name) == 0 then
-    ns.Print(string.format(L["No notes for %s yet. Add one with /zn add <text>."], name or ns.ZoneName(nil, key)))
+  local notes = ns.NotesOf(ns.Zones(), key, name)
+  if #notes == 0 then return noNotes(key, name) end
+  if cat and #ns.NumberedLines(notes, cat) == 0 then
+    local label = ns.ZoneName(ns.Entry(ns.Zones(), key, name, false), key)
+    ns.Print(string.format(L["No %s notes for %s. Set one with /zn cat <number> <category>."], ns.CategoryLabel(cat), label))
     return
   end
-  ns.PrintNotes(key, name)
+  ns.PrintNotes(key, name, cat)
+end
+
+-- /zn cat <number> <category>: sorts a note into a category; "none" takes it out again.
+local function category(key, name, rest)
+  local n, word = rest:match("^(%S+)%s+(%S+)$")
+  local cat = ns.ParseCategory(word)
+  if cat == nil then
+    if word == nil then
+      ns.Print(string.format(L["Categories: %s. Use /zn cat <number> <category>."], ns.CategoryWords()))
+    else
+      unknownCategory()
+    end
+    return
+  end
+  if key == nil then return noZone() end
+  local ok, why = ns.SetCategory(ns.Zones(), key, name, n, cat)
+  if not ok then
+    if why == "nonotes" then return noNotes(key, name) end
+    ns.Print(string.format(L["Use /zn cat <number> <category> with a number from 1 to %d, see /zn list."], #ns.NotesOf(ns.Zones(), key, name)))
+    return
+  end
+  if cat then
+    ns.Print(string.format(L["Note %d is now in the category %s."], tonumber(n), ns.CategoryLabel(cat)))
+  else
+    ns.Print(string.format(L["Note %d has no category now."], tonumber(n)))
+  end
+  ns.Refresh(key)
+end
+
+-- /zn find <category>: the notes of one category from every zone.
+local function find(rest)
+  local cat = ns.ParseCategory(rest)
+  if not cat then return unknownCategory() end
+  local rows = ns.CategoryNotes(ns.Zones(), cat)
+  local label = ns.CategoryLabel(cat)
+  if #rows == 0 then
+    ns.Print(string.format(L["You have no %s notes yet. Set one with /zn cat <number> <category>."], label))
+    return
+  end
+  ns.Print(string.format(L["Your %s notes in every zone: %d"], label, #rows))
+  for _, row in ipairs(rows) do ns.Print(string.format(L["%s: %s"], row.name, row.line)) end
 end
 
 local function add(key, name, rest)
@@ -41,10 +101,7 @@ end
 local function remove(key, name, rest)
   if key == nil then return noZone() end
   local count = #ns.NotesOf(ns.Zones(), key, name)
-  if count == 0 then
-    ns.Print(string.format(L["No notes for %s yet. Add one with /zn add <text>."], name or ns.ZoneName(nil, key)))
-    return
-  end
+  if count == 0 then return noNotes(key, name) end
   local removed = ns.RemoveNote(ns.Zones(), key, name, rest)
   if not removed then
     ns.Print(string.format(L["Use /zn remove <number> with a number from 1 to %d, see /zn list."], count))
@@ -89,7 +146,11 @@ SlashCmdList.ZONENOTES = function(msg)
   if cmd == "add" then
     add(key, name, rest)
   elseif cmd == "list" then
-    list(key, name)
+    list(key, name, rest)
+  elseif cmd == "cat" then
+    category(key, name, rest)
+  elseif cmd == "find" then
+    find(rest)
   elseif cmd == "remove" then
     remove(key, name, rest)
   elseif cmd == "all" then

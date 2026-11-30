@@ -35,11 +35,17 @@ local function world()
   C_Item = {
     GetItemInfoInstant = function(link)
       w.infoCalls = w.infoCalls + 1
-      local id = tonumber(tostring(link):match("item:(%d+)"))
+      local id = type(link) == "number" and link or tonumber(tostring(link):match("item:(%d+)"))
       local it = id and ITEMS[id]
       if not it then return nil end
       local sub = w.secretSubclass and { secret = true } or it[3]
       return id, "Tradeskill", "Herb", "", 133939, it[2], sub
+    end,
+    -- 1.2: names the client knows already (w.cached[id] = true); nil for the rest, as for uncached items.
+    GetItemNameByID = function(id)
+      if w.secretName then return { secret = true } end
+      if w.cached and w.cached[id] and ITEMS[id] then return ITEMS[id][1] end
+      return nil
     end,
   }
   return w
@@ -293,7 +299,7 @@ test("a saved position and hidden setting are used after a reload", function(wow
   eq(point, "BOTTOMLEFT"); eq(rel, UIParent); eq(x, 100); eq(y, 200)
   loot(wow, w, { { id = 2447, qty = 1 } })
   eq(GatherTallyFrame:IsShown(), false)
-  eq(GatherTallyDB.version, 1)
+  eq(GatherTallyDB.version, 2, "1.2 saves version 2")
 end)
 
 test("login starts a fresh session", function(wow)
@@ -346,7 +352,7 @@ test("German client: chat, help and the command answers in German, the command w
   local ns, w = boot(wow)
   wow.slash("/gt")
   eq(wow.chat[1], P .. "Kräuter: noch keine, Erze: noch keine.")
-  eq(wow.chat[2], P .. "/gt reset startet eine neue Sitzung, /gt hide und /gt show blenden die Anzeige aus oder ein.")
+  eq(wow.chat[2], P .. "/gt reset startet eine neue Sitzung, /gt hide und /gt show blenden die Anzeige aus oder ein, /gt goal setzt ein Ziel.")
   loot(wow, w, { { id = 2447, qty = 4 }, { id = 2770, qty = 1 } })
   wow.slash("/gt")
   eq(wow.chat[3], P .. "Kräuter: 4 (pro Stunde nach 5 Minuten), Erze: 1 (pro Stunde nach 5 Minuten).")
@@ -357,11 +363,11 @@ test("German client: chat, help and the command answers in German, the command w
   wow.slash("/gt hide")
   eq(wow.chat[9], P .. "Die Anzeige ist ausgeblendet. /gt show holt sie zurück.")
   wow.slash("/gt show")
-  eq(wow.chat[10], P .. "Die Anzeige erscheint, sobald du in dieser Sitzung etwas gesammelt hast.")
+  eq(wow.chat[10], P .. "Die Anzeige erscheint, sobald du in dieser Sitzung etwas gesammelt oder ein offenes Ziel hast.")
   wow.slash("/gt reset")
   eq(wow.chat[11], P .. "Neue Sitzung gestartet.")
   wow.slash("/gt ausblenden")
-  eq(wow.chat[12], P .. "/gt zeigt diese Sitzung, /gt reset startet eine neue, /gt hide und /gt show blenden die Anzeige aus oder ein.",
+  eq(wow.chat[12], P .. "/gt zeigt diese Sitzung, /gt reset startet eine neue, /gt hide und /gt show blenden die Anzeige aus oder ein, /gt goal setzt ein Ziel.",
     "German command words are not commands")
   eq(GatherTallyDB.settings.hidden, false)
 end)
@@ -392,7 +398,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     n = n + 1
     eq(placeholders(text), placeholders(key), key)
   end
-  eq(n, 16, "every text on screen has its German one")
+  eq(n, 33, "every text on screen has its German one")
 end)
 
 test("an English client keeps the English texts", function(wow)
@@ -404,4 +410,269 @@ test("an English client keeps the English texts", function(wow)
   eq(GatherTallyFrame.ore:GetText(), "Ores 2")
   wow.slash("/gt")
   eq(wow.chat[1], P .. "Herbs: none yet, Ores: 2 (per hour after 5 minutes).")
+end)
+
+-- 1.2: goals -------------------------------------------------------------------------------------------
+
+local function goal(ns, id) return (ns.FindGoal(GatherTallyDB.goals, id)) end
+
+test("goal amounts: whole numbers from 1 to 9999, or off", function(wow)
+  local ns = boot(wow)
+  eq(ns.ParseAmount("200"), 200)
+  eq(ns.ParseAmount("1"), 1)
+  eq(ns.ParseAmount("9999"), 9999)
+  eq(ns.ParseAmount("10000"), nil, "too many")
+  eq(ns.ParseAmount("0"), 0, "0 removes")
+  eq(ns.ParseAmount("OFF"), 0)
+  eq(ns.ParseAmount("-5"), nil)
+  eq(ns.ParseAmount("2.5"), nil)
+  eq(ns.ParseAmount("lots"), nil)
+  eq(ns.ParseAmount(nil), nil)
+  local item, amount = ns.ParseGoal("  " .. linkOf(2770) .. "   50 ")
+  eq(item, linkOf(2770)); eq(amount, 50)
+  item, amount = ns.ParseGoal("Copper Ore 50")
+  eq(item, "Copper Ore", "a name with a space"); eq(amount, 50)
+  eq(ns.ParseGoal("200"), nil, "no item")
+  eq(ns.ParseGoal(""), nil)
+end)
+
+test("the item of a goal comes from a link, an ID or a name of this session", function(wow)
+  local ns, w = boot(wow)
+  local id, name, link = ns.ResolveItem(linkOf(2770), ns.session, {})
+  eq(id, 2770); eq(name, "Copper Ore"); eq(link, linkOf(2770))
+  id, name, link = ns.ResolveItem("2447", ns.session, {})
+  eq(id, 2447); eq(name, nil); eq(link, nil)
+  eq(ns.ResolveItem("Silverleaf", ns.session, {}), nil, "not gathered, no goal")
+  loot(wow, w, { { id = 765, qty = 1 } })
+  id, name, link = ns.ResolveItem("silverleaf", ns.session, {})
+  eq(id, 765, "case does not matter"); eq(link, linkOf(765))
+  eq(ns.ResolveItem("[Silverleaf]", ns.session, {}), 765, "brackets typed by hand")
+  eq(ns.ResolveItem("Copper Ore", ns.session, { { itemID = 2770, name = "Copper Ore" } }), 2770, "name of a goal")
+  eq(ns.ResolveItem("", ns.session, {}), nil)
+end)
+
+test("/gt goal with a shift-clicked link sets a goal and the display shows it", function(wow)
+  local ns, w = boot(wow)
+  eq(GatherTallyFrame:IsShown(), false)
+  wow.slash("/gt goal " .. linkOf(2447) .. " 200")
+  local g = goal(ns, 2447)
+  eq(g.target, 200); eq(g.done, 0); eq(g.kind, "herb"); eq(g.link, linkOf(2447)); eq(g.name, "Peacebloom")
+  eq(lastChat(wow), P .. "New goal: " .. linkOf(2447) .. " 0/200. Everything you loot from now on counts, on any of your characters.")
+  eq(GatherTallyFrame:IsShown(), true, "an open goal shows the display")
+  eq(GatherTallyFrame.goals[1]:GetText(), "Peacebloom 0/200")
+  loot(wow, w, { { id = 2447, qty = 7 }, { id = 2770, qty = 3 } })
+  eq(g.done, 7, "only its own item counts")
+  eq(GatherTallyFrame.goals[1]:GetText(), "Peacebloom 7/200")
+end)
+
+test("/gt goal by item ID or by name, names from the client when it knows them", function(wow)
+  local ns, w = boot(wow)
+  w.cached = { [2770] = true }
+  wow.slash("/gt goal 2770 50")
+  eq(goal(ns, 2770).name, "Copper Ore", "name the client knows")
+  eq(goal(ns, 2770).kind, "ore")
+  wow.slash("/gt goal 765 20")
+  eq(goal(ns, 765).name, "item:765", "uncached: a stand-in until it is looted")
+  loot(wow, w, { { id = 765, qty = 2 } })
+  eq(goal(ns, 765).name, "Silverleaf", "the loot brings the name")
+  eq(goal(ns, 765).link, linkOf(765))
+  loot(wow, w, { { id = 2447, qty = 1 } })
+  wow.slash("/gt goal PEACEBLOOM 10")
+  eq(goal(ns, 2447).target, 10, "name of an item of this session")
+  w.secretName = true
+  wow.slash("/gt goals clear")
+  wow.slash("/gt goal 2770 5")
+  eq(goal(ns, 2770).name, "item:2770", "a secret name is skipped")
+end)
+
+test("goals refuse items that are not herbs or ores, unknown items and bad amounts", function(wow)
+  local ns = boot(wow)
+  wow.slash("/gt goal " .. linkOf(2589) .. " 20")
+  eq(lastChat(wow), P .. "Only herbs and ores can be goals: Gather Tally counts nothing else.")
+  wow.slash("/gt goal 6948 1")
+  eq(#GatherTallyDB.goals, 0)
+  wow.slash("/gt goal 99999 5")
+  eq(lastChat(wow), P .. "Only herbs and ores can be goals: Gather Tally counts nothing else.", "the client has no such item")
+  wow.slash("/gt goal Mageroyal 5")
+  eq(lastChat(wow), P .. "Gather Tally does not know this item. Shift-click it into chat, or gather it once first.")
+  wow.slash("/gt goal " .. linkOf(2447) .. " many")
+  eq(lastChat(wow), P .. "The amount is a whole number from 1 to 9999, or off.")
+  wow.slash("/gt goal " .. linkOf(2447) .. " 12000")
+  eq(lastChat(wow), P .. "The amount is a whole number from 1 to 9999, or off.")
+  eq(#GatherTallyDB.goals, 0)
+  C_Item = nil
+  wow.slash("/gt goal 2447 5")
+  eq(#GatherTallyDB.goals, 0, "without the item API the kind is unknown")
+end)
+
+test("reaching a goal is said once, more loot keeps counting", function(wow)
+  local ns, w = boot(wow)
+  wow.slash("/gt goal " .. linkOf(2770) .. " 10")
+  loot(wow, w, { { id = 2770, qty = 6 } })
+  local before = #wow.chat
+  loot(wow, w, { { id = 2770, qty = 2 }, { id = 2770, qty = 3 } })
+  eq(#wow.chat, before + 1, "one line for the window that reached it")
+  eq(lastChat(wow), P .. "Goal reached: " .. linkOf(2770) .. " 11/10 (reached)")
+  eq(goal(ns, 2770).reached, true)
+  loot(wow, w, { { id = 2770, qty = 4 } })
+  eq(#wow.chat, before + 1, "no second message")
+  eq(goal(ns, 2770).done, 15)
+  eq(GatherTallyFrame.goals[1]:GetText(), "Copper Ore 15/10  |cff40ff40done|r")
+end)
+
+test("changing the amount keeps the progress, off removes a goal", function(wow)
+  local ns, w = boot(wow)
+  wow.slash("/gt goal " .. linkOf(2770) .. " 5")
+  loot(wow, w, { { id = 2770, qty = 5 } })
+  eq(goal(ns, 2770).reached, true)
+  wow.slash("/gt goal Copper Ore 20")
+  eq(lastChat(wow), P .. "Goal changed: " .. linkOf(2770) .. " 5/20")
+  eq(goal(ns, 2770).done, 5); eq(goal(ns, 2770).reached, false, "a higher amount opens it again")
+  loot(wow, w, { { id = 2770, qty = 15 } })
+  eq(lastChat(wow), P .. "Goal reached: " .. linkOf(2770) .. " 20/20 (reached)")
+  wow.slash("/gt goal Copper Ore off")
+  eq(lastChat(wow), P .. "Goal removed: " .. linkOf(2770))
+  eq(#GatherTallyDB.goals, 0)
+  wow.slash("/gt goal Copper Ore 0")
+  eq(lastChat(wow), P .. "There is no goal for this item.")
+end)
+
+test("at most five goals, /gt goals lists them, /gt goals clear removes all", function(wow)
+  local ns = boot(wow)
+  wow.slash("/gt goals")
+  eq(lastChat(wow), P .. "No goals yet. /gt goal, then shift-click a herb or ore into chat and add the amount, for example 200.")
+  for _, id in ipairs({ 2447, 765, 2770 }) do wow.slash("/gt goal " .. id .. " 10") end
+  GatherTallyDB.goals[4] = { itemID = 1, kind = "herb", name = "A", target = 1, done = 0 }
+  GatherTallyDB.goals[5] = { itemID = 2, kind = "herb", name = "B", target = 1, done = 1, reached = true }
+  wow.slash("/gt goal 2447 30")
+  eq(goal(ns, 2447).target, 30, "changing one is fine when full")
+  ITEMS[3] = { "Mageroyal", 7, 9 }
+  wow.slash("/gt goal 3 10")
+  ITEMS[3] = nil
+  eq(lastChat(wow), P .. "You already have 5 goals. /gt goal [item] off removes one.")
+  eq(#GatherTallyDB.goals, 5)
+  wow.slash("/gt goals")
+  eq(lastChat(wow), P .. "Goals: item:2447 0/30, item:765 0/10, item:2770 0/10, A 0/1, B 1/1 (reached)")
+  wow.slash("/gt goal")
+  eq(lastChat(wow), P .. "/gt goal [item] 200 sets a goal, /gt goal [item] off removes it, /gt goals lists them, /gt goals clear removes all.")
+  eq(lastChat(wow, 1):find("Goals: ", 1, true) ~= nil, true, "/gt goal alone lists too")
+  wow.slash("/gt goals clear")
+  eq(lastChat(wow), P .. "All goals removed (5).")
+  eq(#GatherTallyDB.goals, 0)
+  eq(GatherTallyFrame:IsShown(), false, "no goal, nothing gathered")
+end)
+
+test("goals survive /gt reset and a reload, the session does not", function(wow)
+  local ns, w = boot(wow)
+  wow.slash("/gt goal " .. linkOf(2447) .. " 100")
+  loot(wow, w, { { id = 2447, qty = 30 } })
+  wow.slash("/gt reset")
+  eq(goal(ns, 2447).done, 30)
+  eq(GatherTallyFrame:IsShown(), true, "the open goal keeps the display")
+  eq(GatherTallyFrame.herb:GetText(), "Herbs 0")
+  local saved = GatherTallyDB
+  wow.fire("PLAYER_LOGIN")
+  eq(GatherTallyDB, saved)
+  eq(goal(ns, 2447).done, 30)
+  loot(wow, w, { { id = 2447, qty = 5 } })
+  eq(goal(ns, 2447).done, 35)
+  eq(ns.session.totals.herb, 5)
+end)
+
+test("saved data of 1.1 is kept and gets an empty goal list", function(wow)
+  local ns, w = boot(wow, { version = 1, settings = { point = { "LEFT", "LEFT", 10, 20 }, hidden = true } })
+  eq(GatherTallyDB.version, 2)
+  eq(GatherTallyDB.settings.hidden, true)
+  eq(GatherTallyDB.settings.point[3], 10)
+  eq(type(GatherTallyDB.goals), "table"); eq(#GatherTallyDB.goals, 0)
+  wow.slash("/gt goal 2770 10")
+  eq(GatherTallyFrame:IsShown(), false, "hidden stays hidden")
+  ns = boot(wow, { version = 1 })
+  eq(type(GatherTallyDB.settings), "table", "1.0 data without settings")
+  ns = boot(wow, { version = 1, settings = "broken", goals = "broken" })
+  eq(type(GatherTallyDB.settings), "table"); eq(#GatherTallyDB.goals, 0)
+end)
+
+test("broken goal records are left out, good ones are repaired", function(wow)
+  local ns = boot(wow)
+  local db = ns.Migrate({ version = 2, goals = {
+    { itemID = 2447, kind = "herb", name = "Peacebloom", target = 10, done = 12 },
+    { itemID = "x", target = 10 },
+    { itemID = 765, target = 0 },
+    { itemID = 2770, target = 5, done = { secret = true }, kind = "gem", name = "" },
+    "junk",
+  } })
+  eq(#db.goals, 2)
+  eq(db.goals[1].reached, true, "done above target counts as reached")
+  eq(db.goals[2].done, 0); eq(db.goals[2].kind, "herb"); eq(db.goals[2].name, "item:2770")
+  eq(ns.Migrate(nil).version, 2)
+end)
+
+test("/gt and the tooltip show the goals", function(wow)
+  local ns, w = boot(wow)
+  wow.slash("/gt goal " .. linkOf(2447) .. " 50")
+  wow.slash("/gt goal " .. linkOf(2770) .. " 2")
+  loot(wow, w, { { id = 2447, qty = 4 }, { id = 2770, qty = 2 } })
+  wow.slash("/gt")
+  eq(lastChat(wow, 1), P .. "Goals: " .. linkOf(2447) .. " 4/50, " .. linkOf(2770) .. " 2/2 (reached)")
+  GatherTallyFrame:GetScript("OnEnter")(GatherTallyFrame)
+  local lines = wow.tooltip.lines
+  eq(lines[6], "Goals:")
+  eq(lines[7], linkOf(2447) .. " = 4/50")
+  eq(lines[8], linkOf(2770) .. " = 2/2")
+  eq(GatherTallyFrame.goals[2]:GetText(), "Copper Ore 2/2  |cff40ff40done|r")
+  wow.slash("/gt goal Copper Ore off")
+  eq(GatherTallyFrame.goals[2]:IsShown(), false, "the line of a removed goal goes away")
+end)
+
+test("goals count nothing from secret loot values", function(wow)
+  local ns, w = boot(wow)
+  wow.slash("/gt goal " .. linkOf(2770) .. " 10")
+  loot(wow, w, { { id = 2770, qty = { secret = true } } })
+  w.secretSubclass = true
+  loot(wow, w, { { id = 2770, qty = 3 } })
+  eq(goal(ns, 2770).done, 0)
+end)
+
+test("German client: goals in German, the command words stay English", function(wow)
+  wow.locale = "deDE"
+  local ns, w = boot(wow)
+  wow.slash("/gt goals")
+  eq(lastChat(wow), P .. "Noch keine Ziele. Tippe /gt goal, füg ein Kraut oder Erz per Shift-Klick in den Chat ein und häng die Menge an, zum Beispiel 200.")
+  wow.slash("/gt goal " .. linkOf(2447) .. " 5")
+  eq(lastChat(wow), P .. "Neues Ziel: " .. linkOf(2447) .. " 0/5. Alles, was du ab jetzt plünderst, zählt mit, auch auf deinen anderen Charakteren.")
+  loot(wow, w, { { id = 2447, qty = 5 } })
+  eq(lastChat(wow), P .. "Ziel erreicht: " .. linkOf(2447) .. " 5/5 (erreicht)")
+  eq(GatherTallyFrame.goals[1]:GetText(), "Peacebloom 5/5  |cff40ff40geschafft|r")
+  wow.slash("/gt goal Peacebloom 8")
+  eq(lastChat(wow), P .. "Ziel geändert: " .. linkOf(2447) .. " 5/8")
+  wow.slash("/gt goal Peacebloom viele")
+  eq(lastChat(wow), P .. "Die Menge ist eine ganze Zahl von 1 bis 9999, oder off.")
+  wow.slash("/gt goal Peacebloom aus")
+  eq(goal(ns, 2447).target, 8, "German words are not commands")
+  wow.slash("/gt goal " .. linkOf(2589) .. " 5")
+  eq(lastChat(wow), P .. "Nur Kräuter und Erze können Ziele sein: Gather Tally zählt nichts anderes.")
+  wow.slash("/gt goal Mageroyal 5")
+  eq(lastChat(wow), P .. "Gather Tally kennt diesen Gegenstand nicht. Füg ihn per Shift-Klick in den Chat ein oder sammle ihn erst einmal.")
+  wow.slash("/gt goals")
+  eq(lastChat(wow), P .. "Ziele: " .. linkOf(2447) .. " 5/8")
+  wow.slash("/gt goal")
+  eq(lastChat(wow), P .. "/gt goal [Gegenstand] 200 setzt ein Ziel, /gt goal [Gegenstand] off entfernt es, /gt goals listet sie auf, /gt goals clear entfernt alle.")
+  wow.slash("/gt goal Peacebloom off")
+  eq(lastChat(wow), P .. "Ziel entfernt: " .. linkOf(2447))
+  wow.slash("/gt goal Peacebloom off")
+  eq(lastChat(wow), P .. "Für diesen Gegenstand gibt es kein Ziel.")
+  for _, id in ipairs({ 2447, 765, 2770 }) do wow.slash("/gt goal " .. id .. " 10") end
+  GatherTallyDB.goals[4] = { itemID = 1, kind = "herb", name = "A", target = 1, done = 0 }
+  GatherTallyDB.goals[5] = { itemID = 2, kind = "herb", name = "B", target = 1, done = 0 }
+  ITEMS[3] = { "Mageroyal", 7, 9 }
+  wow.slash("/gt goal 3 10")
+  ITEMS[3] = nil
+  eq(lastChat(wow), P .. "Du hast schon 5 Ziele. /gt goal [Gegenstand] off entfernt eins.")
+  GatherTallyFrame:GetScript("OnEnter")(GatherTallyFrame)
+  local found = false
+  for _, l in ipairs(wow.tooltip.lines) do if l == "Ziele:" then found = true end end
+  eq(found, true, "tooltip heading")
+  wow.slash("/gt goals clear")
+  eq(lastChat(wow), P .. "Alle Ziele entfernt (5).")
 end)

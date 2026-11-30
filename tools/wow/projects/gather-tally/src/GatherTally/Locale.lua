@@ -10,6 +10,8 @@ local _, ns = ...
 -- German client names the items: Kräuter (its subclass name for herbs), Erze (ores).
 -- Game terms inside sentences: Sitzung (session), Anzeige (display); "pro Stunde" and "/Std." for
 -- per hour. The "x4" after an item stays as it is: the German client writes stack counts the same way.
+-- 1.2: Ziel (goal), erreicht (reached), geschafft (done on the display). "[Gegenstand]" in the help
+-- stands for the shift-clicked item; "off" stays English because it is typed.
 -- Slash commands and their words stay English: players type them as they are (/gt reset, /gt hide).
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
@@ -28,12 +30,35 @@ T.deDE = {
   ["Drag to move. /gt reset starts a new session."] = "Zum Verschieben ziehen. /gt reset startet eine neue Sitzung.",
   ["New session started."] = "Neue Sitzung gestartet.",
   ["The display is hidden. /gt show brings it back."] = "Die Anzeige ist ausgeblendet. /gt show holt sie zurück.",
-  ["The display is shown while you have gathered something this session."] =
-    "Die Anzeige erscheint, sobald du in dieser Sitzung etwas gesammelt hast.",
-  ["/gt reset starts a new session, /gt hide and /gt show hide or show the display."] =
-    "/gt reset startet eine neue Sitzung, /gt hide und /gt show blenden die Anzeige aus oder ein.",
-  ["/gt shows this session, /gt reset starts a new one, /gt hide and /gt show hide or show the display."] =
-    "/gt zeigt diese Sitzung, /gt reset startet eine neue, /gt hide und /gt show blenden die Anzeige aus oder ein.",
+  ["The display is shown while you have gathered something this session or have an open goal."] =
+    "Die Anzeige erscheint, sobald du in dieser Sitzung etwas gesammelt oder ein offenes Ziel hast.",
+  ["/gt reset starts a new session, /gt hide and /gt show hide or show the display, /gt goal sets a goal."] =
+    "/gt reset startet eine neue Sitzung, /gt hide und /gt show blenden die Anzeige aus oder ein, /gt goal setzt ein Ziel.",
+  ["/gt shows this session, /gt reset starts a new one, /gt hide and /gt show hide or show the display, /gt goal sets a goal."] =
+    "/gt zeigt diese Sitzung, /gt reset startet eine neue, /gt hide und /gt show blenden die Anzeige aus oder ein, /gt goal setzt ein Ziel.",
+  -- 1.2: goals
+  ["Goals:"] = "Ziele:",
+  ["%s %d/%d"] = "%s %d/%d", ["%d/%d"] = "%d/%d",
+  ["%s %d/%d (reached)"] = "%s %d/%d (erreicht)",
+  ["%s %d/%d  |cff40ff40done|r"] = "%s %d/%d  |cff40ff40geschafft|r",
+  ["Goal reached: %s"] = "Ziel erreicht: %s",
+  ["New goal: %s. Everything you loot from now on counts, on any of your characters."] =
+    "Neues Ziel: %s. Alles, was du ab jetzt plünderst, zählt mit, auch auf deinen anderen Charakteren.",
+  ["Goal changed: %s"] = "Ziel geändert: %s",
+  ["Goal removed: %s"] = "Ziel entfernt: %s",
+  ["There is no goal for this item."] = "Für diesen Gegenstand gibt es kein Ziel.",
+  ["All goals removed (%d)."] = "Alle Ziele entfernt (%d).",
+  ["You already have %d goals. /gt goal [item] off removes one."] =
+    "Du hast schon %d Ziele. /gt goal [Gegenstand] off entfernt eins.",
+  ["The amount is a whole number from 1 to %d, or off."] = "Die Menge ist eine ganze Zahl von 1 bis %d, oder off.",
+  ["Only herbs and ores can be goals: Gather Tally counts nothing else."] =
+    "Nur Kräuter und Erze können Ziele sein: Gather Tally zählt nichts anderes.",
+  ["Gather Tally does not know this item. Shift-click it into chat, or gather it once first."] =
+    "Gather Tally kennt diesen Gegenstand nicht. Füg ihn per Shift-Klick in den Chat ein oder sammle ihn erst einmal.",
+  ["No goals yet. /gt goal, then shift-click a herb or ore into chat and add the amount, for example 200."] =
+    "Noch keine Ziele. Tippe /gt goal, füg ein Kraut oder Erz per Shift-Klick in den Chat ein und häng die Menge an, zum Beispiel 200.",
+  ["/gt goal [item] 200 sets a goal, /gt goal [item] off removes it, /gt goals lists them, /gt goals clear removes all."] =
+    "/gt goal [Gegenstand] 200 setzt ein Ziel, /gt goal [Gegenstand] off entfernt es, /gt goals listet sie auf, /gt goals clear entfernt alle.",
 }
 
 local own = GetLocale and T[GetLocale()]

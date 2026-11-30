@@ -12,12 +12,27 @@ function ns.Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cffffd100" .. L["Gather Tally"] .. ":|r " .. msg)
 end
 
--- itemID, classID, subclassID of an item link, from the client's item cache.
+-- itemID, classID, subclassID of an item link or ID, from the client's item cache.
 local function itemInfo(link)
   local fn = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
-  if not fn or type(link) ~= "string" then return nil end
+  if not fn or (type(link) ~= "string" and type(link) ~= "number") then return nil end
   local itemID, _, _, _, _, classID, subclassID = fn(link)
   return itemID, classID, subclassID
+end
+
+-- "herb", "ore" or nil for an item ID, from the client's item data (works without the item cache).
+function ns.ItemKind(itemID)
+  local _, classID, subclassID = itemInfo(itemID)
+  return ns.KindOf(classID, subclassID)
+end
+
+-- The item's name in the client's language when the client already knows it, else nil.
+function ns.ItemName(itemID)
+  local fn = C_Item and C_Item.GetItemNameByID
+  if not fn then return nil end
+  local name = ns.Plain(fn(itemID))
+  if type(name) == "string" and name ~= "" then return name end
+  return nil
 end
 
 -- Every herb and ore in the open loot window, as plain records.
@@ -48,6 +63,8 @@ local function onLootReady()
   local any = false
   for _, entry in ipairs(ns.ReadLoot()) do
     ns.Add(ns.session, entry, now)
+    local reached = ns.db and ns.CountGoal(ns.db.goals, entry)
+    if reached then ns.Print(string.format(L["Goal reached: %s"], ns.GoalText(reached))) end
     any = true
   end
   if any and ns.Refresh then ns.Refresh() end
@@ -59,10 +76,8 @@ function ns.Reset()
 end
 
 local function onLogin()
-  GatherTallyDB = GatherTallyDB or {}
+  GatherTallyDB = ns.Migrate(GatherTallyDB) -- 1.0 and 1.1 saved version 1 with settings only
   local db = GatherTallyDB
-  db.version = 1
-  db.settings = db.settings or {}
   ns.db = db
   ns.settings = db.settings
   ns.session = ns.NewSession(GetTime())

@@ -151,3 +151,157 @@ end
 function ns.ItemText(item)
   return string.format(L["%s x%d"], item.link or item.name, item.count)
 end
+
+-- 1.2: goals ---------------------------------------------------------------------------------------
+-- A goal is "gather 200 of this herb or ore". It is saved for the whole account and counts every
+-- matching item looted after it was set, across sessions; /gt reset does not touch it.
+-- Record: { itemID, kind, name, link, target, done, reached }. reached is set once, when done first
+-- reaches target, so "Goal reached" is said only once.
+
+ns.MAX_GOALS = 5
+ns.MAX_TARGET = 9999
+
+local function wholeNumber(v)
+  return type(v) == "number" and v == math.floor(v) and v >= 0 and v < math.huge
+end
+
+-- Makes saved data of any older version usable for this one. Never drops settings; only goal records
+-- that cannot be used (no item, no amount) are left out.
+function ns.Migrate(db)
+  if type(db) ~= "table" then db = {} end
+  if type(db.settings) ~= "table" then db.settings = {} end
+  local goals = {}
+  if type(db.goals) == "table" then
+    for _, g in ipairs(db.goals) do
+      if type(g) == "table" and wholeNumber(g.itemID) and g.itemID > 0 and wholeNumber(g.target) and g.target >= 1
+        and #goals < ns.MAX_GOALS then
+        if g.kind ~= "herb" and g.kind ~= "ore" then g.kind = "herb" end
+        if not wholeNumber(g.done) then g.done = 0 end
+        if type(g.name) ~= "string" or g.name == "" then g.name = "item:" .. g.itemID end
+        if type(g.link) ~= "string" or g.link == "" then g.link = nil end
+        g.reached = g.done >= g.target
+        goals[#goals + 1] = g
+      end
+    end
+  end
+  db.goals = goals
+  db.version = 2
+  return db
+end
+
+function ns.FindGoal(goals, itemID)
+  for i, g in ipairs(goals) do
+    if g.itemID == itemID then return g, i end
+  end
+  return nil
+end
+
+-- The amount typed after the item: a whole number from 1 to MAX_TARGET, "off" (0), or nil when it is
+-- something else.
+function ns.ParseAmount(text)
+  if type(text) ~= "string" then return nil end
+  text = text:lower()
+  if text == "off" or text == "0" then return 0 end
+  if not text:match("^%d+$") then return nil end
+  local n = tonumber(text)
+  if n < 1 or n > ns.MAX_TARGET then return nil end
+  return n
+end
+
+-- "/gt goal <item> <amount>" without "goal": the item part as typed and the amount, or nil.
+-- The item may be a shift-clicked link (which can hold spaces), an item ID or a name.
+function ns.ParseGoal(text)
+  if type(text) ~= "string" then return nil end
+  text = text:gsub("^%s+", ""):gsub("%s+$", "")
+  local item, amount = text:match("^(.-)%s+(%S+)$")
+  if not item or item == "" then return nil end
+  return item, ns.ParseAmount(amount)
+end
+
+-- What the typed item part names: itemID, name and link, from a link, an ID, or the name of an item
+-- of this session or of a goal (case does not matter). nil when it names nothing known.
+function ns.ResolveItem(text, session, goals)
+  if type(text) ~= "string" or text == "" then return nil end
+  local id = ns.ItemIDFromLink(text)
+  if id then
+    local link = text:find("|H", 1, true) and text or nil -- a shift-clicked link is the whole item part
+    return id, ns.NameFromLink(text), link
+  end
+  if text:match("^%d+$") then return tonumber(text), nil, nil end
+  local want = text:gsub("^%[", ""):gsub("%]$", ""):lower()
+  local found
+  for _, item in pairs(session and session.items or {}) do
+    if type(item.name) == "string" and item.name:lower() == want then
+      if not found or item.itemID < found.itemID then found = item end
+    end
+  end
+  if not found then
+    for _, g in ipairs(goals or {}) do
+      if type(g.name) == "string" and g.name:lower() == want then found = g; break end
+    end
+  end
+  if found then return found.itemID, found.name, found.link end
+  return nil
+end
+
+-- Sets or changes a goal. Changing the amount keeps what was already gathered towards it.
+-- Returns the goal and "new" or "changed", or nil and "full" when there are MAX_GOALS already.
+function ns.SetGoal(goals, itemID, kind, name, link, target)
+  local g = ns.FindGoal(goals, itemID)
+  if g then
+    g.target = target
+    if name then g.name = name end
+    if link then g.link = link end
+    g.reached = g.done >= target
+    return g, "changed"
+  end
+  if #goals >= ns.MAX_GOALS then return nil, "full" end
+  g = { itemID = itemID, kind = kind, name = name or ("item:" .. itemID), link = link, target = target, done = 0, reached = false }
+  goals[#goals + 1] = g
+  return g, "new"
+end
+
+function ns.RemoveGoal(goals, itemID)
+  local g, i = ns.FindGoal(goals, itemID)
+  if not g then return nil end
+  table.remove(goals, i)
+  return g
+end
+
+-- Counts one loot record towards its goal. Returns the goal when this record reached it.
+function ns.CountGoal(goals, entry)
+  if not entry or not goals then return nil end
+  local g = ns.FindGoal(goals, entry.itemID)
+  if not g then return nil end
+  g.done = g.done + entry.count
+  if entry.link then
+    g.link = entry.link
+    g.name = ns.NameFromLink(entry.link) or g.name
+  end
+  if not g.reached and g.done >= g.target then
+    g.reached = true
+    return g
+  end
+  return nil
+end
+
+function ns.OpenGoals(goals)
+  local n = 0
+  for _, g in ipairs(goals or {}) do
+    if not g.reached then n = n + 1 end
+  end
+  return n
+end
+
+-- "[Peacebloom] 120/200" for chat and the tooltip; a reached goal says so.
+function ns.GoalText(g)
+  local item = g.link or g.name
+  if g.reached then return string.format(L["%s %d/%d (reached)"], item, g.done, g.target) end
+  return string.format(L["%s %d/%d"], item, g.done, g.target)
+end
+
+-- "Peacebloom 120/200" for the small display: the plain name keeps the line short.
+function ns.GoalShort(g)
+  if g.reached then return string.format(L["%s %d/%d  |cff40ff40done|r"], g.name, g.done, g.target) end
+  return string.format(L["%s %d/%d"], g.name, g.done, g.target)
+end

@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "ZoneNotes-1.2.zip",
+      "changelog": "## Zone Notes 1.2\n\n- New **categories** for your notes: quest, gather, danger, vendor, travel and treasure. `/zn cat <number> <category>` puts a note into one, for example `/zn cat 2 danger`, and `/zn cat <number> none` takes it out again. `/zn cat` alone lists them all.\n- A note with a category shows its label in front, like `2. [Danger] Kobolds in the mine`, in chat, in the notes window and when you enter the zone.\n- `/zn list danger` shows only the danger notes of the zone you are in, under their usual numbers, so `/zn remove` still finds them.\n- `/zn find travel` shows the travel notes from every zone at once, sorted by zone name, for example to find all your flight masters and portals.\n- On German clients the labels and every new message are German (`[Gefahr]`, `[Händler]`); the category words you type stay English like all commands.\n- Everything from 1.1 stays: all your notes, the popup and quiet settings, the window position and the German texts. Notes written before 1.2 simply have no category until you give them one.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

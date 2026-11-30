@@ -64,6 +64,8 @@ local function create()
   f.total:SetPoint("BOTTOMLEFT", 16, 30)
   f.last = text(f, "GameFontHighlightSmall")
   f.last:SetPoint("BOTTOMLEFT", 16, 14)
+  f.last:SetWidth(SIZE[1] - 32)
+  f.last:SetWordWrap(false) -- 1.2: a long note is cut at the window's edge
   f:SetScript("OnShow", function() ns.Refresh() end)
   return f
 end
@@ -95,7 +97,7 @@ function ns.WindowData(list)
   end
   if unknown > 0 then data.levels[#data.levels + 1] = { ns.GameText("UNKNOWN", "Unknown"), unknown } end
   while #data.levels > ROWS do table.remove(data.levels, 1) end -- the lowest brackets go first
-  data.last = list[#list] and ns.EntryText(list[#list]) or nil
+  data.last = list[#list] and ns.EntryNoteText(list[#list]) or nil
   return data
 end
 

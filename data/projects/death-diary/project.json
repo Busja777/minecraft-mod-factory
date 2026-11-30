@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "DeathDiary-1.2.zip",
+      "changelog": "## Death Diary 1.2\n\n- New: your **own note** on a death. `/dd note pulled two packs` writes it on your last death, so later you still know what went wrong. A new note on the same death replaces the old one, `/dd note clear` removes it and `/dd note` shows it.\n- `/dd last` and the window show the note behind the death it belongs to, `/dd notes` lists your last 10 deaths that have a note, newest first.\n- A note keeps your capital letters and can be up to 80 characters long. Colour and link codes are left out, so a note always prints as plain text.\n- Each note belongs to the character who died. `/dd reset confirm` clears it together with the rest of that character's diary.\n- Everything from 1.1 stays: the diaries of all your characters, your quiet setting, the window position and the German texts, which now include the notes. Deaths from before 1.2 simply have no note until you give the newest one.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

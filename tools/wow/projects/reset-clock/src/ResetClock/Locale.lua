@@ -10,7 +10,7 @@ local _, ns = ...
 -- timer lengths players type (10m, 1h30m, 90s) stay the same in every language.
 -- Other game terms inside sentences: Timer, Fenster (window).
 -- Slash commands and their words stay English: players type them as they are (/resetclock timer, /resetclock cancel,
--- /resetclock window); the label of a timer is free text, so the example label is German (Tee).
+-- /resetclock window, and the word all in /resetclock cancel all); the label of a timer is free text, so the example label is German (Tee).
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -24,7 +24,6 @@ T.deDE = {
   ["Timer"] = "Timer", ["Timer \"%s\""] = "Timer „%s“",
   ["%s: %s left of %s."] = "%s: noch %s von %s.",
   ["%s started: %s."] = "%s gestartet: %s.",
-  ["It replaces the timer that was running."] = "Er ersetzt den Timer, der lief.",
   ["%s is up!"] = "%s ist abgelaufen!",
   ["%s ran out while you were away."] = "%s ist abgelaufen, während du weg warst.",
   ["Timer \"%s\" stopped."] = "Timer „%s“ beendet.", ["Timer stopped."] = "Timer beendet.",
@@ -34,8 +33,18 @@ T.deDE = {
   ["A timer can run at most 24 hours."] = "Ein Timer läuft höchstens 24 Stunden.",
   ["Give the time like 10m, 1h30m, 90s or 15 (minutes), for example /resetclock timer 10m tea."] =
     "Gib die Zeit so an: 10m, 1h30m, 90s oder 15 (Minuten), zum Beispiel /resetclock timer 10m Tee.",
-  ["/resetclock timer 10m tea starts a timer with a label, /resetclock timer shows the time left, /resetclock cancel stops it, /resetclock window opens the window."] =
-    "/resetclock timer 10m Tee startet einen Timer mit Namen, /resetclock timer zeigt die verbleibende Zeit, /resetclock cancel beendet ihn, /resetclock window öffnet das Fenster.",
+  -- 1.2: several timers at once.
+  ["%d. %s"] = "%d. %s",
+  ["%d timers are running now."] = "Jetzt laufen %d Timer.",
+  ["%d timers stopped."] = "%d Timer beendet.",
+  ["%d timers are running: /resetclock cancel 1 to %d stops one, /resetclock cancel all stops all."] =
+    "Es laufen %d Timer: /resetclock cancel 1 bis %d beendet einen, /resetclock cancel all beendet alle.",
+  ["There is no timer %s. /resetclock timer lists them."] = "Es gibt keinen Timer %s. /resetclock timer zeigt alle.",
+  ["No timer is called \"%s\". /resetclock timer lists them."] = "Kein Timer heißt „%s“. /resetclock timer zeigt alle.",
+  ["At most %d timers can run at once. /resetclock cancel stops one."] =
+    "Es laufen höchstens %d Timer gleichzeitig. /resetclock cancel beendet einen.",
+  ["/resetclock timer 10m tea starts a timer with a label (up to 5 at once), /resetclock timer lists them, /resetclock cancel stops one (cancel 2, cancel tea or cancel all), /resetclock window opens the window."] =
+    "/resetclock timer 10m Tee startet einen Timer mit Namen (bis zu 5 gleichzeitig), /resetclock timer zeigt alle, /resetclock cancel beendet einen (cancel 2, cancel Tee oder cancel all), /resetclock window öffnet das Fenster.",
 }
 
 local own = GetLocale and T[GetLocale()]

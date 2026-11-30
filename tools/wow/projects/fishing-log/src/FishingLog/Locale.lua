@@ -12,6 +12,9 @@ local _, ns = ...
 -- PROFESSIONS_FISHING), Gegenstände (items, ITEMS), Zone (ZONE), Sitzung (session).
 -- The rate keeps its "–" while there is none, the top zones their "Dornogal 4".
 -- Slash commands and their words stay English: players type them as they are (/fl zones, /fl reset).
+-- 1.2: item names of the catches come from the game (GetLootSlotInfo, C_Item.GetItemNameByID), in the
+-- client's language. "Art" for kind (Fischart, but the list also holds everything else fished up),
+-- geangelt for fished up.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -28,8 +31,13 @@ T.deDE = {
   ["All-time catches per zone (%d catches, %d items):"] = "Alle bisherigen Fänge pro Zone (%d Fänge, %d Gegenstände):",
   ["  %s: %d catches, %d items"] = "  %s: %d Fänge, %d Gegenstände",
   ["Session started again."] = "Neue Sitzung gestartet.",
-  ["/fl shows this session, /fl zones lists all catches per zone, /fl reset starts a new session."] =
-    "/fl zeigt diese Sitzung, /fl zones listet alle Fänge pro Zone auf, /fl reset startet eine neue Sitzung.",
+  -- 1.2: catches per kind
+  ["Most caught: %s."] = "Am häufigsten gefangen: %s.",
+  ["Nothing recorded per kind yet. Fishing Log counts what you fish up per kind since version 1.2."] =
+    "Noch nichts nach Art notiert. Fishing Log zählt deine Fänge nach Art seit Version 1.2.",
+  ["All-time catches per kind, most first (%d kinds):"] = "Alle bisherigen Fänge nach Art, die häufigsten zuerst (%d Arten):",
+  ["/fl shows this session, /fl zones lists all catches per zone, /fl fish lists them per kind, /fl reset starts a new session."] =
+    "/fl zeigt diese Sitzung, /fl zones listet alle Fänge pro Zone auf, /fl fish listet sie nach Art auf, /fl reset startet eine neue Sitzung.",
 }
 
 local own = GetLocale and T[GetLocale()]

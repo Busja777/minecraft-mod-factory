@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "RepSession-1.2.zip",
+      "changelog": "## Rep Session 1.2\n\n- New: **several factions at once**. Every faction you gain or lose reputation with now counts for the session, not only the one on your reputation bar. They are listed below the watched faction as \"Other factions\", in the window and in the `/rs` report, with their gain and, after five minutes, their reputation per hour.\n- The biggest gain comes first. Up to six other factions are listed, the rest is summed up as \"and 3 more\". The window grows with the list and shrinks again after a reset.\n- Renown and friendship factions count as before, also across a new standing or renown level. A faction whose header you collapse in the reputation panel keeps counting.\n- `/rs others off` shows only the watched faction again, `/rs others on` brings the list back, `/rs others` tells you the current setting. The setting is saved for your whole account; the factions keep counting while the list is hidden.\n- Everything from 1.1 stays as it was: the watched faction with its time to the next standing, your window position and the German texts, which now include the new list and commands.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

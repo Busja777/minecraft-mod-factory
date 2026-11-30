@@ -3,6 +3,10 @@ local L = ns.L
 
 -- A small display with herbs and ores of the session and their rate per hour. It appears with the
 -- first herb or ore of a session and can be dragged anywhere; the tooltip lists the top items.
+-- 1.2: one more line per goal; the display is also shown while a goal is still open.
+
+local LINE = 14
+local BASE_HEIGHT = 38
 
 local display
 
@@ -21,6 +25,18 @@ function ns.ShowTooltip(owner)
       GameTooltip:AddDoubleLine(item.link or item.name, tostring(item.count), 1, 1, 1, 1, 1, 1)
     end
   end
+  local goals = ns.db and ns.db.goals or {}
+  if #goals > 0 then
+    GameTooltip:AddLine(L["Goals:"], 1, 0.82, 0)
+    for _, g in ipairs(goals) do
+      local right = string.format(L["%d/%d"], g.done, g.target)
+      if g.reached then
+        GameTooltip:AddDoubleLine(g.link or g.name, right, 1, 1, 1, 0.25, 1, 0.25)
+      else
+        GameTooltip:AddDoubleLine(g.link or g.name, right, 1, 1, 1, 1, 1, 1)
+      end
+    end
+  end
   GameTooltip:AddLine(L["Drag to move. /gt reset starts a new session."], 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end
@@ -28,7 +44,7 @@ end
 function ns.CreateDisplay()
   if display then return display end
   local f = CreateFrame("Frame", "GatherTallyFrame", UIParent)
-  f:SetSize(150, 38)
+  f:SetSize(170, BASE_HEIGHT)
   f:SetFrameStrata("MEDIUM")
   f:SetClampedToScreen(true)
   f:SetMovable(true)
@@ -56,7 +72,8 @@ function ns.CreateDisplay()
   f.herb = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   f.herb:SetPoint("TOP", 0, -6)
   f.ore = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  f.ore:SetPoint("BOTTOM", 0, 6)
+  f.ore:SetPoint("TOP", 0, -20)
+  f.goals = {}
 
   local elapsed = 0
   f:SetScript("OnUpdate", function(_, dt) -- the rate keeps changing while you travel
@@ -71,12 +88,30 @@ function ns.CreateDisplay()
   return f
 end
 
+local function goalLine(i)
+  local fs = display.goals[i]
+  if not fs then
+    fs = display:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetPoint("TOP", 0, -34 - LINE * (i - 1))
+    display.goals[i] = fs
+  end
+  return fs
+end
+
 function ns.Refresh()
   if not display or not ns.settings then return end
-  local show = not ns.settings.hidden and ns.Total(ns.session) > 0
+  local goals = ns.db and ns.db.goals or {}
+  local show = not ns.settings.hidden and (ns.Total(ns.session) > 0 or ns.OpenGoals(goals) > 0)
   display:SetShown(show)
   if not show then return end
   local now = GetTime()
   display.herb:SetText(ns.ShortLine(ns.session, "herb", now))
   display.ore:SetText(ns.ShortLine(ns.session, "ore", now))
+  for i, g in ipairs(goals) do
+    local fs = goalLine(i)
+    fs:SetText(ns.GoalShort(g))
+    fs:Show()
+  end
+  for i = #goals + 1, #display.goals do display.goals[i]:Hide() end
+  display:SetHeight(BASE_HEIGHT + (#goals > 0 and (LINE * #goals + 2) or 0))
 end

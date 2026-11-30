@@ -34,12 +34,16 @@ function ns.Zones()
   return ns.db and ns.db.zones or {}
 end
 
--- Shows the notes of a zone in chat: a heading, then one line per note.
-function ns.PrintNotes(key, name)
+-- Shows the notes of a zone in chat: a heading, then one line per note (with cat only that category).
+function ns.PrintNotes(key, name, cat)
   local notes = ns.NotesOf(ns.Zones(), key, name)
   local label = ns.ZoneName(ns.Entry(ns.Zones(), key, name, false), key)
-  ns.Print(string.format(L["Your notes for %s:"], label))
-  for _, line in ipairs(ns.NumberedLines(notes)) do ns.Print(line) end
+  if cat then
+    ns.Print(string.format(L["Your %s notes for %s:"], ns.CategoryLabel(cat), label))
+  else
+    ns.Print(string.format(L["Your notes for %s:"], label))
+  end
+  for _, line in ipairs(ns.NumberedLines(notes, cat)) do ns.Print(line) end
 end
 
 -- Arrival in a zone (login, loading screen, new area). The same zone twice in a row stays quiet.
@@ -64,8 +68,7 @@ end
 local function onLogin()
   ZoneNotesDB = ZoneNotesDB or {}
   local db = ZoneNotesDB
-  db.version = 1
-  if type(db.zones) ~= "table" then db.zones = {} end
+  ns.Migrate(db)
   if type(db.settings) ~= "table" then db.settings = {} end
   if db.settings.quiet == nil then db.settings.quiet = false end
   if db.settings.popup == nil then db.settings.popup = true end

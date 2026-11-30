@@ -5,12 +5,37 @@ local GREEN, RED, GREY = "|cff40ff40", "|cffff6060", "|cff9d9d9d"
 
 local ui
 
--- The four lines the window and the chat report show: { label, value } each.
-function ns.Lines(view)
+local function coloured(gained)
+  if gained == 0 then return GREY .. "0|r" end
+  return (gained > 0 and GREEN or RED) .. ns.Signed(gained) .. "|r"
+end
+
+-- 1.2: the rows for the other factions, below the watched one: a heading, one row per faction, "and N more".
+function ns.OtherLines(others, hidden)
+  local lines = {}
+  if not others or (#others == 0 and (hidden or 0) == 0) then return lines end
+  lines[1] = { L["Other factions"], "" }
+  for _, v in ipairs(others) do
+    local value = coloured(v.gained)
+    if v.perHour then value = value .. " " .. GREY .. string.format(L["(%s per hour)"], ns.Signed(v.perHour)) .. "|r" end
+    lines[#lines + 1] = { v.name .. " " .. GREY .. "(" .. v.standing .. ")|r", value }
+  end
+  if hidden and hidden > 0 then lines[#lines + 1] = { "", GREY .. string.format(L["and %d more"], hidden) .. "|r" } end
+  return lines
+end
+
+-- The four lines of the watched faction ({ label, value } each), since 1.2 followed by the other factions.
+function ns.Lines(view, others, hidden)
+  local lines = ns.WatchedLines(view)
+  for _, line in ipairs(ns.OtherLines(others, hidden)) do lines[#lines + 1] = line end
+  return lines
+end
+
+function ns.WatchedLines(view)
   if not view then
     return { { ns.GameText("FACTION", "Faction"), GREY .. L["No faction is watched. Pick one in the reputation panel."] .. "|r" } }
   end
-  local gained = view.gained == 0 and (GREY .. "0|r") or ((view.gained > 0 and GREEN or RED) .. ns.Signed(view.gained) .. "|r")
+  local gained = coloured(view.gained)
   local perHour = view.perHour and ns.Signed(view.perHour)
     or (GREY .. string.format(L["after %d minutes"], ns.MIN_SECONDS / 60) .. "|r")
   local nextText
@@ -33,6 +58,20 @@ local function text(parent, template, justify)
   local fs = parent:CreateFontString(nil, "OVERLAY", template)
   fs:SetJustifyH(justify or "LEFT")
   return fs
+end
+
+local ROW, BASE_HEIGHT = 18, 142
+
+-- One row of the window: a label on the left, its value on the right. Rows are made when first needed.
+local function row(f, i)
+  if f.lines[i] then return f.lines[i] end
+  local y = -32 - (i - 1) * ROW
+  local left = text(f, "GameFontNormalSmall")
+  left:SetPoint("TOPLEFT", 14, y)
+  local right = text(f, "GameFontHighlightSmall", "RIGHT")
+  right:SetPoint("TOPRIGHT", -14, y)
+  f.lines[i] = { left = left, right = right }
+  return f.lines[i]
 end
 
 local function create()
@@ -60,14 +99,7 @@ local function create()
   title:SetText(L["Rep Session"])
 
   f.lines = {}
-  for i = 1, 4 do
-    local y = -32 - (i - 1) * 18
-    local left = text(f, "GameFontNormalSmall")
-    left:SetPoint("TOPLEFT", 14, y)
-    local right = text(f, "GameFontHighlightSmall", "RIGHT")
-    right:SetPoint("TOPRIGHT", -14, y)
-    f.lines[i] = { left = left, right = right }
-  end
+  for i = 1, 4 do row(f, i) end
 
   local reset = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
   reset:SetSize(80, 22)
@@ -90,12 +122,18 @@ end
 
 function ns.Refresh()
   if not ui or not ui:IsShown() then return end
-  local lines = ns.Lines(ns.Current())
-  for i, row in ipairs(ui.lines) do
+  local lines = ns.Lines(ns.Current(), ns.CurrentOthers())
+  for i = 1, #lines do row(ui, i) end
+  for i, r in ipairs(ui.lines) do
     local line = lines[i]
-    row.left:SetText(line and line[1] or "")
-    row.right:SetText(line and line[2] or "")
+    r.left:SetText(line and line[1] or "")
+    r.right:SetText(line and line[2] or "")
+    r.left:SetShown(line ~= nil)
+    r.right:SetShown(line ~= nil)
   end
+  -- The window grows with the other factions and shrinks back; four rows are always there.
+  ui.rows = math.max(#lines, 4)
+  ui:SetHeight(BASE_HEIGHT + (ui.rows - 4) * ROW)
 end
 
 function ns.Toggle()
@@ -109,8 +147,10 @@ local function print(msg)
 end
 
 function ns.Report()
-  for _, line in ipairs(ns.Lines(ns.Current())) do
-    print(line[1] .. ": " .. line[2])
+  for _, line in ipairs(ns.Lines(ns.Current(), ns.CurrentOthers())) do
+    if line[1] == "" then print(line[2])
+    elseif line[2] == "" then print(line[1] .. ":")
+    else print(line[1] .. ": " .. line[2]) end
   end
 end
 
@@ -125,7 +165,17 @@ SlashCmdList.REPSESSION = function(msg)
     print(L["Session started again."])
   elseif cmd == "show" then
     ns.Toggle()
+  elseif cmd == "others on" or cmd == "others off" or cmd == "others" then
+    if not ns.db then return end
+    if cmd ~= "others" then ns.db.others = (cmd == "others on") end
+    if ns.db.others then
+      print(L["Other factions you gain reputation with are shown below the watched one."])
+    else
+      print(L["Only the watched faction is shown. /rs others on shows the others again."])
+    end
+    ns.Refresh()
   else
     print(L["/rs shows the watched faction in chat, /rs show opens the window, /rs reset starts a new session."])
+    print(L["/rs others off shows only the watched faction, /rs others on every faction you gain reputation with."])
   end
 end
