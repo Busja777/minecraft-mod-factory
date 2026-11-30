@@ -3,7 +3,8 @@ local L = ns.L
 
 -- Pure bookkeeping: no frames, no events. Everything here runs outside the game in the tests.
 --
--- Saved notes: zones[key] = { name = "Elwynn Forest", notes = { { text = "...", t = time } } }
+-- Saved notes: zones[key] = { name = "Elwynn Forest", notes = { { text = "...", t = time, cat = "danger" } } }
+-- cat (since 1.2) is one of ns.CATEGORIES or missing (no category); notes from 1.0 and 1.1 have none.
 -- The key is the zone's uiMapID (a number). When the game gives no map, the zone name (a string)
 -- is the key; such an entry moves to the map ID as soon as the same zone is seen with one.
 
@@ -147,11 +148,89 @@ function ns.ZoneList(zones)
   return rows
 end
 
--- "1. Herbs behind the inn" for every note.
-function ns.NumberedLines(notes)
+-- 1.2: categories. The words are typed in slash commands and stay English; the labels are shown.
+ns.CATEGORIES = { "quest", "gather", "danger", "vendor", "travel", "treasure" }
+ns.CATEGORY_LABEL = {
+  quest = "Quest", gather = "Gathering", danger = "Danger",
+  vendor = "Vendor", travel = "Travel", treasure = "Treasure",
+}
+ns.DB_VERSION = 2
+
+-- The category a player typed: its word, false for "none" (no category), nil when unknown.
+function ns.ParseCategory(word)
+  if type(word) ~= "string" then return nil end
+  word = word:lower():gsub("^%s+", ""):gsub("%s+$", "")
+  if word == "none" then return false end
+  if ns.CATEGORY_LABEL[word] then return word end
+  return nil
+end
+
+-- The label shown for a category word, in the client's language; nil for no or an unknown category.
+function ns.CategoryLabel(cat)
+  local label = type(cat) == "string" and ns.CATEGORY_LABEL[cat]
+  if not label then return nil end
+  return L[label]
+end
+
+-- "quest (Quest), gather (Gathering), ..." for the help and the messages.
+function ns.CategoryWords()
   local out = {}
-  for i, note in ipairs(notes) do out[i] = string.format(L["%d. %s"], i, note.text) end
+  for i, cat in ipairs(ns.CATEGORIES) do out[i] = string.format(L["%s (%s)"], cat, ns.CategoryLabel(cat)) end
+  return table.concat(out, ", ")
+end
+
+-- Sets or clears (cat false) the category of note n. Returns true or (nil, reason) with reason
+-- "nonotes" (the zone has no notes) or "number" (no note with that number).
+function ns.SetCategory(zones, key, name, n, cat)
+  local entry = ns.Entry(zones, key, name, false)
+  if not entry or #entry.notes == 0 then return nil, "nonotes" end
+  n = tonumber(n)
+  if not n or n ~= math.floor(n) or n < 1 or n > #entry.notes then return nil, "number" end
+  entry.notes[n].cat = cat or nil
+  return true
+end
+
+-- One note as a line: "1. Herbs behind the inn" or "2. [Danger] Kobolds in the mine".
+function ns.NoteLine(i, note)
+  local label = ns.CategoryLabel(note.cat)
+  if label then return string.format(L["%d. [%s] %s"], i, label, note.text) end
+  return string.format(L["%d. %s"], i, note.text)
+end
+
+-- The lines of every note; with cat only the notes of that category, under their own numbers
+-- (so /zn remove and /zn cat still find them).
+function ns.NumberedLines(notes, cat)
+  local out = {}
+  for i, note in ipairs(notes) do
+    if not cat or note.cat == cat then out[#out + 1] = ns.NoteLine(i, note) end
+  end
   return out
+end
+
+-- Every note of one category in every zone: { { name, line } }, by zone name, then number.
+function ns.CategoryNotes(zones, cat)
+  local out = {}
+  for _, row in ipairs(ns.ZoneList(zones)) do
+    for _, line in ipairs(ns.NumberedLines(zones[row.key].notes, cat)) do
+      out[#out + 1] = { name = row.name, line = line }
+    end
+  end
+  return out
+end
+
+-- Brings saved data of any older version up to date without losing a note: 1.0 and 1.1 notes keep
+-- their text and time and get no category; a category this version does not know is dropped.
+function ns.Migrate(db)
+  if type(db.zones) ~= "table" then db.zones = {} end
+  for _, entry in pairs(db.zones) do
+    if type(entry) == "table" and type(entry.notes) == "table" then
+      for _, note in ipairs(entry.notes) do
+        if type(note) == "table" and note.cat ~= nil and not ns.CATEGORY_LABEL[note.cat] then note.cat = nil end
+      end
+    end
+  end
+  db.version = ns.DB_VERSION
+  return db
 end
 
 -- True when (key, name) is the place shown last, so a second event for the same arrival is quiet.

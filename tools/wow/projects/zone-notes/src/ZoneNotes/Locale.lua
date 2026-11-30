@@ -7,7 +7,9 @@ local _, ns = ...
 --   was seen (a saved name follows the newest name the game gave).
 -- No GlobalStrings constant is spliced into a sentence: the German sentence needs its own article
 -- and case. Game terms inside sentences are written as the German client names them: Zone, Notiz
--- (note, as in LABEL_NOTE), Chat, Fenster (window).
+-- (note, as in LABEL_NOTE), Chat, Fenster (window), Kategorie (category).
+-- The category words of /zn cat (quest, gather, danger, ...) are command words and stay English; their
+-- labels in brackets ([Gefahr]) are German.
 -- Slash commands and their words stay English: players type them as they are (/zn add, /zn popup off,
 -- /zn quiet on); only the hints in angle brackets are German (<Text>, <Nummer>).
 local L = setmetatable({}, { __index = function(_, key) return key end })
@@ -43,6 +45,24 @@ T.deDE = {
   ["Your notes show in chat when you enter a zone."] = "Deine Notizen erscheinen im Chat, wenn du eine Zone betrittst.",
   ["/zn add <text> notes something for this zone, /zn list shows its notes, /zn remove <number> deletes one, /zn all lists every zone with notes, /zn window opens the notes window, /zn popup on or off switches the window on arrival, /zn quiet on or off switches the chat lines on arrival."] =
     "/zn add <Text> notiert etwas für diese Zone, /zn list zeigt ihre Notizen, /zn remove <Nummer> löscht eine, /zn all zeigt alle Zonen mit Notizen, /zn window öffnet das Notizfenster, /zn popup on oder off schaltet das Fenster beim Betreten einer Zone ein oder aus, /zn quiet on oder off schaltet die Chatzeilen beim Betreten aus oder ein.",
+  -- 1.2: categories
+  ["Quest"] = "Quest", ["Gathering"] = "Sammeln", ["Danger"] = "Gefahr",
+  ["Vendor"] = "Händler", ["Travel"] = "Reise", ["Treasure"] = "Schatz",
+  ["%s (%s)"] = "%s (%s)", ["%d. [%s] %s"] = "%d. [%s] %s", ["%s: %s"] = "%s: %s",
+  ["/zn cat <number> <category> puts a note into a category (%s), /zn cat <number> none takes it out again, /zn list <category> shows only those notes of this zone, /zn find <category> shows them from every zone."] =
+    "/zn cat <Nummer> <Kategorie> ordnet eine Notiz einer Kategorie zu (%s), /zn cat <Nummer> none nimmt sie wieder heraus, /zn list <Kategorie> zeigt nur diese Notizen der Zone, /zn find <Kategorie> zeigt sie aus allen Zonen.",
+  ["Unknown category. Choose one of: %s."] = "Unbekannte Kategorie. Wähle eine davon: %s.",
+  ["Categories: %s. Use /zn cat <number> <category>."] = "Kategorien: %s. Nutze /zn cat <Nummer> <Kategorie>.",
+  ["Use /zn cat <number> <category> with a number from 1 to %d, see /zn list."] =
+    "Nutze /zn cat <Nummer> <Kategorie> mit einer Zahl von 1 bis %d, siehe /zn list.",
+  ["Note %d is now in the category %s."] = "Notiz %d gehört jetzt zur Kategorie %s.",
+  ["Note %d has no category now."] = "Notiz %d hat jetzt keine Kategorie mehr.",
+  ["Your %s notes for %s:"] = "Deine Notizen der Kategorie %s für %s:",
+  ["No %s notes for %s. Set one with /zn cat <number> <category>."] =
+    "Keine Notizen der Kategorie %s für %s. Ordne eine mit /zn cat <Nummer> <Kategorie> zu.",
+  ["You have no %s notes yet. Set one with /zn cat <number> <category>."] =
+    "Du hast noch keine Notizen der Kategorie %s. Ordne eine mit /zn cat <Nummer> <Kategorie> zu.",
+  ["Your %s notes in every zone: %d"] = "Deine Notizen der Kategorie %s in allen Zonen: %d",
 }
 
 local own = GetLocale and T[GetLocale()]
