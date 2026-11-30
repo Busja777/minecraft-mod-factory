@@ -13,7 +13,10 @@ local _, ns = ...
 -- Zone, Tode (deaths, DEATHS), Charakter, Chat.
 -- Dates are written the German way: 20.11. 18:00.
 -- Slash commands and their words stay English: players type them as they are (/dd quiet on,
--- /dd reset confirm).
+-- /dd reset confirm, /dd note clear).
+-- 1.2: the player's own note on a death is "deine eigene Notiz" / "Notiz zu deinem letzten Tod"; the line in
+-- chat after a death stays "Notiz im Chat". The note itself is kept as typed, in any language, and quoted
+-- the German way: „...“. <text> in a command reads <Text>.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -39,6 +42,18 @@ T.deDE = {
   ["The diary of this character is empty now."] = "Das Tagebuch dieses Charakters ist jetzt leer.",
   ["/dd last lists your last 10 deaths, /dd window opens the window, /dd quiet on or off switches the note after a death, /dd reset confirm clears this character's diary."] =
     "/dd last zeigt deine letzten 10 Tode, /dd window öffnet das Fenster, /dd quiet on oder off schaltet die Notiz nach einem Tod aus oder ein, /dd reset confirm leert das Tagebuch dieses Charakters.",
+  -- 1.2: your own note on a death
+  ["%s - \"%s\""] = "%s – „%s“",
+  ["/dd note <text> adds your own note to your last death, /dd notes lists your deaths with a note, /dd note clear removes the note."] =
+    "/dd note <Text> schreibt deine eigene Notiz zu deinem letzten Tod, /dd notes zeigt deine Tode mit Notiz, /dd note clear entfernt die Notiz.",
+  ["Note on your last death: %s"] = "Notiz zu deinem letzten Tod: %s",
+  ["Note saved on your last death: %s"] = "Notiz zu deinem letzten Tod gespeichert: %s",
+  ["The note on your last death is removed."] = "Die Notiz zu deinem letzten Tod ist entfernt.",
+  ["Your last death has no note yet. Type /dd note and your text, for example /dd note pulled two packs."] =
+    "Dein letzter Tod hat noch keine Notiz. Gib /dd note und deinen Text ein, zum Beispiel /dd note zwei Gruppen gezogen.",
+  ["None of your deaths has a note yet. /dd note <text> adds one to your last death."] =
+    "Noch keiner deiner Tode hat eine Notiz. /dd note <Text> fügt deinem letzten Tod eine hinzu.",
+  ["Your last %d deaths with a note, newest first (%d in all):"] = "Deine letzten %d Tode mit Notiz, neueste zuerst (insgesamt %d):",
 }
 
 local own = GetLocale and T[GetLocale()]

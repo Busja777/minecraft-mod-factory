@@ -168,3 +168,77 @@ end
 function ns.DeathNote(entry, count)
   return string.format(L["Death %d noted: %s, %s."], count, ns.PlaceText(entry), ns.LevelText(entry.level))
 end
+
+-- 1.2: your own note on a death ----------------------------------------------------------------------
+
+ns.NOTE_MAX = 80     -- characters per note (UTF-8 characters, not bytes)
+
+-- A note typed by the player, made safe to keep and to print: no "|" (the game's colour and link
+-- codes start with it), no control characters, single spaces, at most NOTE_MAX characters without
+-- cutting a German umlaut in half. nil when nothing is left.
+function ns.CleanNote(value)
+  if value == nil or ns.IsSecret(value) or type(value) ~= "string" then return nil end
+  local s = value:gsub("|", ""):gsub("%c", " "):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+  if s == "" then return nil end
+  local chars, cut = 0, #s
+  for i = 1, #s do
+    local b = s:byte(i)
+    if b < 0x80 or b >= 0xC0 then -- the first byte of a character
+      chars = chars + 1
+      if chars > ns.NOTE_MAX then cut = i - 1 break end
+    end
+  end
+  s = s:sub(1, cut):gsub(" $", "")
+  return s
+end
+
+-- The note of a death; nil for deaths without one (all deaths noted by 1.0 and 1.1).
+function ns.NoteOf(entry)
+  if type(entry) ~= "table" or type(entry.note) ~= "string" or entry.note == "" then return nil end
+  return entry.note
+end
+
+-- Sets (or with nil removes) the note of the newest death. Returns that death, or nil when the
+-- list is empty.
+function ns.SetNote(list, note)
+  local entry = list[#list]
+  if not entry then return nil end
+  entry.note = ns.CleanNote(note)
+  return entry
+end
+
+-- The deaths that have a note, newest first, at most `n`.
+function ns.WithNotes(list, n)
+  local out = {}
+  for i = #list, 1, -1 do
+    if #out >= (n or ns.LAST) then break end
+    if ns.NoteOf(list[i]) then out[#out + 1] = list[i] end
+  end
+  return out
+end
+
+-- How many deaths have a note.
+function ns.NoteCount(list)
+  local n = 0
+  for _, e in ipairs(list) do if ns.NoteOf(e) then n = n + 1 end end
+  return n
+end
+
+-- A death with its note behind it: 'Nov 20 18:00: Elwynn Forest, level 12 - "pulled two packs"'.
+function ns.EntryNoteText(entry)
+  local text = ns.EntryText(entry)
+  local note = ns.NoteOf(entry)
+  if not note then return text end
+  return string.format(L["%s - \"%s\""], text, note)
+end
+
+-- 1.0 and 1.1 saved deaths without notes; a note that is not a clean text (edited by hand) is dropped.
+function ns.MigrateNotes(chars)
+  for _, char in pairs(chars) do
+    if type(char) == "table" and type(char.deaths) == "table" then
+      for _, e in ipairs(char.deaths) do
+        if type(e) == "table" and e.note ~= nil then e.note = ns.CleanNote(e.note) end
+      end
+    end
+  end
+end

@@ -50,8 +50,9 @@ end
 local function onLogin()
   DeathDiaryDB = DeathDiaryDB or {}
   local db = DeathDiaryDB
-  db.version = 1
   db.chars = db.chars or {}
+  if (db.version or 1) < 2 then ns.MigrateNotes(db.chars) end -- 1.2: deaths may carry a note
+  db.version = 2
   db.settings = db.settings or {}
   if db.settings.quiet == nil then db.settings.quiet = false end
   ns.db = db

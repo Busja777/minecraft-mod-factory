@@ -50,6 +50,9 @@ test("addon defines only its own globals", function(wow, installed, before)
   wow.slash("/dd window")
   wow.slash("/dd quiet on")
   wow.slash("/dd reset")
+  wow.slash("/dd note Pulled too much")
+  wow.slash("/dd notes")
+  wow.slash("/dd note clear")
   wow.slash("/dd reset confirm")
   local allowed = { DeathDiaryDB = true, DeathDiaryFrame = true, SLASH_DEATHDIARY1 = true, SLASH_DEATHDIARY2 = true }
   for _, name in ipairs(STAND_IN) do installed[name] = true end
@@ -60,7 +63,7 @@ end)
 
 test("login creates the diary of the character and the settings", function(wow)
   local ns = boot(wow)
-  eq(DeathDiaryDB.version, 1)
+  eq(DeathDiaryDB.version, 2, "1.2 saves version 2")
   eq(#deaths(), 0)
   eq(DeathDiaryDB.settings.quiet, false)
   eq(ns.char, DeathDiaryDB.chars["Yubi-Silvermoon"])
@@ -406,12 +409,13 @@ test("German client: the note after a death, the summary and the help in German"
   wow.slash("/dd")
   eq(wow.chat[1], P .. "Für diesen Charakter sind noch keine Tode notiert.")
   eq(wow.chat[2], P .. "/dd last zeigt deine letzten 10 Tode, /dd window öffnet das Fenster, /dd quiet on oder off schaltet die Notiz nach einem Tod aus oder ein, /dd reset confirm leert das Tagebuch dieses Charakters.")
+  eq(wow.chat[3], P .. "/dd note <Text> schreibt deine eigene Notiz zu deinem letzten Tod, /dd notes zeigt deine Tode mit Notiz, /dd note clear entfernt die Notiz.")
   die(wow)
-  eq(wow.chat[3], P .. "Tod 1 notiert: Wald von Elwynn, Goldhain, Stufe 12.")
+  eq(wow.chat[4], P .. "Tod 1 notiert: Wald von Elwynn, Goldhain, Stufe 12.")
   die(wow, { level = 15, zone = "Westfall", sub = "Späherkuppe" })
   die(wow, { level = 21, zone = "Westfall", sub = "" })
   die(wow, { level = SECRET, zone = "", sub = "" })
-  eq(wow.chat[6], P .. "Tod 4 notiert: Unbekannte Zone, Stufe unbekannt.")
+  eq(wow.chat[7], P .. "Tod 4 notiert: Unbekannte Zone, Stufe unbekannt.")
   wow.chat = {}
   wow.slash("/dd")
   eq(wow.chat[1], P .. "Notierte Tode dieses Charakters: 4.")
@@ -476,7 +480,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     n = n + 1
     if not key:find("%H", 1, true) then eq(placeholders(text), placeholders(key), key) end
   end
-  eq(n, 27, "every text on screen has its German one")
+  eq(n, 35, "every text on screen has its German one (27 in 1.1, 8 more for notes in 1.2)")
   eq(ns.L["%b %d %H:%M"], "%d.%m. %H:%M", "dates the German way")
 end)
 
@@ -492,4 +496,164 @@ test("an English client keeps the English texts and the game's English words", f
   eq(DeathDiaryFrame.levels.head:GetText(), "Level")
   eq(DeathDiaryFrame.levels.rows[1].left:GetText(), "Unknown")
   eq(DeathDiaryFrame.total:GetText(), "Deaths: 1")
+end)
+
+-- 1.2: your own note on a death -------------------------------------------------------------------------
+
+test("/dd note puts your own note on the newest death and keeps its capitals", function(wow)
+  boot(wow)
+  die(wow, { level = 12 })
+  die(wow, { level = 13, zone = "Westfall", sub = "" })
+  wow.slash("/dd note Pulled TWO packs at once")
+  eq(deaths()[2].note, "Pulled TWO packs at once")
+  eq(deaths()[1].note, nil, "only the newest death")
+  eq(lastChat(wow), P .. "Note saved on your last death: Pulled TWO packs at once")
+  wow.slash("/dd NOTE")
+  eq(lastChat(wow), P .. "Note on your last death: Pulled TWO packs at once")
+  wow.slash("/dd note  forgot   the potion ")
+  eq(deaths()[2].note, "forgot the potion", "a new note replaces the old one, spaces tidied")
+  die(wow, { level = 14 })
+  wow.slash("/dd note")
+  eq(lastChat(wow), P .. "Your last death has no note yet. Type /dd note and your text, for example /dd note pulled two packs.")
+  eq(deaths()[2].note, "forgot the potion", "an older note stays when a new death comes")
+end)
+
+test("/dd note clear removes the note, /dd note without deaths says so", function(wow)
+  boot(wow)
+  wow.slash("/dd note too greedy")
+  eq(lastChat(wow), P .. "No deaths noted for this character yet.")
+  eq(#deaths(), 0, "a note never makes a death")
+  die(wow)
+  wow.slash("/dd note too greedy")
+  wow.slash("/dd note CLEAR")
+  eq(deaths()[1].note, nil)
+  eq(lastChat(wow), P .. "The note on your last death is removed.")
+  wow.slash("/dd note clear the room first")
+  eq(deaths()[1].note, "clear the room first", "clear with more words is a note")
+  wow.slash("/dd note |||")
+  eq(lastChat(wow), P .. "Your last death has no note yet. Type /dd note and your text, for example /dd note pulled two packs.")
+  eq(deaths()[1].note, "clear the room first", "a note of nothing changes nothing")
+end)
+
+test("notes are cleaned: no game codes, no control characters, at most 80 characters", function(wow)
+  local ns = boot(wow)
+  eq(ns.CleanNote("|cffff0000red|r |Hitem:1|h[x]|h"), "cffff0000redr Hitem:1h[x]h", "no | so no colour or link codes")
+  eq(ns.CleanNote("a\tb\nc\0d"), "a b c d")
+  eq(ns.CleanNote("   "), nil)
+  eq(ns.CleanNote(""), nil)
+  eq(ns.CleanNote(SECRET), nil)
+  eq(ns.CleanNote(42), nil)
+  eq(ns.CleanNote(nil), nil)
+  local long = string.rep("x", 100)
+  eq(#ns.CleanNote(long), 80)
+  local umlauts = string.rep("ä", 90) -- two bytes each
+  local cut = ns.CleanNote(umlauts)
+  eq(#cut, 160, "80 characters, not 80 bytes")
+  eq(cut, string.rep("ä", 80), "no umlaut cut in half")
+  eq(ns.CleanNote(string.rep("a", 79) .. " bcd"), string.rep("a", 79), "no space left at the end")
+end)
+
+test("/dd last and the window show the note behind the death", function(wow)
+  local ns = boot(wow)
+  die(wow, { level = 12 })
+  die(wow, { level = 25, zone = "Westfall", sub = "" })
+  wow.slash("/dd note dragged a mob")
+  local from = #wow.chat
+  wow.slash("/dd last")
+  eq(wow.chat[from + 2], P .. date("%b %d %H:%M", deaths()[2].t) .. ': Westfall, level 25 - "dragged a mob"')
+  eq(wow.chat[from + 3], P .. date("%b %d %H:%M", deaths()[1].t) .. ": Elwynn Forest, Goldshire, level 12", "no note, no quotes")
+  wow.slash("/dd window")
+  eq(DeathDiaryFrame.last:GetText(), "Last: " .. date("%b %d %H:%M", deaths()[2].t) .. ': Westfall, level 25 - "dragged a mob"')
+  wow.slash("/dd note clear")
+  eq(DeathDiaryFrame.last:GetText(), "Last: " .. date("%b %d %H:%M", deaths()[2].t) .. ": Westfall, level 25", "window refreshed")
+  wow.slash("/dd note new note")
+  eq(has(DeathDiaryFrame.last:GetText(), '"new note"'), true, "refreshed after a new note")
+  eq(ns.EntryNoteText({ zone = "Durotar", level = 3, note = "" }), "unknown time: Durotar, level 3", "an empty note is no note")
+end)
+
+test("/dd notes lists the deaths with a note, newest first", function(wow)
+  local ns = boot(wow)
+  wow.slash("/dd notes")
+  eq(lastChat(wow), P .. "None of your deaths has a note yet. /dd note <text> adds one to your last death.")
+  for i = 1, 14 do
+    die(wow, { level = i })
+    if i ~= 5 then wow.slash("/dd note number " .. i) end
+  end
+  local from = #wow.chat
+  wow.slash("/dd notes")
+  eq(wow.chat[from + 1], P .. "Your last 10 deaths with a note, newest first (13 in all):")
+  eq(#wow.chat - from, 11)
+  eq(has(wow.chat[from + 2], '"number 14"'), true, wow.chat[from + 2])
+  eq(has(wow.chat[from + 11], '"number 4"'), true, "death 5 has none, so it is skipped")
+  eq(#ns.WithNotes({ { note = "a" }, {}, { note = "b" } }, 10), 2)
+  eq(ns.WithNotes({ { note = "a" }, {}, { note = "b" } }, 1)[1].note, "b")
+  eq(ns.NoteCount({ { note = "a" }, { note = 5 }, {} }), 1)
+end)
+
+test("notes stay with their death: the 500 cap, reset and other characters", function(wow)
+  local saved = { chars = { ["Ohm-Silvermoon"] = { deaths = { { zone = "Durotar", note = "my alt" } } } } }
+  local ns = boot(wow, nil, saved)
+  die(wow)
+  wow.slash("/dd note main")
+  eq(DeathDiaryDB.chars["Ohm-Silvermoon"].deaths[1].note, "my alt", "the other character's note is untouched")
+  local list = { { t = 1, note = "oldest" } }
+  for i = 2, 501 do ns.Push(list, { t = i }) end
+  eq(ns.NoteCount(list), 0, "a note goes with its death")
+  wow.slash("/dd reset confirm")
+  wow.slash("/dd notes")
+  eq(lastChat(wow), P .. "None of your deaths has a note yet. /dd note <text> adds one to your last death.")
+  eq(ns.SetNote({}, "x"), nil)
+end)
+
+test("1.1 saved data: diaries, settings and window place are kept, odd notes are dropped", function(wow)
+  local saved = {
+    version = 1,
+    settings = { quiet = true, point = { "TOPLEFT", "TOPLEFT", 40, -60 } },
+    chars = {
+      ["Yubi-Silvermoon"] = { deaths = { { zone = "Durotar", level = 5, t = 1 }, { zone = "Mulgore", t = 2, note = { "not a text" } } } },
+      ["Ohm-Silvermoon"] = { deaths = { { zone = "Tirisfal", note = "  |cffff0000kept|r  " } } },
+      ["Broken-Silvermoon"] = "not a table",
+    },
+  }
+  local ns = boot(wow, nil, saved)
+  eq(DeathDiaryDB.version, 2)
+  eq(#deaths(), 2)
+  eq(deaths()[1].zone, "Durotar")
+  eq(deaths()[1].level, 5)
+  eq(deaths()[2].note, nil, "a note that is not a text is dropped")
+  eq(DeathDiaryDB.chars["Ohm-Silvermoon"].deaths[1].note, "cffff0000keptr", "cleaned like a typed note")
+  eq(DeathDiaryDB.chars["Broken-Silvermoon"], "not a table", "left alone")
+  eq(DeathDiaryDB.settings.quiet, true)
+  eq(DeathDiaryDB.settings.point[3], 40)
+  wow.slash("/dd note first note")
+  eq(deaths()[2].note, "first note", "a 1.1 death takes a note")
+  local again = { version = 2, chars = { ["Yubi-Silvermoon"] = { deaths = { { note = "already 1.2" } } } } }
+  wow.chat = {}
+  ns = boot(wow, nil, again)
+  eq(deaths()[1].note, "already 1.2")
+end)
+
+test("German client: notes in German, the command words stay English", function(wow)
+  germanClient(wow)
+  boot(wow, GERMAN)
+  wow.slash("/dd notes")
+  eq(wow.chat[1], P .. "Noch keiner deiner Tode hat eine Notiz. /dd note <Text> fügt deinem letzten Tod eine hinzu.")
+  die(wow)
+  wow.chat = {}
+  wow.slash("/dd note")
+  eq(wow.chat[1], P .. "Dein letzter Tod hat noch keine Notiz. Gib /dd note und deinen Text ein, zum Beispiel /dd note zwei Gruppen gezogen.")
+  wow.slash("/dd note Zu gierig gewesen, Trank vergessen")
+  eq(wow.chat[2], P .. "Notiz zu deinem letzten Tod gespeichert: Zu gierig gewesen, Trank vergessen")
+  wow.slash("/dd note")
+  eq(wow.chat[3], P .. "Notiz zu deinem letzten Tod: Zu gierig gewesen, Trank vergessen")
+  wow.slash("/dd last")
+  eq(wow.chat[5], P .. date("%d.%m. %H:%M", deaths()[1].t) .. ": Wald von Elwynn, Goldhain, Stufe 12 – „Zu gierig gewesen, Trank vergessen“")
+  wow.slash("/dd notes")
+  eq(wow.chat[6], P .. "Deine letzten 1 Tode mit Notiz, neueste zuerst (insgesamt 1):")
+  wow.slash("/dd window")
+  eq(DeathDiaryFrame.last:GetText(), "Zuletzt: " .. date("%d.%m. %H:%M", deaths()[1].t) .. ": Wald von Elwynn, Goldhain, Stufe 12 – „Zu gierig gewesen, Trank vergessen“")
+  wow.slash("/dd note löschen")
+  eq(deaths()[1].note, "löschen", "a German word is a note, not a command")
+  wow.slash("/dd note clear")
+  eq(wow.chat[#wow.chat], P .. "Die Notiz zu deinem letzten Tod ist entfernt.")
 end)
