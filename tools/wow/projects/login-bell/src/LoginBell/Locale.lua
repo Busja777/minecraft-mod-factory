@@ -11,7 +11,8 @@ local _, ns = ...
 -- Freunde (FRIENDS), Gilde (GUILD), Gildenmitglied (LFG_LIST_GUILD_MEMBER), Sound (SOUND),
 -- an / aus (SLASH_TEXTTOSPEECH_ON / SLASH_TEXTTOSPEECH_OFF).
 -- Slash commands and their words stay English: players type them as they are (/lb sound off,
--- /lb friends, /lb guild on, /lb test).
+-- /lb friends, /lb guild on, /lb test, and since 1.2 /lb fav add Name, /lb only on).
+-- "Favorit" / "Favoriten" as the German client names favourites (FAVORITE / FAVORITES).
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -23,13 +24,33 @@ T.deDE = {
   ["Guild member online: %s"] = "Gildenmitglied online: %s",
   -- the settings
   ["on"] = "an", ["off"] = "aus",
-  ["Sound: %s, friends: %s, guild: %s."] = "Sound: %s, Freunde: %s, Gilde: %s.",
+  ["Sound: %s, friends: %s, guild: %s, favourites: %d, only favourites: %s."] = "Sound: %s, Freunde: %s, Gilde: %s, Favoriten: %d, nur Favoriten: %s.",
   -- help and the bell test
   ["/lb sound, /lb friends and /lb guild switch the sound, friends and guild members on or off (add on or off to set it), /lb test plays the bell."] =
     "/lb sound, /lb friends und /lb guild schalten den Sound, Freunde und Gildenmitglieder ein oder aus (mit on oder off dahinter legst du es fest), /lb test spielt die Glocke ab.",
   ["This is the bell."] = "So klingt die Glocke.",
   ["This is the bell. The sound is off, /lb sound switches it on."] =
     "So klingt die Glocke. Der Sound ist aus, /lb sound schaltet ihn ein.",
+  -- 1.2: favourites
+  ["Favourite online: %s"] = "Favorit online: %s",
+  ["/lb fav add Name and /lb fav remove Name change your favourites, /lb fav lists them, /lb only on lets only favourites ring, /lb test fav plays their bell."] =
+    "/lb fav add Name und /lb fav remove Name ändern deine Favoriten, /lb fav listet sie auf, mit /lb only on klingelt die Glocke nur für Favoriten, /lb test fav spielt ihre Glocke ab.",
+  ["Only favourites ring, but your list is empty. /lb fav add Name adds one."] =
+    "Nur Favoriten klingeln, aber deine Liste ist leer. /lb fav add Name fügt einen hinzu.",
+  ["You have no favourites yet. /lb fav add Name adds one."] =
+    "Du hast noch keine Favoriten. /lb fav add Name fügt einen hinzu.",
+  ["Your favourites (%d): %s."] = "Deine Favoriten (%d): %s.",
+  ["Added to your favourites: %s."] = "Zu deinen Favoriten hinzugefügt: %s.",
+  ["%s is already a favourite."] = "%s ist schon ein Favorit.",
+  ["Your favourites are full (%d names). /lb fav remove Name makes room."] =
+    "Deine Favoritenliste ist voll (%d Namen). /lb fav remove Name schafft Platz.",
+  ["/lb fav add needs a name, for example /lb fav add Ohm or, for one realm only, /lb fav add Ohm-Silvermoon."] =
+    "/lb fav add braucht einen Namen, zum Beispiel /lb fav add Ohm oder, nur für einen Realm, /lb fav add Ohm-Silvermoon.",
+  ["%s is not on your favourites."] = "%s ist nicht unter deinen Favoriten.",
+  ["Removed from your favourites: %s."] = "Von deinen Favoriten entfernt: %s.",
+  ["This is the favourite bell."] = "So klingt die Glocke für Favoriten.",
+  ["This is the favourite bell. The sound is off, /lb sound switches it on."] =
+    "So klingt die Glocke für Favoriten. Der Sound ist aus, /lb sound schaltet ihn ein.",
 }
 
 local own = GetLocale and T[GetLocale()]

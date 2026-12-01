@@ -6,6 +6,7 @@ local L = ns.L
 --     matched with the game's own text (ERR_FRIEND_ONLINE_SS), so it works in every client language;
 --   Battle.net friends: BN_FRIEND_ACCOUNT_ONLINE.
 -- After login and after a reload the game fills its lists; the bell stays quiet for ns.QUIET seconds.
+-- 1.2: a favourite gets its own orange line, a louder bell and a notice in the middle of the screen.
 -- No combat log. Anything the game hands out as a secret value is skipped.
 
 ns.state = ns.NewState()
@@ -29,10 +30,11 @@ local function now()
   return read(GetTime) or 0
 end
 
--- Plays the bell once (also the preview of /lb test).
-function ns.PlayBell()
+-- Plays the bell once (also the preview of /lb test); favourite: the louder favourite bell.
+function ns.PlayBell(favourite)
   if not PlaySound then return end
-  local id = ns.SoundId(SOUNDKIT)
+  local id
+  if favourite then id = ns.FavSoundId(SOUNDKIT) else id = ns.SoundId(SOUNDKIT) end
   -- "Master" so it is heard even with sound effects turned down.
   if id then pcall(PlaySound, id, "Master") end
 end
@@ -56,13 +58,31 @@ local function inGuild()
   return read(IsInGuild) and true or false
 end
 
+-- The realm of the player, as the game writes it in names.
+local function ownRealm()
+  return read(GetNormalizedRealmName) or read(GetRealmName)
+end
+
+ns.FAV_COLOR = { r = 1, g = 0.5, b = 0 }
+
+-- A favourite in the middle of the screen, where raid warnings appear. Skipped when the client lacks it.
+local function screenNotice(text)
+  if RaidNotice_AddMessage and RaidWarningFrame then
+    pcall(RaidNotice_AddMessage, RaidWarningFrame, text, ns.FAV_COLOR)
+  end
+end
+
 -- Somebody came online: one chat line, and the sound unless it played a moment ago.
-function ns.Announce(kind, key, who)
+-- plain is the name without link codes, for the notice on screen.
+function ns.Announce(kind, key, who, favourite, plain)
   if not ns.db then return end
-  local result, sound = ns.Decide(ns.state, ns.db.settings, kind, key, now())
+  local result, sound = ns.Decide(ns.state, ns.db.settings, kind, key, now(), favourite)
   if result ~= "ring" then return result end
-  if sound then ns.PlayBell() end
-  if kind == "guild" then
+  if sound then ns.PlayBell(favourite) end
+  if favourite then
+    ns.Print("|cffff8000" .. string.format(L["Favourite online: %s"], who) .. "|r")
+    screenNotice(string.format(L["Favourite online: %s"], plain or who))
+  elseif kind == "guild" then
     ns.Print(string.format(L["Guild member online: %s"], who))
   else
     ns.Print(string.format(L["Friend online: %s"], who))
@@ -79,7 +99,8 @@ local function onSystem(text)
   local kind = ns.KindOf(full, ns.FriendNames(), inGuild())
   -- The same clickable name the game shows.
   local who = "|Hplayer:" .. full .. "|h[" .. shown .. "]|h"
-  ns.Announce(kind, "char:" .. ns.NameKey(full), who)
+  local favourite = ns.IsFavorite(ns.db.favorites, ns.FullName(full, ownRealm()))
+  ns.Announce(kind, "char:" .. ns.NameKey(full), who, favourite, shown)
 end
 
 local function onBNetOnline(friendId, isCompanionApp)
@@ -88,16 +109,19 @@ local function onBNetOnline(friendId, isCompanionApp)
   if isCompanionApp == true then return end -- only in the mobile app, not playing
   local bn = C_BattleNet
   if not bn or not bn.GetAccountInfoByID then return end
-  local name = ns.BNetName(read(bn.GetAccountInfoByID, friendId))
+  local info = read(bn.GetAccountInfoByID, friendId)
+  local name = ns.BNetName(info)
   if not name then return end
-  ns.Announce("friend", "bn:" .. tostring(friendId), name)
+  local favourite = ns.IsFavorite(ns.db.favorites, unpack(ns.BNetCandidates(info)))
+  ns.Announce("friend", "bn:" .. tostring(friendId), name, favourite, name)
 end
 
 local function onLogin()
   LoginBellDB = LoginBellDB or {}
   local db = LoginBellDB
-  db.version = 1
+  db.version = 2 -- 1.2: favourites; everything saved by 1.0 and 1.1 stays as it is
   db.settings = ns.Settings(db.settings)
+  db.favorites = ns.Favorites(db.favorites)
   ns.db = db
   ns.Quiet(ns.state, now())
 end

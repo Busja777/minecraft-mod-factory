@@ -12,7 +12,14 @@ ns.SOUND_GAP = 2    -- seconds between two sounds when several people come onlin
 -- The game's SOUNDKIT names, tried in this order: the Battle.net friend toast, then the whisper sound.
 ns.SOUND_KITS = { "UI_BNET_TOAST", "TELL_MESSAGE" }
 
-ns.DEFAULTS = { sound = true, friends = true, guild = true }
+-- 1.2: the louder bell for a favourite (the ready check, then the raid warning), the normal bell otherwise.
+ns.FAV_SOUND_KITS = { "READY_CHECK", "RAID_WARNING" }
+
+ns.FAV_MAX = 50     -- names on the favourites list
+ns.FAV_LENGTH = 60  -- characters of one favourite (a name with its realm, or a Battle.net name)
+
+-- only (1.2): only favourites ring; everyone else stays quiet.
+ns.DEFAULTS = { sound = true, friends = true, guild = true, only = false }
 
 -- The system message the game shows when a friend or guild member logs in, as a GlobalStrings
 -- constant (in the player's language) with the English text as fallback.
@@ -65,7 +72,9 @@ function ns.SameName(a, b)
   local shortA, realmA = a:match("^([^%-]+)%-?(.*)$")
   local shortB, realmB = b:match("^([^%-]+)%-?(.*)$")
   if shortA ~= shortB then return false end
-  return realmA == "" or realmB == ""
+  if realmA == "" or realmB == "" then return true end
+  -- "Azjol-Nerub" as typed and "AzjolNerub" as the game writes it in a name.
+  return (realmA:gsub("%-", "")) == (realmB:gsub("%-", ""))
 end
 
 -- "friend" when the name is on the friend list, otherwise "guild" while the player is in a guild.
@@ -127,35 +136,159 @@ function ns.Prune(state, now)
   end
 end
 
--- What happens when kind ("friend" or "guild") with key comes online at now.
+-- What happens when kind ("friend" or "guild") with key comes online at now; favourite is true for
+-- a name on the favourites list.
 -- → "quiet" (startup), "off" (switched off), "cooldown" (rang a moment ago) or "ring";
 --   with "ring" the second value says whether to play the sound.
-function ns.Decide(state, settings, kind, key, now)
+-- A favourite rings even when its part (friends, guild) is switched off: the player chose that name.
+-- With "only" on, nobody else rings. A favourite's louder sound is not held back by a normal bell
+-- a moment before, only by another favourite's.
+function ns.Decide(state, settings, kind, key, now, favourite)
   if now < state.quietUntil then return "quiet" end
-  if kind == "guild" and not settings.guild then return "off" end
-  if kind ~= "guild" and not settings.friends then return "off" end
+  if not favourite then
+    if settings.only then return "off" end
+    if kind == "guild" and not settings.guild then return "off" end
+    if kind ~= "guild" and not settings.friends then return "off" end
+  end
   local last = state.last[key]
   if last and now - last < ns.COOLDOWN then return "cooldown" end
   ns.Prune(state, now)
   state.last[key] = now
-  local sound = settings.sound and (not state.lastSound or now - state.lastSound >= ns.SOUND_GAP) or false
+  local sound
+  if favourite then
+    sound = settings.sound and (not state.lastFavSound or now - state.lastFavSound >= ns.SOUND_GAP) or false
+    if sound then state.lastFavSound = now end
+  else
+    sound = settings.sound and (not state.lastSound or now - state.lastSound >= ns.SOUND_GAP) or false
+  end
   if sound then state.lastSound = now end
   return "ring", sound
 end
 
--- The sound id from the game's SOUNDKIT table: the first of SOUND_KITS this client knows, or nil.
-function ns.SoundId(kit)
+-- The sound id from the game's SOUNDKIT table: the first of names (default SOUND_KITS) this client
+-- knows, or nil.
+function ns.SoundId(kit, names)
   if type(kit) ~= "table" then return nil end
-  for _, name in ipairs(ns.SOUND_KITS) do
+  for _, name in ipairs(names or ns.SOUND_KITS) do
     local id = kit[name]
     if type(id) == "number" then return id end
   end
   return nil
 end
 
--- "Sound: on, friends: on, guild: off."
-function ns.StatusText(settings)
+-- The favourite bell: the louder sound, or the normal bell on a client without it.
+function ns.FavSoundId(kit)
+  return ns.SoundId(kit, ns.FAV_SOUND_KITS) or ns.SoundId(kit)
+end
+
+-- "Sound: on, friends: on, guild: off, favourites: 2, only favourites: off."
+function ns.StatusText(settings, favourites)
   local L = ns.L
   local function word(v) return v and L["on"] or L["off"] end
-  return string.format(L["Sound: %s, friends: %s, guild: %s."], word(settings.sound), word(settings.friends), word(settings.guild))
+  return string.format(L["Sound: %s, friends: %s, guild: %s, favourites: %d, only favourites: %s."],
+    word(settings.sound), word(settings.friends), word(settings.guild), ns.CountFavorites(favourites), word(settings.only))
+end
+
+-- Favourites (1.2) ---------------------------------------------------------------------------------------
+--
+-- db.favorites = { "Ohm", "Lia-Silvermoon", "Mira", ... }: the names as the player typed them, in the
+-- order they were added. A name without a realm matches that name on every realm.
+
+-- The saved list; a new one when there is none. Nothing already saved is thrown away.
+function ns.Favorites(list)
+  if type(list) ~= "table" then return {} end
+  return list
+end
+
+local function isName(value)
+  return type(value) == "string" and not ns.IsSecret(value) and value ~= ""
+end
+
+function ns.CountFavorites(list)
+  local n = 0
+  for _, name in ipairs(list or {}) do
+    if isName(name) then n = n + 1 end
+  end
+  return n
+end
+
+-- The name the player typed, cleaned up: no spaces around it or around the "-" before the realm.
+-- nil when it is no usable name (empty, too long, colour or link codes).
+function ns.CleanName(text)
+  if type(text) ~= "string" or ns.IsSecret(text) then return nil end
+  text = text:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s*%-%s*", "-", 1)
+  if text == "" or text:len() > ns.FAV_LENGTH or text:find("|", 1, true) then return nil end
+  if text:sub(1, 1) == "-" or text:sub(-1) == "-" then return nil end
+  return text
+end
+
+-- Adds a name. → "added", "exists" (already there, spelled any way), "full" or "invalid"; and the name.
+function ns.AddFavorite(list, text)
+  local name = ns.CleanName(text)
+  if not name then return "invalid" end
+  local key = ns.NameKey(name)
+  for _, have in ipairs(list) do
+    if isName(have) and ns.NameKey(have) == key then return "exists", have end
+  end
+  if ns.CountFavorites(list) >= ns.FAV_MAX then return "full", name end
+  list[#list + 1] = name
+  return "added", name
+end
+
+-- Removes a name: the exact entry when there is one (case and spaces do not matter), otherwise every
+-- entry for that person ("Ohm" removes "Ohm-Silvermoon"). → the removed names (empty when none).
+function ns.RemoveFavorite(list, text)
+  local name = ns.CleanName(text)
+  local removed = {}
+  if not name then return removed end
+  local key = ns.NameKey(name)
+  local exact = false
+  for _, have in ipairs(list) do
+    if isName(have) and ns.NameKey(have) == key then exact = true end
+  end
+  for i = #list, 1, -1 do
+    local have = list[i]
+    if isName(have) and (exact and ns.NameKey(have) == key or not exact and ns.SameName(have, name)) then
+      table.insert(removed, 1, have)
+      table.remove(list, i)
+    end
+  end
+  return removed
+end
+
+-- One of the names (a character, a Battle.net name or BattleTag) is on the list.
+function ns.IsFavorite(list, ...)
+  if type(list) ~= "table" then return false end
+  for i = 1, select("#", ...) do
+    local candidate = select(i, ...)
+    if isName(candidate) then
+      for _, have in ipairs(list) do
+        if isName(have) and ns.SameName(have, candidate) then return true end
+      end
+    end
+  end
+  return false
+end
+
+-- A name from the game with its realm: the game leaves the realm out for people on your own realm.
+function ns.FullName(name, realm)
+  if not isName(name) then return nil end
+  if name:find("-", 1, true) or not isName(realm) then return name end
+  return name .. "-" .. realm
+end
+
+-- The names a Battle.net friend can be a favourite by: the account name, the BattleTag with and
+-- without its number, and the character they play when the game already knows it.
+function ns.BNetCandidates(info)
+  local out = {}
+  if type(info) ~= "table" then return out end
+  local name = ns.BNetName(info)
+  if name then out[#out + 1] = name end
+  local tag = info.battleTag
+  if isName(tag) then out[#out + 1] = tag end
+  local game = info.gameAccountInfo
+  if type(game) == "table" and isName(game.characterName) then
+    out[#out + 1] = ns.FullName(game.characterName, game.realmName)
+  end
+  return out
 end

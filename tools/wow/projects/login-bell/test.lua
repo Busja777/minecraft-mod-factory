@@ -1,14 +1,15 @@
 -- Tests for Login Bell, run by tools/wow/client/run.lua.
 
 -- The parts of the game the stand-in client lacks: the friend list, the guild flag, Battle.net
--- accounts, the online message and sounds.
-local STAND_IN = { "C_FriendList", "IsInGuild", "C_BattleNet", "SOUNDKIT", "PlaySound", "ERR_FRIEND_ONLINE_SS" }
+-- accounts, the online message, sounds and (1.2) the raid warning notice and the normalized realm.
+local STAND_IN = { "C_FriendList", "IsInGuild", "C_BattleNet", "SOUNDKIT", "PlaySound", "ERR_FRIEND_ONLINE_SS",
+  "RaidNotice_AddMessage", "RaidWarningFrame", "GetNormalizedRealmName" }
 local SECRET = { secret = true }
 local game
 
 -- g = { friends = { "Ohm", ... }, guild = true, accounts = { [id] = { accountName = ..., battleTag = ... } } }
 local function client(g)
-  game = { friends = {}, guild = false, accounts = {}, sounds = {} }
+  game = { friends = {}, guild = false, accounts = {}, sounds = {}, notices = {}, realm = "Silvermoon" }
   for k, v in pairs(g or {}) do game[k] = v end
   C_FriendList = {
     GetNumFriends = function() return #game.friends end,
@@ -23,6 +24,11 @@ local function client(g)
   SOUNDKIT = { UI_BNET_TOAST = 18019, TELL_MESSAGE = 3081, READY_CHECK = 8960 }
   PlaySound = function(id, channel) game.sounds[#game.sounds + 1] = { id = id, channel = channel } end
   ERR_FRIEND_ONLINE_SS = "|Hplayer:%s|h[%s]|h has come online."
+  RaidWarningFrame = { name = "RaidWarningFrame" }
+  RaidNotice_AddMessage = function(frame, text, color)
+    game.notices[#game.notices + 1] = { frame = frame, text = text, color = color }
+  end
+  GetNormalizedRealmName = function() return game.realm end
 end
 
 -- The way the game starts: saved variables, login, the world. The startup quiet time is then waited out
@@ -69,6 +75,12 @@ test("addon defines only its own globals", function(wow, installed, before)
   wow.slash("/lb guild on")
   wow.slash("/lb test")
   wow.slash("/loginbell nonsense")
+  wow.slash("/lb fav add Ohm")
+  wow.slash("/lb fav")
+  wow.slash("/lb only on")
+  online(wow, "Ohm-Silvermoon", "Ohm", 400)
+  wow.slash("/lb fav remove Ohm")
+  wow.slash("/lb test fav")
   local allowed = { LoginBellDB = true, SLASH_LOGINBELL1 = true, SLASH_LOGINBELL2 = true }
   for _, name in ipairs(STAND_IN) do installed[name] = true end
   for k in pairs(_G) do
@@ -78,8 +90,10 @@ end)
 
 test("login creates the saved table with every switch on and keeps what was chosen", function(wow)
   local ns = boot(wow)
-  eq(LoginBellDB.version, 1)
+  eq(LoginBellDB.version, 2)
   eq(LoginBellDB.settings.sound, true)
+  eq(LoginBellDB.settings.only, false, "1.2: everyone rings, as before")
+  eq(#LoginBellDB.favorites, 0)
   eq(LoginBellDB.settings.friends, true)
   eq(LoginBellDB.settings.guild, true)
   eq(ns.db, LoginBellDB)
@@ -304,11 +318,12 @@ test("/lb shows the settings and the help, the switches save", function(wow)
   boot(wow)
   local from = #wow.chat
   wow.slash("/lb")
-  eq(chatSince(wow, from), P .. "Sound: on, friends: on, guild: on.\n" .. P ..
-    "/lb sound, /lb friends and /lb guild switch the sound, friends and guild members on or off (add on or off to set it), /lb test plays the bell.")
+  eq(chatSince(wow, from), P .. "Sound: on, friends: on, guild: on, favourites: 0, only favourites: off.\n" .. P ..
+    "/lb sound, /lb friends and /lb guild switch the sound, friends and guild members on or off (add on or off to set it), /lb test plays the bell.\n" .. P ..
+    "/lb fav add Name and /lb fav remove Name change your favourites, /lb fav lists them, /lb only on lets only favourites ring, /lb test fav plays their bell.")
   wow.slash("/lb sound")
   eq(LoginBellDB.settings.sound, false, "no word switches")
-  eq(lastChat(wow), P .. "Sound: off, friends: on, guild: on.")
+  eq(lastChat(wow), P .. "Sound: off, friends: on, guild: on, favourites: 0, only favourites: off.")
   wow.slash("/lb sound")
   eq(LoginBellDB.settings.sound, true)
   wow.slash("/lb guild OFF")
@@ -321,8 +336,9 @@ test("/lb shows the settings and the help, the switches save", function(wow)
   wow.slash("/lb friends maybe")
   eq(LoginBellDB.settings.friends, false, "an unknown word changes nothing")
   eq(has(chatSince(wow, from), "/lb test plays the bell"), true)
+  from = #wow.chat
   wow.slash("/lb what")
-  eq(has(lastChat(wow), "/lb sound, /lb friends"), true)
+  eq(has(chatSince(wow, from), "/lb sound, /lb friends"), true)
   eq(has(table.concat(wow.chat, "\n"), "on|off"), false, "help never uses | as separator")
 end)
 
@@ -419,36 +435,40 @@ test("German client: the settings, the help and the bell test in German", functi
   german(wow)
   local from = #wow.chat
   wow.slash("/lb")
-  local help = P .. "/lb sound, /lb friends und /lb guild schalten den Sound, Freunde und Gildenmitglieder ein oder aus (mit on oder off dahinter legst du es fest), /lb test spielt die Glocke ab."
-  eq(chatSince(wow, from), P .. "Sound: an, Freunde: an, Gilde: an.\n" .. help)
+  local help = P .. "/lb sound, /lb friends und /lb guild schalten den Sound, Freunde und Gildenmitglieder ein oder aus (mit on oder off dahinter legst du es fest), /lb test spielt die Glocke ab.\n" .. P ..
+    "/lb fav add Name und /lb fav remove Name ändern deine Favoriten, /lb fav listet sie auf, mit /lb only on klingelt die Glocke nur für Favoriten, /lb test fav spielt ihre Glocke ab."
+  eq(chatSince(wow, from), P .. "Sound: an, Freunde: an, Gilde: an, Favoriten: 0, nur Favoriten: aus.\n" .. help)
   wow.slash("/lb sound")
-  eq(lastChat(wow), P .. "Sound: aus, Freunde: an, Gilde: an.")
+  eq(lastChat(wow), P .. "Sound: aus, Freunde: an, Gilde: an, Favoriten: 0, nur Favoriten: aus.")
   eq(LoginBellDB.settings.sound, false)
+  from = #wow.chat
   wow.slash("/lb guild aus")
-  eq(lastChat(wow), help, "a German switch word is no command word")
+  eq(chatSince(wow, from), help, "a German switch word is no command word")
   eq(LoginBellDB.settings.guild, true)
+  from = #wow.chat
   wow.slash("/lb gilde off")
-  eq(lastChat(wow), help)
+  eq(chatSince(wow, from), help)
   eq(LoginBellDB.settings.guild, true)
   wow.slash("/lb guild off")
-  eq(lastChat(wow), P .. "Sound: aus, Freunde: an, Gilde: aus.")
+  eq(lastChat(wow), P .. "Sound: aus, Freunde: an, Gilde: aus, Favoriten: 0, nur Favoriten: aus.")
   wow.slash("/loginbell friends off")
-  eq(lastChat(wow), P .. "Sound: aus, Freunde: aus, Gilde: aus.")
+  eq(lastChat(wow), P .. "Sound: aus, Freunde: aus, Gilde: aus, Favoriten: 0, nur Favoriten: aus.")
   wow.slash("/lb test")
   eq(lastChat(wow), P .. "So klingt die Glocke. Der Sound ist aus, /lb sound schaltet ihn ein.")
   eq(#game.sounds, 1, "the test plays the bell even with the sound off")
   wow.slash("/lb sound on")
   wow.slash("/lb test")
   eq(lastChat(wow), P .. "So klingt die Glocke.")
+  from = #wow.chat
   wow.slash("/lb glocke")
-  eq(lastChat(wow), help)
+  eq(chatSince(wow, from), help)
   eq(has(table.concat(wow.chat, "\n"), "on|off"), false, "help never uses | as separator")
 end)
 
 test("German client: settings saved in 1.0 are kept", function(wow)
   german(wow, { friends = { "Ohm" }, guild = true }, { version = 1, settings = { sound = false, friends = true, guild = false } })
   wow.slash("/lb")
-  eq(wow.chat[#wow.chat - 1], P .. "Sound: aus, Freunde: an, Gilde: aus.")
+  eq(wow.chat[#wow.chat - 2], P .. "Sound: aus, Freunde: an, Gilde: aus, Favoriten: 0, nur Favoriten: aus.")
   local from = #wow.chat
   online(wow, "Grumbash", "Grumbash")
   eq(chatSince(wow, from), "", "guild members stay off")
@@ -467,7 +487,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     eq(select(2, key:gsub("/lb", "")), select(2, text:gsub("/lb", "")), "the commands stay: " .. key)
     eq(text:find("|", 1, true), nil, "no | in a German text: " .. key)
   end
-  eq(n, 9, "every text on screen has its German one")
+  eq(n, 22, "every text on screen has its German one")
 end)
 
 test("an English client keeps the English texts", function(wow)
@@ -475,11 +495,304 @@ test("an English client keeps the English texts", function(wow)
   local ns = boot(wow, { friends = { "Ohm" }, guild = true })
   eq(next(ns.L), nil)
   wow.slash("/lb")
-  eq(wow.chat[#wow.chat - 1], P .. "Sound: on, friends: on, guild: on.")
+  eq(wow.chat[#wow.chat - 2], P .. "Sound: on, friends: on, guild: on, favourites: 0, only favourites: off.")
   online(wow, "Ohm", "Ohm")
   eq(lastChat(wow), P .. "Friend online: |Hplayer:Ohm|h[Ohm]|h")
   online(wow, "Grumbash", "Grumbash")
   eq(lastChat(wow), P .. "Guild member online: |Hplayer:Grumbash|h[Grumbash]|h")
   wow.slash("/lb test")
   eq(lastChat(wow), P .. "This is the bell.")
+end)
+
+-- 1.2: favourites ----------------------------------------------------------------------------------------
+
+local ORANGE = "|cffff8000"
+local function favLine(who) return P .. ORANGE .. "Favourite online: " .. who .. "|r" end
+
+test("/lb fav add, list and remove keep the favourites list and save it", function(wow)
+  boot(wow)
+  wow.slash("/lb fav")
+  eq(lastChat(wow), P .. "You have no favourites yet. /lb fav add Name adds one.")
+  wow.slash("/lb fav add Ohm")
+  eq(lastChat(wow), P .. "Added to your favourites: Ohm.")
+  wow.slash("/lb FAV ADD  Lia - Argent Dawn ")
+  eq(lastChat(wow), P .. "Added to your favourites: Lia-Argent Dawn.", "spaces around the realm dash are tidied")
+  wow.slash("/lb favorite add Mira")
+  wow.slash("/lb fav list")
+  eq(lastChat(wow), P .. "Your favourites (3): Ohm, Lia-Argent Dawn, Mira.")
+  eq(LoginBellDB.favorites[2], "Lia-Argent Dawn", "saved as typed")
+  wow.slash("/lb")
+  eq(wow.chat[#wow.chat - 2], P .. "Sound: on, friends: on, guild: on, favourites: 3, only favourites: off.")
+  wow.slash("/lb fav remove LIA-ArgentDawn")
+  eq(lastChat(wow), P .. "Removed from your favourites: Lia-Argent Dawn.", "case and spaces do not matter")
+  wow.slash("/lb fav remove Tok")
+  eq(lastChat(wow), P .. "Tok is not on your favourites.")
+  wow.slash("/lb fav")
+  eq(lastChat(wow), P .. "Your favourites (2): Ohm, Mira.")
+  local from = #wow.chat
+  wow.slash("/lb fav remove")
+  wow.slash("/lb fav sort")
+  eq(chatSince(wow, from), P .. "/lb fav add Name and /lb fav remove Name change your favourites, /lb fav lists them, /lb only on lets only favourites ring, /lb test fav plays their bell.\n" .. P ..
+    "/lb fav add Name and /lb fav remove Name change your favourites, /lb fav lists them, /lb only on lets only favourites ring, /lb test fav plays their bell.")
+  eq(#LoginBellDB.favorites, 2)
+end)
+
+test("adding: duplicates in any spelling, bad names and a full list", function(wow)
+  local ns = boot(wow)
+  wow.slash("/lb fav add Ohm-Silvermoon")
+  wow.slash("/lb fav add ohm-silver moon")
+  eq(lastChat(wow), P .. "Ohm-Silvermoon is already a favourite.", "named as it is on the list")
+  wow.slash("/lb fav add Ohm")
+  eq(lastChat(wow), P .. "Added to your favourites: Ohm.", "without a realm is a separate entry: every realm")
+  local bad = P .. "/lb fav add needs a name, for example /lb fav add Ohm or, for one realm only, /lb fav add Ohm-Silvermoon."
+  for _, text in ipairs({ "/lb fav add", "/lb fav add |cffff0000Ohm|r", "/lb fav add -Silvermoon", "/lb fav add Ohm-", "/lb fav add " .. string.rep("a", 61) }) do
+    wow.slash(text)
+    eq(lastChat(wow), bad, text)
+  end
+  eq(#LoginBellDB.favorites, 2)
+  for i = 3, ns.FAV_MAX do LoginBellDB.favorites[i] = "Name" .. i end
+  wow.slash("/lb fav add Tok")
+  eq(lastChat(wow), P .. "Your favourites are full (50 names). /lb fav remove Name makes room.")
+  eq(#LoginBellDB.favorites, 50)
+  eq(ns.CleanName(SECRET), nil)
+  eq(ns.CleanName(string.rep("a", 60)), string.rep("a", 60), "60 characters still fit")
+end)
+
+test("removing a name without a realm removes that person on every realm, an exact entry only itself", function(wow)
+  local ns = boot(wow)
+  local list = { "Ohm-Silvermoon", "Ohm-Argent Dawn", "Lia", "Ohm" }
+  eq(table.concat(ns.RemoveFavorite(list, "ohm"), ","), "Ohm", "the exact entry first")
+  eq(#list, 3)
+  eq(table.concat(ns.RemoveFavorite(list, "Ohm"), ","), "Ohm-Silvermoon,Ohm-Argent Dawn", "then every realm")
+  eq(table.concat(list, ","), "Lia")
+  eq(#ns.RemoveFavorite(list, "Lia-Silvermoon"), 1, "a realm name finds an entry for every realm")
+  eq(#list, 0)
+  eq(#ns.RemoveFavorite(list, ""), 0)
+end)
+
+test("a favourite comes online: orange line, the louder bell and a notice on screen", function(wow)
+  boot(wow, { friends = { "Ohm", "Lia" }, guild = true }, { version = 2, settings = {}, favorites = { "Ohm" } })
+  local from = #wow.chat
+  online(wow, "Ohm-Silvermoon", "Ohm")
+  eq(chatSince(wow, from), favLine("|Hplayer:Ohm-Silvermoon|h[Ohm]|h"))
+  eq(#game.sounds, 1)
+  eq(game.sounds[1].id, 8960, "the ready check sound")
+  eq(game.sounds[1].channel, "Master")
+  eq(#game.notices, 1)
+  eq(game.notices[1].text, "Favourite online: Ohm", "plain name on screen, no link codes")
+  eq(game.notices[1].frame, RaidWarningFrame)
+  eq(game.notices[1].color.r, 1)
+  online(wow, "Lia", "Lia", 5)
+  eq(lastChat(wow), P .. "Friend online: |Hplayer:Lia|h[Lia]|h", "others as before")
+  eq(game.sounds[2].id, 18019)
+  eq(#game.notices, 1)
+  online(wow, "Grumbash", "Grumbash", 5)
+  eq(lastChat(wow), P .. "Guild member online: |Hplayer:Grumbash|h[Grumbash]|h")
+end)
+
+test("a favourite guild member gets the favourite line too", function(wow)
+  boot(wow, { guild = true }, { favorites = { "grumbash" } })
+  online(wow, "Grumbash-Silvermoon", "Grumbash")
+  eq(lastChat(wow), favLine("|Hplayer:Grumbash-Silvermoon|h[Grumbash]|h"), "case does not matter")
+end)
+
+test("/lb only: only favourites ring, everyone else stays quiet, and an empty list is pointed out", function(wow)
+  boot(wow, { friends = { "Ohm", "Lia" }, guild = true, accounts = { [7] = { accountName = "Mira" } } })
+  wow.slash("/lb only")
+  eq(LoginBellDB.settings.only, true)
+  eq(wow.chat[#wow.chat - 1], P .. "Sound: on, friends: on, guild: on, favourites: 0, only favourites: on.")
+  eq(lastChat(wow), P .. "Only favourites ring, but your list is empty. /lb fav add Name adds one.")
+  wow.slash("/lb fav add Ohm")
+  wow.slash("/lb")
+  eq(wow.chat[#wow.chat - 2], P .. "Sound: on, friends: on, guild: on, favourites: 1, only favourites: on.", "no warning with a list")
+  local from = #wow.chat
+  online(wow, "Lia", "Lia")
+  online(wow, "Grumbash", "Grumbash")
+  bnet(wow, 7)
+  eq(chatSince(wow, from), "", "not favourites")
+  eq(#game.sounds, 0)
+  online(wow, "Ohm", "Ohm")
+  eq(chatSince(wow, from), favLine("|Hplayer:Ohm|h[Ohm]|h"))
+  eq(#game.sounds, 1)
+  wow.slash("/lb only off")
+  online(wow, "Tok", "Tok", 5)
+  eq(has(lastChat(wow), "Guild member online"), true, "everyone again")
+end)
+
+test("a favourite rings even with its part switched off; the sound switch still counts", function(wow)
+  boot(wow, { friends = { "Ohm" }, guild = true }, { version = 1, settings = { sound = true, friends = false, guild = false } })
+  wow.slash("/lb fav add Ohm")
+  wow.slash("/lb fav add Grumbash")
+  online(wow, "Ohm", "Ohm")
+  eq(lastChat(wow), favLine("|Hplayer:Ohm|h[Ohm]|h"))
+  online(wow, "Grumbash", "Grumbash", 5)
+  eq(lastChat(wow), favLine("|Hplayer:Grumbash|h[Grumbash]|h"))
+  eq(#game.sounds, 2)
+  wow.slash("/lb sound off")
+  online(wow, "Ohm", "Ohm", 400)
+  eq(lastChat(wow), favLine("|Hplayer:Ohm|h[Ohm]|h"), "the line still comes")
+  eq(#game.sounds, 2, "but no sound")
+  eq(#game.notices, 3, "and the notice on screen")
+end)
+
+test("realms: a name without a realm is on your own realm, a favourite without a realm is every realm", function(wow)
+  boot(wow, { friends = { "Ohm", "Lia", "Tok", "Vel" } }, { favorites = { "Ohm-Silvermoon", "Lia-Argent Dawn", "Tok", "Vel-Azjol-Nerub" } })
+  online(wow, "Ohm", "Ohm")
+  eq(lastChat(wow), favLine("|Hplayer:Ohm|h[Ohm]|h"), "own realm Silvermoon")
+  online(wow, "Lia", "Lia", 5)
+  eq(lastChat(wow), P .. "Friend online: |Hplayer:Lia|h[Lia]|h", "Lia on Silvermoon is not Lia of Argent Dawn")
+  online(wow, "Lia-ArgentDawn", "Lia", 5)
+  eq(lastChat(wow), favLine("|Hplayer:Lia-ArgentDawn|h[Lia]|h"), "the game writes the realm without spaces")
+  online(wow, "Tok-Kazzak", "Tok", 5)
+  eq(lastChat(wow), favLine("|Hplayer:Tok-Kazzak|h[Tok]|h"))
+  online(wow, "Vel-AzjolNerub", "Vel", 5)
+  eq(lastChat(wow), favLine("|Hplayer:Vel-AzjolNerub|h[Vel]|h"), "a dash in the realm as typed")
+end)
+
+test("realms: without GetNormalizedRealmName or with a secret one, the realm name is used", function(wow)
+  boot(wow, { friends = { "Ohm", "Lia" } }, { favorites = { "Ohm-Silvermoon", "Lia-Kazzak" } })
+  GetNormalizedRealmName = nil
+  online(wow, "Ohm", "Ohm")
+  eq(lastChat(wow), favLine("|Hplayer:Ohm|h[Ohm]|h"))
+  GetNormalizedRealmName = function() return SECRET end
+  online(wow, "Lia", "Lia", 5)
+  eq(lastChat(wow), P .. "Friend online: |Hplayer:Lia|h[Lia]|h", "GetRealmName: Silvermoon")
+end)
+
+test("Battle.net favourites: by account name, by BattleTag or by the character they play", function(wow)
+  local ns = boot(wow, { accounts = {
+    [7] = { accountName = "Mira", battleTag = "Mira#1234" },
+    [8] = { accountName = SECRET, battleTag = "Tok#2211" },
+    [9] = { accountName = "Sam", battleTag = "Sammy#77", gameAccountInfo = { characterName = "Vel", realmName = "Argent Dawn" } },
+    [10] = { accountName = "Ann", battleTag = "Ann#1", gameAccountInfo = { characterName = SECRET } },
+  } }, { favorites = { "mira", "Tok#2211", "Vel-ArgentDawn" } })
+  bnet(wow, 7)
+  eq(lastChat(wow), favLine("Mira"))
+  bnet(wow, 8, false, 5)
+  eq(lastChat(wow), favLine("Tok"), "the full BattleTag")
+  bnet(wow, 9, false, 5)
+  eq(lastChat(wow), favLine("Sam"), "the character on its realm")
+  bnet(wow, 10, false, 5)
+  eq(lastChat(wow), P .. "Friend online: Ann")
+  eq(game.notices[3].text, "Favourite online: Sam")
+  eq(#ns.BNetCandidates(nil), 0)
+end)
+
+test("favourite sounds: not held back by a normal bell, two favourites at once play once, the cooldown counts", function(wow)
+  boot(wow, { friends = { "Ohm", "Lia", "Tok" } }, { favorites = { "Ohm", "Tok" } })
+  online(wow, "Lia", "Lia")
+  online(wow, "Ohm", "Ohm", 0.5)
+  eq(#game.sounds, 2, "the favourite bell right after a normal one")
+  eq(game.sounds[2].id, 8960)
+  online(wow, "Tok", "Tok", 0.5)
+  eq(#game.sounds, 2, "two favourites within 2 seconds: one sound")
+  eq(lastChat(wow), favLine("|Hplayer:Tok|h[Tok]|h"), "but a line each")
+  local from = #wow.chat
+  online(wow, "Ohm", "Ohm", 60)
+  eq(chatSince(wow, from), "", "a reconnecting favourite rings once")
+  online(wow, "Lia", "Lia", 400)
+  eq(#game.sounds, 3, "a normal bell after a favourite")
+end)
+
+test("favourite bell: falls back to the raid warning and to the normal bell; no notice frame is no harm", function(wow)
+  local ns = boot(wow, { friends = { "Ohm", "Lia" } }, { favorites = { "Ohm", "Lia" } })
+  SOUNDKIT = { RAID_WARNING = 8959, UI_BNET_TOAST = 18019 }
+  eq(ns.FavSoundId(SOUNDKIT), 8959)
+  SOUNDKIT = { TELL_MESSAGE = 3081 }
+  online(wow, "Ohm", "Ohm")
+  eq(game.sounds[1].id, 3081, "the normal bell when the client has neither")
+  RaidNotice_AddMessage = function() error("not now") end
+  online(wow, "Lia", "Lia", 5)
+  eq(lastChat(wow), favLine("|Hplayer:Lia|h[Lia]|h"), "the line still comes")
+  RaidNotice_AddMessage = nil
+  eq(ns.FavSoundId(nil), nil)
+end)
+
+test("/lb test fav plays the favourite bell", function(wow)
+  boot(wow)
+  wow.slash("/lb test fav")
+  eq(game.sounds[1].id, 8960)
+  eq(lastChat(wow), P .. "This is the favourite bell.")
+  wow.slash("/lb sound off")
+  wow.slash("/lb test FAV")
+  eq(lastChat(wow), P .. "This is the favourite bell. The sound is off, /lb sound switches it on.")
+  wow.slash("/lb test")
+  eq(game.sounds[3].id, 18019, "the normal bell as before")
+end)
+
+test("saved data of 1.1 is kept; favourites survive a reload; a broken list starts empty", function(wow)
+  local saved = { version = 1, settings = { sound = false, friends = true, guild = false }, extra = "kept" }
+  boot(wow, { friends = { "Ohm" } }, saved)
+  eq(LoginBellDB, saved, "the same table")
+  eq(saved.version, 2)
+  eq(saved.settings.sound, false)
+  eq(saved.settings.guild, false)
+  eq(saved.settings.only, false)
+  eq(saved.extra, "kept")
+  wow.slash("/lb fav add Ohm")
+  boot(wow, { friends = { "Ohm" } }, LoginBellDB)
+  eq(LoginBellDB.favorites[1], "Ohm", "after a reload")
+  online(wow, "Ohm", "Ohm")
+  eq(lastChat(wow), favLine("|Hplayer:Ohm|h[Ohm]|h"))
+  boot(wow, nil, { favorites = "Ohm", settings = { only = "yes" } })
+  eq(type(LoginBellDB.favorites), "table")
+  eq(#LoginBellDB.favorites, 0)
+  eq(LoginBellDB.settings.only, false)
+  local list = { "Ohm", 42, "", SECRET, "Lia" }
+  boot(wow, nil, { favorites = list })
+  eq(LoginBellDB.favorites, list, "nothing saved is thrown away")
+  eq(#list, 5)
+  wow.slash("/lb fav")
+  eq(lastChat(wow), P .. "Your favourites (2): Ohm, Lia.", "unusable entries are skipped")
+end)
+
+test("secret names never count as favourites", function(wow)
+  local ns = boot(wow)
+  eq(ns.IsFavorite({ "Ohm" }, SECRET), false)
+  eq(ns.IsFavorite({ SECRET, "Lia" }, "Ohm"), false)
+  eq(ns.IsFavorite({ "Ohm" }, nil, "Ohm-Kazzak"), true, "any of the names")
+  eq(ns.IsFavorite(nil, "Ohm"), false)
+  eq(ns.FullName("Ohm", SECRET), "Ohm")
+  eq(ns.FullName("Ohm-Kazzak", "Silvermoon"), "Ohm-Kazzak")
+  eq(ns.SameName("Vel-Azjol-Nerub", "Vel-AzjolNerub"), true)
+  eq(ns.SameName("Vel-Azjol-Nerub", "Vel-Kazzak"), false)
+end)
+
+test("core: favourites ring past the switches, only stops everyone else", function(wow)
+  local ns = boot(wow)
+  local s = ns.NewState()
+  local only = ns.Settings({ only = true, friends = false, guild = false })
+  eq(ns.Decide(s, only, "friend", "a", 10), "off")
+  eq(ns.Decide(s, only, "guild", "b", 10), "off")
+  local r, sound = ns.Decide(s, only, "guild", "b", 10, true)
+  eq(r, "ring")
+  eq(sound, true)
+  eq(s.lastSound, 10, "a favourite also holds back the next normal sound")
+  ns.Quiet(s, 20)
+  eq(ns.Decide(s, only, "friend", "c", 21, true), "quiet", "the startup quiet time counts for favourites too")
+end)
+
+test("German client: favourites in German", function(wow)
+  german(wow, { friends = { "Ohm" } })
+  wow.slash("/lb fav")
+  eq(lastChat(wow), P .. "Du hast noch keine Favoriten. /lb fav add Name fügt einen hinzu.")
+  wow.slash("/lb only on")
+  eq(lastChat(wow), P .. "Nur Favoriten klingeln, aber deine Liste ist leer. /lb fav add Name fügt einen hinzu.")
+  wow.slash("/lb fav add Ohm")
+  eq(lastChat(wow), P .. "Zu deinen Favoriten hinzugefügt: Ohm.")
+  wow.slash("/lb fav add ohm")
+  eq(lastChat(wow), P .. "Ohm ist schon ein Favorit.")
+  wow.slash("/lb fav")
+  eq(lastChat(wow), P .. "Deine Favoriten (1): Ohm.")
+  online(wow, "Ohm", "Ohm")
+  eq(lastChat(wow), P .. ORANGE .. "Favorit online: |Hplayer:Ohm|h[Ohm]|h|r")
+  eq(game.notices[1].text, "Favorit online: Ohm")
+  wow.slash("/lb fav remove Lia")
+  eq(lastChat(wow), P .. "Lia ist nicht unter deinen Favoriten.")
+  wow.slash("/lb fav remove Ohm")
+  eq(lastChat(wow), P .. "Von deinen Favoriten entfernt: Ohm.")
+  wow.slash("/lb fav add")
+  eq(lastChat(wow), P .. "/lb fav add braucht einen Namen, zum Beispiel /lb fav add Ohm oder, nur für einen Realm, /lb fav add Ohm-Silvermoon.")
+  wow.slash("/lb test fav")
+  eq(lastChat(wow), P .. "So klingt die Glocke für Favoriten.")
 end)
