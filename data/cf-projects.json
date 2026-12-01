@@ -190,11 +190,17 @@
     "cfName": "Medival Byzanz",
     "projectId": 1514709,
     "status": "published",
-    "version": "1.0",
-    "lastPublishedAt": "2026-04-15T09:02:47.577Z",
-    "nextUpdateDue": "2026-05-09T13:37:08.049Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.1",
+    "lastPublishedAt": "2026-12-01T19:00:59.380Z",
+    "nextUpdateDue": "2026-12-25T10:10:04.152Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 9953760,
+        "version": "1.1",
+        "uploadedAt": "2026-12-01T19:00:59.380Z"
+      }
+    ],
     "game": "bedrock"
   },
   {
