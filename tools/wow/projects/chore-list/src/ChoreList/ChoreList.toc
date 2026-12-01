@@ -2,6 +2,7 @@
 ## Title: Chore List
 ## Notes: Your own daily and weekly to-do list that unchecks itself at the reset.
 ## Version: @version@
+## SavedVariables: ChoreListDB
 ## SavedVariablesPerCharacter: ChoreListCharDB
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 

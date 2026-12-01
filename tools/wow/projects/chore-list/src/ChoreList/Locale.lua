@@ -13,7 +13,8 @@ local _, ns = ...
 -- client writes them the same way (DAY_ONELETTER_ABBR, HOUR_ONELETTER_ABBR, MINUTE_ONELETTER_ABBR).
 -- Slash commands and their words stay English: players type them as they are (/chores add daily,
 -- /chores done weekly 2, /chores remove, /chores list); the task in the examples is free text, so it
--- is German (Haustier füttern).
+-- is German (Haustier füttern). 1.2: a template is a Vorlage; its name in the examples (Main) is
+-- free text and stays, so the English and German examples read the same.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -49,6 +50,26 @@ T.deDE = {
   -- help
   ["/chores opens the list, /chores add daily Feed the pet adds a task (or weekly), /chores done daily 2 ticks a task off, /chores remove weekly 1 removes one, /chores list shows both lists in chat."] =
     "/chores öffnet die Liste, /chores add daily Haustier füttern fügt eine Aufgabe hinzu (oder weekly), /chores done daily 2 hakt eine Aufgabe ab, /chores remove weekly 1 entfernt eine, /chores list zeigt beide Listen im Chat.",
+  -- 1.2: templates (Vorlagen)
+  ["Templates for all your characters: /chores save Main saves both lists, /chores load Main adds them on another character, /chores templates lists them, /chores delete Main deletes one."] =
+    "Vorlagen für alle deine Charaktere: /chores save Main speichert beide Listen, /chores load Main fügt sie bei einem anderen Charakter hinzu, /chores templates zeigt alle, /chores delete Main löscht eine.",
+  ["Templates: /chores save, load or templates."] = "Vorlagen: /chores save, load oder templates.",
+  ["Saved template %s: %d daily and %d weekly tasks."] = "Vorlage %s gespeichert: %d tägliche und %d wöchentliche Aufgaben.",
+  ["Template %s replaced: %d daily and %d weekly tasks."] = "Vorlage %s ersetzt: %d tägliche und %d wöchentliche Aufgaben.",
+  ["Both lists are empty: there is nothing to save yet."] = "Beide Listen sind leer: Es gibt noch nichts zu speichern.",
+  ["You have %d templates already. Delete one first with /chores delete."] =
+    "Du hast schon %d Vorlagen. Lösche zuerst eine mit /chores delete.",
+  ["Give the template a name, for example /chores save Main."] = "Gib der Vorlage einen Namen, zum Beispiel /chores save Main.",
+  ["No such template. /chores templates shows them all."] = "Diese Vorlage gibt es nicht. /chores templates zeigt alle.",
+  ["Loaded template %s: %d new tasks, %d already on your lists."] =
+    "Vorlage %s geladen: %d neue Aufgaben, %d standen schon auf deinen Listen.",
+  ["%d tasks did not fit: a list holds at most %d tasks."] = "%d Aufgaben passten nicht mehr: Eine Liste fasst höchstens %d Aufgaben.",
+  ["Deleted template: %s"] = "Vorlage gelöscht: %s",
+  ["No templates yet. /chores save Main saves both lists as a template."] =
+    "Noch keine Vorlagen. /chores save Main speichert beide Listen als Vorlage.",
+  ["Templates for all your characters:"] = "Vorlagen für alle deine Charaktere:",
+  ["%d. %s: %d daily, %d weekly tasks"] = "%d. %s: %d tägliche, %d wöchentliche Aufgaben",
+  ["(from %s)"] = "(von %s)",
 }
 
 local own = GetLocale and T[GetLocale()]

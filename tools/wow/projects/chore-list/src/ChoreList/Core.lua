@@ -39,13 +39,15 @@ function ns.ParseKind(word)
   return nil
 end
 
--- A task is plain text: no chat escape codes, no line breaks, at most MAX_TEXT characters.
-function ns.CleanText(text)
+-- A task is plain text: no chat escape codes, no line breaks, at most MAX_TEXT characters
+-- (1.2: or max characters, for the name of a template).
+function ns.CleanText(text, max)
+  max = max or ns.MAX_TEXT
   local s = tostring(text or ""):gsub("|", ""):gsub("[%c]", " "):gsub("%s+", " ")
   s = s:gsub("^ ", ""):gsub(" $", "")
-  if #s > ns.MAX_TEXT then
+  if #s > max then
     -- Cut on a whole character: never inside the bytes of a UTF-8 letter.
-    local cut = ns.MAX_TEXT
+    local cut = max
     while cut > 0 and (s:byte(cut + 1) or 0) >= 128 and s:byte(cut + 1) < 192 do cut = cut - 1 end
     s = s:sub(1, cut):gsub(" $", "")
   end
@@ -173,4 +175,132 @@ function ns.AddFailText(why, kind)
   end
   if why == "duplicate" then return L["That task is already on the list."] end
   return L["Write the task after the list, for example /chores add daily Feed the pet."]
+end
+
+-- 1.2: why a template could not be saved.
+function ns.SaveFailText(why)
+  if why == "empty" then return L["Both lists are empty: there is nothing to save yet."] end
+  if why == "many" then return string.format(L["You have %d templates already. Delete one first with /chores delete."], ns.MAX_TEMPLATES) end
+  return L["Give the template a name, for example /chores save Main."]
+end
+
+-- 1.2: templates ----------------------------------------------------------------------------------
+-- A template is a named copy of a character's two lists, kept account-wide in ChoreListDB so another
+-- character can load it. It holds the task texts only: ticks belong to the character who made them.
+-- store = { version, templates = { [key] = { name, daily = { text }, weekly = { text }, from } } },
+-- key is the name in lower case, so "Main" and "main" are the same template.
+
+ns.MAX_TEMPLATES = 20
+ns.MAX_NAME = 30 -- characters of a template name
+
+function ns.TemplateKey(name)
+  return name:lower()
+end
+
+-- The account-wide data as the addon expects it. A missing ChoreListDB (every character before 1.2)
+-- becomes an empty store; broken templates and broken tasks in them are dropped.
+function ns.NormalizeAccount(store)
+  if type(store) ~= "table" then store = {} end
+  store.version = 1
+  local clean = {}
+  if type(store.templates) == "table" then
+    for _, t in pairs(store.templates) do
+      local name = type(t) == "table" and type(t.name) == "string" and ns.CleanText(t.name, ns.MAX_NAME)
+      if name then
+        local template = { name = name, from = type(t.from) == "string" and ns.CleanText(t.from) or nil }
+        for _, kind in ipairs(ns.KINDS) do
+          local list = {}
+          for _, text in ipairs(type(t[kind]) == "table" and t[kind] or {}) do
+            local task = type(text) == "string" and ns.CleanText(text)
+            if task and #list < ns.MAX_TASKS then list[#list + 1] = task end
+          end
+          template[kind] = list
+        end
+        clean[ns.TemplateKey(name)] = template
+      end
+    end
+  end
+  store.templates = clean
+  return store
+end
+
+-- Templates sorted by name: the numbers /chores templates shows.
+function ns.SortedTemplates(store)
+  local out = {}
+  for key, t in pairs(store.templates) do out[#out + 1] = { key = key, template = t } end
+  table.sort(out, function(a, b) return a.key < b.key end)
+  for i, entry in ipairs(out) do out[i] = entry.template end
+  return out
+end
+
+-- A template by its name (any case) or by its number in SortedTemplates. Returns key, template.
+function ns.FindTemplate(store, word)
+  local name = ns.CleanText(word, ns.MAX_NAME)
+  if not name then return nil end
+  local key = ns.TemplateKey(name)
+  if store.templates[key] then return key, store.templates[key] end
+  local index = tonumber(name)
+  local t = index and ns.SortedTemplates(store)[index]
+  if t then return ns.TemplateKey(t.name), t end
+  return nil
+end
+
+-- Saves the character's lists (db) as a template. A template of the same name is replaced.
+-- Returns the template and true when it replaced one, or nil and why: "name", "empty", "many".
+function ns.SaveTemplate(store, word, db, from)
+  local name = ns.CleanText(word, ns.MAX_NAME)
+  if not name then return nil, "name" end
+  if #db.daily + #db.weekly == 0 then return nil, "empty" end
+  local key = ns.TemplateKey(name)
+  local replaced = store.templates[key] ~= nil
+  if not replaced then
+    local n = 0
+    for _ in pairs(store.templates) do n = n + 1 end
+    if n >= ns.MAX_TEMPLATES then return nil, "many" end
+  end
+  local template = { name = name, from = from }
+  for _, kind in ipairs(ns.KINDS) do
+    local list = {}
+    for i, task in ipairs(db[kind]) do list[i] = task.text end
+    template[kind] = list
+  end
+  store.templates[key] = template
+  return template, replaced
+end
+
+-- Whether a list has this task already (any case).
+function ns.HasTask(list, text)
+  local clean = ns.CleanText(text)
+  if not clean then return false end
+  for _, task in ipairs(list) do
+    if task.text:lower() == clean:lower() then return true end
+  end
+  return false
+end
+
+-- Loads a template onto the character's lists: adds every task that is not on them yet, open, at the
+-- end of its list. Nothing on the lists is removed or unticked.
+-- Returns how many were added, how many were there already, how many did not fit (list full).
+function ns.LoadTemplate(db, template)
+  local added, already, full = 0, 0, 0
+  for _, kind in ipairs(ns.KINDS) do
+    for _, text in ipairs(template[kind]) do
+      if ns.HasTask(db[kind], text) then
+        already = already + 1 -- also on a full list: it is there, nothing is missing
+      elseif ns.AddTask(db[kind], text) then
+        added = added + 1
+      else
+        full = full + 1
+      end
+    end
+  end
+  return added, already, full
+end
+
+-- Removes a template by name or number; returns it, or nil.
+function ns.DeleteTemplate(store, word)
+  local key, t = ns.FindTemplate(store, word)
+  if not key then return nil end
+  store.templates[key] = nil
+  return t
 end
