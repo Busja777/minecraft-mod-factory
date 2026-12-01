@@ -101,6 +101,12 @@ test("addon defines only its own globals", function(wow, installed, before)
   wow.fire("MERCHANT_CLOSED")
   hover({ id = 19019 })
   wow.slash("/lw remove 1")
+  wow.slash("/lw new raid")
+  wow.slash("/lw add main " .. CLOAK)
+  wow.slash("/lw lists")
+  wow.slash("/lw use main")
+  wow.slash("/lw rename raid tmog")
+  wow.slash("/lw dellist tmog")
   local allowed = { LootWishesDB = true, SLASH_LOOTWISHES1 = true, SLASH_LOOTWISHES2 = true }
   for _, name in ipairs(STAND_IN) do installed[name] = true end
   for k in pairs(_G) do
@@ -111,7 +117,7 @@ end)
 test("login creates the saved table with the sound on and keeps what was there", function(wow)
   local saved = { wishes = { [4540] = { id = 4540, name = "Tough Hunk of Bread", added = 1, hits = 2 } }, settings = { sound = false } }
   local ns = boot(wow, nil, saved)
-  eq(LootWishesDB.version, 1)
+  eq(LootWishesDB.version, 2)
   eq(wishes()[4540].hits, 2)
   eq(LootWishesDB.settings.sound, false, "a saved choice stays")
   eq(ns.db, LootWishesDB)
@@ -417,10 +423,11 @@ test("help, unknown commands and commands before login", function(wow)
   eq(#wow.chat, 0)
   wow.fire("PLAYER_LOGIN")
   wow.slash("/lw what")
-  eq(has(lastChat(wow), "/lw add <item>"), true)
+  eq(has(wow.chat[#wow.chat - 1], "/lw add <item>"), true)
   wow.slash("/lw")
-  eq(has(wow.chat[#wow.chat - 1], "Your wish list is empty"), true)
-  eq(has(lastChat(wow), "/lw add <item>"), true, "/lw alone shows the list and the help")
+  eq(has(wow.chat[#wow.chat - 2], "Your wish list is empty"), true)
+  eq(has(wow.chat[#wow.chat - 1], "/lw add <item>"), true, "/lw alone shows the list and the help")
+  eq(has(lastChat(wow), "/lw new <name>"), true, "and the help for several lists")
 end)
 
 -- 1.1: German ------------------------------------------------------------------------------------------
@@ -525,7 +532,7 @@ test("German client: the list with hits and times, unknown IDs and the help", fu
   wow.fire("GET_ITEM_INFO_RECEIVED", 99999999, false)
   eq(lastChat(wow), GP .. "Es gibt keinen Gegenstand mit der ID 99999999, er wurde nicht hinzugefügt.")
   wow.slash("/lw hinzufügen 19019")
-  eq(lastChat(wow), GP .. "/lw add <Gegenstand> setzt einen Gegenstand auf deine Wunschliste (umschalt-klicke ihn in die Chateingabe oder gib seine Gegenstands-ID ein), /lw remove <Gegenstand oder Nummer> nimmt ihn herunter, /lw list zeigt die Liste, /lw sound on oder off schaltet den Alarmton ein oder aus.")
+  eq(wow.chat[#wow.chat - 1], GP .. "/lw add <Gegenstand> setzt einen Gegenstand auf deine Wunschliste (umschalt-klicke ihn in die Chateingabe oder gib seine Gegenstands-ID ein), /lw remove <Gegenstand oder Nummer> nimmt ihn herunter, /lw list zeigt die Liste, /lw sound on oder off schaltet den Alarmton ein oder aus.")
   eq(wishes()[19019], nil, "a German command word adds nothing")
 end)
 
@@ -539,7 +546,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     eq(select(2, key:gsub("<", "")), select(2, text:gsub("<", "")), "the hints in brackets stay: " .. key)
     eq(text:find("|", 1, true), nil, "no | in a German text: " .. key)
   end
-  eq(n, 31, "every text on screen has its German one")
+  eq(n, 52, "every text on screen has its German one")
 end)
 
 test("an English client keeps the English texts", function(wow)
@@ -553,4 +560,333 @@ test("an English client keeps the English texts", function(wow)
   eq(lastChat(wow), P .. SWORD .. " is in this loot.")
   eq(hover({ id = 19019 })[1], "On your wish list")
   eq(ns.AgoText(2 * 86400), "2 days ago")
+end)
+
+-- 1.2: several lists --------------------------------------------------------------------------------------
+
+local function lists() return LootWishesDB.lists end
+
+test("1.2: the list of 1.0 and 1.1 becomes the first list, with every wish, hit and setting", function(wow)
+  local saved = { version = 1, settings = { sound = false }, wishes = {
+    [19019] = { id = 19019, link = SWORD, added = 1, hits = 3, last = wow.now, got = 40 },
+    [4540] = { id = 4540, name = "Tough Hunk of Bread", added = 2, hits = 0 },
+  } }
+  boot(wow, nil, saved)
+  eq(LootWishesDB.version, 2)
+  eq(#lists(), 1); eq(lists()[1], "main")
+  eq(LootWishesDB.active, "main")
+  eq(wishes()[19019].list, "main"); eq(wishes()[4540].list, "main")
+  eq(wishes()[19019].hits, 3); eq(wishes()[19019].got, 40); eq(wishes()[19019].last, wow.now)
+  eq(LootWishesDB.settings.sound, false)
+  local from = #wow.chat
+  wow.slash("/lw list")
+  eq(chatSince(wow, from), table.concat({
+    P .. "Your wish list (2 items):",
+    P .. "1. " .. SWORD .. " (ID 19019) - seen 3 times, last just now, you got it",
+    P .. "2. [Tough Hunk of Bread] (ID 4540) - not seen yet",
+  }, "\n"), "with one list everything reads as in 1.1")
+  game.loot = { SWORD }
+  wow.fire("LOOT_READY")
+  eq(lastChat(wow), P .. SWORD .. " is in this loot.", "no list name while there is only one list")
+  eq(hover({ id = 19019 })[1], "On your wish list")
+end)
+
+test("1.2: a German player's old list becomes the list \"haupt\"", function(wow)
+  germanClient(wow)
+  boot(wow, nil, { version = 1, wishes = { [4540] = { id = 4540, added = 1, hits = 0 } } })
+  eq(lists()[1], "haupt", "a German player's first list")
+  eq(wishes()[4540].list, "haupt")
+end)
+
+test("1.2: broken or partly known saved lists are repaired without losing a wish", function(wow)
+  boot(wow, nil, { lists = { "raid", 5, "RAID", "", "tmog" }, active = "gone", wishes = {
+    [1] = { id = 1, list = "gone", added = 1, hits = 0 },
+    [2] = { id = 2, list = "tmog", added = 2, hits = 0 },
+    [3] = { id = 3, added = 3, hits = 0 },
+  } })
+  eq(#lists(), 2); eq(lists()[1], "raid"); eq(lists()[2], "tmog")
+  eq(LootWishesDB.active, "raid")
+  eq(wishes()[1].list, "raid", "an unknown list joins the first one")
+  eq(wishes()[2].list, "tmog")
+  eq(wishes()[3].list, "raid")
+  eq(count(wishes()), 3)
+  boot(wow, nil, { lists = {}, active = "tmog", wishes = {} })
+  eq(lists()[1], "main"); eq(LootWishesDB.active, "main")
+end)
+
+test("1.2: /lw new starts a list and switches to it, /lw use switches, /lw lists shows them", function(wow)
+  boot(wow)
+  wow.slash("/lw add " .. SWORD)
+  wow.slash("/lw new raid")
+  eq(lastChat(wow), P .. "New items now go on wish list raid.")
+  eq(lists()[2], "raid"); eq(LootWishesDB.active, "raid")
+  wow.slash("/lw add " .. CLOAK)
+  eq(wishes()[212446].list, "raid")
+  eq(lastChat(wow), P .. "Added to your wish list: " .. CLOAK .. " (list: raid)")
+  local from = #wow.chat
+  wow.slash("/lw lists")
+  eq(chatSince(wow, from), table.concat({
+    P .. "Your wish lists:",
+    P .. "1. main (1 items)",
+    P .. "2. raid (1 items) - new items go here",
+  }, "\n"))
+  wow.slash("/lw use MAIN")
+  eq(LootWishesDB.active, "main", "any capitals")
+  eq(lastChat(wow), P .. "New items now go on wish list main.")
+  wow.slash("/lw use nope")
+  eq(lastChat(wow), P .. "There is no wish list called nope. /lw lists shows yours.")
+  eq(LootWishesDB.active, "main")
+  from = #wow.chat
+  wow.slash("/lw use")
+  eq(wow.chat[from + 1], P .. "Your wish lists:", "/lw use alone shows the lists")
+  wow.slash("/lw new Raid")
+  eq(lastChat(wow), P .. "There is already a wish list called Raid.")
+  eq(#lists(), 2)
+end)
+
+test("1.2: list names are one word, not only digits, up to 20 characters; at most 10 lists", function(wow)
+  local ns = boot(wow)
+  local bad = P .. "A list name is one word of up to 20 characters, not only digits."
+  for _, name in ipairs({ "", "2024", "item:5", "a|b", "[x]", "abcdefghijklmnopqrstu" }) do
+    wow.slash("/lw new " .. name)
+    eq(lastChat(wow), bad, "'" .. name .. "'")
+  end
+  wow.slash("/lw new two words")
+  eq(lastChat(wow), bad)
+  eq(#lists(), 1)
+  eq(ns.CheckName(lists(), "Schätze-Übergänge-xy"), nil, "umlauts count as one character each")
+  eq(ns.CheckName(lists(), "abcdefghijklmnopqrst"), nil, "20 characters")
+  eq(ns.CheckName(lists(), "MAIN"), "taken")
+  eq(ns.CheckName(lists(), "MAIN", 1), nil, "a list may keep its own name")
+  eq(ns.CheckName(lists(), "tmog2"), nil, "digits with letters are fine")
+  for i = 2, 10 do wow.slash("/lw new list" .. i) end
+  eq(#lists(), 10)
+  wow.slash("/lw new eleven")
+  eq(lastChat(wow), P .. "You have 10 wish lists, the most there can be. Delete one with /lw dellist first.")
+  eq(#lists(), 10)
+  eq(LootWishesDB.active, "list10")
+end)
+
+test("1.2: /lw add <list> <item> picks a list without switching; an item moves between lists", function(wow)
+  boot(wow)
+  wow.slash("/lw new raid")
+  wow.slash("/lw use main")
+  wow.slash("/lw add raid " .. SWORD)
+  eq(wishes()[19019].list, "raid")
+  eq(LootWishesDB.active, "main", "the list in use stays")
+  eq(lastChat(wow), P .. "Added to your wish list: " .. SWORD .. " (list: raid)")
+  wow.slash("/lw add RAID " .. SWORD)
+  eq(lastChat(wow), P .. SWORD .. " is already on your wish list. (list: raid)")
+  wow.slash("/lw add " .. SWORD)
+  eq(wishes()[19019].list, "main")
+  eq(lastChat(wow), P .. SWORD .. " is now on wish list main.")
+  eq(wishes()[19019].hits, 0, "a move keeps the wish as it was")
+  local before = count(wishes())
+  wow.slash("/lw add tmog " .. CLOAK)
+  eq(lastChat(wow), P .. "There is no wish list called tmog. /lw lists shows yours.")
+  eq(count(wishes()), before, "nothing added to an unknown list")
+  wow.slash("/lw add raid")
+  eq(has(lastChat(wow), "Shift-click an item"), true)
+  wow.slash("/lw add Thunderfury")
+  eq(has(lastChat(wow), "Shift-click an item"), true, "a word without an item stays the old hint")
+  wow.slash("/lw add raid https://www.wowhead.com/item=212446/silken-cloak")
+  eq(wishes()[212446].list, "raid", "a web address after the list name")
+  wow.slash("/lw add 4540 raid")
+  eq(wishes()[4540].list, "main", "a list name counts only in front")
+  for i = 1, 497 do wishes()[100000 + i] = { id = 100000 + i, added = i, hits = 0, list = "main" } end
+  wow.slash("/lw add raid 777")
+  eq(has(lastChat(wow), "full (500 items)"), true, "500 items over all lists together")
+end)
+
+test("1.2: /lw list <name>, numbers per list and /lw remove on any list", function(wow)
+  boot(wow)
+  wow.slash("/lw add " .. SWORD)
+  wow.slash("/lw new raid")
+  wow.now = wow.now + 1
+  wow.slash("/lw add " .. CLOAK)
+  wow.now = wow.now + 1
+  game.cache[4540] = { "Tough Hunk of Bread", BREAD }
+  wow.slash("/lw add 4540")
+  local from = #wow.chat
+  wow.slash("/lw list")
+  eq(chatSince(wow, from), table.concat({
+    P .. "Wish list raid (2 items):",
+    P .. "1. " .. CLOAK .. " (ID 212446) - not seen yet",
+    P .. "2. " .. BREAD .. " (ID 4540) - not seen yet",
+  }, "\n"))
+  from = #wow.chat
+  wow.slash("/lw list main")
+  eq(chatSince(wow, from), P .. "Wish list main (1 items):\n" .. P .. "1. " .. SWORD .. " (ID 19019) - not seen yet")
+  wow.slash("/lw list nope")
+  eq(lastChat(wow), P .. "There is no wish list called nope. /lw lists shows yours.")
+  wow.slash("/lw remove main 1")
+  eq(wishes()[19019], nil, "position 1 of main")
+  eq(lastChat(wow), P .. "Removed from your wish list: " .. SWORD .. " (list: main)")
+  wow.slash("/lw list main")
+  eq(lastChat(wow), P .. "Wish list main is empty. Add an item with /lw add and shift-click it into the chat line.")
+  wow.slash("/lw use main")
+  wow.slash("/lw remove " .. CLOAK)
+  eq(wishes()[212446], nil, "a link works on any list")
+  wow.slash("/lw remove 1")
+  eq(wishes()[4540] ~= nil, true, "a number counts on the list in use only")
+  eq(has(lastChat(wow), "not on your wish list"), true)
+end)
+
+test("1.2: alerts and the tooltip name the list of the item", function(wow)
+  boot(wow)
+  wow.slash("/lw add " .. SWORD)
+  wow.slash("/lw new raid")
+  wow.slash("/lw add " .. CLOAK)
+  game.loot = { CLOAK, SWORD }
+  local from = #wow.chat
+  wow.fire("LOOT_READY")
+  eq(chatSince(wow, from), table.concat({
+    P .. CLOAK .. " is in this loot. (list: raid)",
+    P .. SWORD .. " is in this loot. (list: main)",
+  }, "\n"))
+  game.rolls[4] = CLOAK
+  wow.fire("START_LOOT_ROLL", 4, 60000)
+  eq(lastChat(wow), P .. CLOAK .. " is up for a roll. (list: raid)")
+  wow.fire("CHAT_MSG_LOOT", "You receive loot: " .. CLOAK .. ".")
+  eq(lastChat(wow), P .. "You got " .. CLOAK .. ". (list: raid)")
+  wow.fire("CHAT_MSG_LOOT", "Grumbash receives loot: " .. SWORD .. ".")
+  eq(lastChat(wow), P .. "Grumbash got " .. SWORD .. ". (list: main)")
+  game.merchant = { { 212446, CLOAK } }
+  wow.fire("MERCHANT_SHOW")
+  eq(lastChat(wow), P .. "This merchant sells " .. CLOAK .. ". (list: raid)")
+  eq(hover({ id = 212446 })[1], "On your wish list: raid")
+  eq(hover({ id = 19019 })[1], "On your wish list: main")
+  eq(#hover({ id = 4540 }), 0)
+  C_Item.RequestLoadItemDataByID = function(id) table.insert(game.requests, id) end
+  wow.slash("/lw add 4540")
+  game.cache[4540] = { "Tough Hunk of Bread", BREAD }
+  wow.fire("GET_ITEM_INFO_RECEIVED", 4540, true)
+  eq(lastChat(wow), P .. "Added to your wish list: " .. BREAD .. " (list: raid)", "late item data names the list too")
+end)
+
+test("1.2: /lw rename renames a list, its items and the list in use go along", function(wow)
+  boot(wow)
+  wow.slash("/lw add " .. SWORD)
+  wow.slash("/lw new raid")
+  wow.slash("/lw add " .. CLOAK)
+  wow.slash("/lw rename RAID tmog")
+  eq(lastChat(wow), P .. "Wish list raid is now called tmog.")
+  eq(lists()[2], "tmog"); eq(LootWishesDB.active, "tmog")
+  eq(wishes()[212446].list, "tmog")
+  eq(wishes()[19019].list, "main", "other lists stay")
+  wow.slash("/lw rename Tmog")
+  eq(lists()[2], "Tmog", "one word renames the list in use, other capitals are fine")
+  eq(wishes()[212446].list, "Tmog")
+  wow.slash("/lw rename main tmog")
+  eq(lastChat(wow), P .. "There is already a wish list called tmog.")
+  wow.slash("/lw rename nope x")
+  eq(lastChat(wow), P .. "There is no wish list called nope. /lw lists shows yours.")
+  wow.slash("/lw rename main 123")
+  eq(lastChat(wow), P .. "A list name is one word of up to 20 characters, not only digits.")
+  wow.slash("/lw rename")
+  eq(lastChat(wow), P .. "Use /lw rename <name> <new name>.")
+  eq(lists()[1], "main"); eq(#lists(), 2)
+end)
+
+test("1.2: /lw dellist deletes an empty list at once, a full one only with confirm", function(wow)
+  boot(wow)
+  wow.slash("/lw dellist main")
+  eq(lastChat(wow), P .. "Your only wish list cannot be deleted. Give it another name with /lw rename instead.")
+  wow.slash("/lw add " .. SWORD)
+  wow.slash("/lw new raid")
+  wow.slash("/lw add " .. CLOAK)
+  wow.slash("/lw add " .. BREAD)
+  wow.slash("/lw new tmog")
+  wow.slash("/lw use raid")
+  wow.slash("/lw dellist Raid")
+  eq(lastChat(wow), P .. "Wish list raid still holds 2 items. /lw dellist raid confirm deletes it together with them.")
+  eq(#lists(), 3); eq(wishes()[212446] ~= nil, true)
+  local from = #wow.chat
+  wow.slash("/lw dellist raid confirm")
+  eq(chatSince(wow, from), P .. "Deleted wish list raid.\n" .. P .. "New items now go on wish list main.")
+  eq(wishes()[212446], nil); eq(wishes()[4540], nil)
+  eq(wishes()[19019].list, "main", "other lists keep their items")
+  eq(LootWishesDB.active, "main")
+  eq(lists()[1], "main"); eq(lists()[2], "tmog")
+  wow.slash("/lw dellist tmog")
+  eq(lastChat(wow), P .. "Deleted wish list tmog.", "an empty list needs no confirm; the list in use stays")
+  eq(#lists(), 1)
+  wow.slash("/lw dellist nope")
+  eq(lastChat(wow), P .. "There is no wish list called nope. /lw lists shows yours.")
+  wow.slash("/lw dellist")
+  eq(lastChat(wow), P .. "Use /lw dellist <name>.")
+  wow.slash("/lw list")
+  eq(lastChat(wow), P .. "1. " .. SWORD .. " (ID 19019) - not seen yet", "back to one list, back to the 1.1 look")
+end)
+
+test("1.2: a list name in front of a command, read without the game", function(wow)
+  local ns = boot(wow)
+  local L = { "main", "raid" }
+  local list, rest, unknown = ns.SplitTarget(L, "RAID " .. SWORD)
+  eq(list, "raid"); eq(rest, SWORD); eq(unknown, nil)
+  list, rest, unknown = ns.SplitTarget(L, SWORD)
+  eq(list, nil); eq(rest, SWORD); eq(unknown, nil)
+  list, rest, unknown = ns.SplitTarget(L, "19019 raid")
+  eq(list, nil); eq(unknown, nil)
+  list, rest, unknown = ns.SplitTarget(L, "tmog 19019")
+  eq(list, nil); eq(unknown, "tmog")
+  list, rest, unknown = ns.SplitTarget(L, nil)
+  eq(list, nil); eq(rest, ""); eq(unknown, nil)
+  eq(ns.FindList(L, "Main"), 1); eq(ns.FindList(L, "x"), nil); eq(ns.FindList(L, SECRET), nil)
+  local db = { lists = { "main" }, wishes = {} }
+  eq(ns.NewList(db, "raid"), "added")
+  eq(ns.DeleteList(db, "main"), "deleted", "the first list can go when another is left")
+  eq(db.lists[1], "raid")
+  eq(ns.RenameList(db, "raid", "main"), "renamed")
+end)
+
+test("1.2: German client: the list commands in German", function(wow)
+  germanClient(wow)
+  boot(wow)
+  wow.slash("/lw add " .. SWORD)
+  eq(lastChat(wow), GP .. "Auf deine Wunschliste gesetzt: " .. SWORD, "one list: as in 1.1")
+  wow.slash("/lw new raid")
+  eq(lastChat(wow), GP .. "Neue Gegenstände kommen jetzt auf die Wunschliste raid.")
+  wow.slash("/lw add " .. CLOAK)
+  eq(lastChat(wow), GP .. "Auf deine Wunschliste gesetzt: " .. CLOAK .. " (Liste: raid)")
+  wow.slash("/lw add " .. SWORD)
+  eq(lastChat(wow), GP .. SWORD .. " steht jetzt auf der Wunschliste raid.")
+  local from = #wow.chat
+  wow.slash("/lw lists")
+  eq(chatSince(wow, from), table.concat({
+    GP .. "Deine Wunschlisten:",
+    GP .. "1. haupt (0 Gegenstände)",
+    GP .. "2. raid (2 Gegenstände) - neue Gegenstände kommen hierher",
+  }, "\n"))
+  wow.slash("/lw list")
+  eq(wow.chat[#wow.chat - 2], GP .. "Wunschliste raid (2 Gegenstände):")
+  wow.slash("/lw list haupt")
+  eq(lastChat(wow), GP .. "Die Wunschliste haupt ist leer. Füge einen Gegenstand mit /lw add hinzu und umschalt-klicke ihn in die Chateingabe.")
+  game.loot = { CLOAK }
+  wow.fire("LOOT_READY")
+  eq(lastChat(wow), GP .. CLOAK .. " ist in dieser Beute. (Liste: raid)")
+  eq(hover({ id = 212446 })[1], "Auf deiner Wunschliste: raid")
+  wow.slash("/lw rename raid schlachtzug")
+  eq(lastChat(wow), GP .. "Die Wunschliste raid heißt jetzt schlachtzug.")
+  wow.slash("/lw dellist schlachtzug")
+  eq(lastChat(wow), GP .. "Die Wunschliste schlachtzug enthält noch 2 Gegenstände. /lw dellist schlachtzug confirm löscht sie samt ihren Gegenständen.")
+  wow.slash("/lw use weg")
+  eq(lastChat(wow), GP .. "Es gibt keine Wunschliste namens weg. Deine Listen zeigt /lw lists.")
+  wow.slash("/lw new 42")
+  eq(lastChat(wow), GP .. "Ein Listenname ist ein Wort mit bis zu 20 Zeichen, nicht nur aus Ziffern.")
+  wow.slash("/lw rename")
+  eq(lastChat(wow), GP .. "Nutze /lw rename <Name> <neuer Name>.")
+  wow.slash("/lw dellist")
+  eq(lastChat(wow), GP .. "Nutze /lw dellist <Name>.")
+  wow.slash("/lw dellist schlachtzug confirm")
+  eq(wow.chat[#wow.chat - 1], GP .. "Wunschliste schlachtzug gelöscht.")
+  wow.slash("/lw dellist haupt")
+  eq(lastChat(wow), GP .. "Deine einzige Wunschliste kann nicht gelöscht werden. Gib ihr stattdessen mit /lw rename einen anderen Namen.")
+  for i = 2, 10 do wow.slash("/lw new l" .. i) end
+  wow.slash("/lw new elf")
+  eq(lastChat(wow), GP .. "Du hast 10 Wunschlisten, mehr gehen nicht. Lösche zuerst eine mit /lw dellist.")
+  wow.slash("/lw new l2")
+  eq(lastChat(wow), GP .. "Es gibt schon eine Wunschliste namens l2.")
+  wow.slash("/lw")
+  eq(lastChat(wow), GP .. "Mehrere Listen: /lw new <Name> legt eine an, /lw use <Name> wechselt zu ihr, /lw add <Name> <Gegenstand> setzt auf eine bestimmte Liste, /lw lists zeigt alle, /lw rename <Name> <neuer Name> und /lw dellist <Name> ändern sie.")
 end)

@@ -4,10 +4,17 @@ local L = ns.L
 -- Pure bookkeeping: no frames, no events. Everything here runs outside the game in the tests.
 --
 -- wishes = { [itemID] = { id = 12345, name = "...", link = "|c...|Hitem:12345:...|h[...]|h|r",
---                         added = t, hits = n, last = t, got = t } }
+--                         added = t, hits = n, last = t, got = t, list = "raid" } }
 -- An item matches by its item ID alone: every difficulty, upgrade level and bonus of it counts.
+--
+-- Since 1.2 there are several named lists: db.lists = { "main", "raid", ... } in the order they were
+-- made, db.active = the list /lw add, /lw list and /lw remove <number> use. Each wish sits on one list
+-- (w.list); a wish without a known list (saved by 1.0 or 1.1) belongs to the first list. All wishes stay
+-- in the one table db.wishes, so 1.0 and 1.1 data needs no moving and an older version still reads it.
 
 ns.MAX_WISHES = 500
+ns.MAX_LISTS = 10
+ns.MAX_NAME = 20 -- characters of a list name
 
 -- Game texts of a loot chat line, each with the English text as fallback for a client without it.
 -- Lines about the player: "You receive loot: %s." and its kin.
@@ -121,16 +128,21 @@ function ns.Count(wishes)
   return n
 end
 
--- Adds an item. → "added", "known" (already wished; a missing name or link is filled in) or "full".
-function ns.AddWish(wishes, id, name, link, now)
+-- Adds an item to a list (nil: no list noted). → "added", "known" (already wished on that list; a missing
+-- name or link is filled in), "moved" (it was on another list and now sits on this one) or "full".
+function ns.AddWish(wishes, id, name, link, now, list)
   local w = wishes[id]
   if w then
     w.name = w.name or name
     w.link = w.link or link
+    if list and w.list ~= list then
+      w.list = list
+      return "moved", w
+    end
     return "known", w
   end
   if ns.Count(wishes) >= ns.MAX_WISHES then return "full" end
-  w = { id = id, name = name or ns.LinkName(link), link = link, added = now, hits = 0 }
+  w = { id = id, name = name or ns.LinkName(link), link = link, added = now, hits = 0, list = list }
   wishes[id] = w
   return "added", w
 end
@@ -147,10 +159,11 @@ function ns.Sorted(wishes)
   return list
 end
 
--- The wishes a /lw remove text means: links and item IDs, or a position on the list (/lw remove 3).
-function ns.FindWishes(wishes, text)
+-- The wishes a /lw remove text means: links and item IDs (on any list), or a position on the list
+-- (/lw remove 3) that /lw list shows; inList: the wishes of that list (default: all).
+function ns.FindWishes(wishes, text, inList)
   local found = {}
-  local list = ns.Sorted(wishes)
+  local list = ns.Sorted(inList or wishes)
   for _, item in ipairs(ns.ParseItems(text)) do
     local w = wishes[item.id]
     if not w and not item.link and item.id <= #list then w = list[item.id] end
@@ -218,5 +231,132 @@ function ns.ListText(i, w, now)
     text = text .. L[" - not seen yet"]
   end
   if w.got then text = text .. L[", you got it"] end
+  return text
+end
+
+-- ── several lists (1.2) ───────────────────────────────────────────────────────────────────────
+
+-- The position of a list name in lists (any capitals), or nil.
+function ns.FindList(lists, name)
+  if type(name) ~= "string" then return nil end
+  name = name:lower()
+  for i, n in ipairs(lists) do
+    if n:lower() == name then return i end
+  end
+  return nil
+end
+
+-- Characters of a text, umlauts counted once.
+local function length(text)
+  return #(text:gsub("[\128-\191]", ""))
+end
+
+-- Whether a list name can be used: nil when it can, else "bad" (not one word of up to MAX_NAME
+-- characters, only digits, or characters that would read as an item) or "taken". except: the position
+-- of a list that may keep its own name (renaming "raid" to "Raid").
+function ns.CheckName(lists, name, except)
+  if type(name) ~= "string" or name == "" or length(name) > ns.MAX_NAME then return "bad" end
+  if name:find("[%s|:=/#?&%[%]%%]") or name:match("^%d+$") then return "bad" end
+  local i = ns.FindList(lists, name)
+  if i and i ~= except then return "taken" end
+  return nil
+end
+
+-- Makes db.lists and db.active usable, from whatever was saved: a missing or broken list table gets the
+-- first list firstName, every wish without a known list joins the first list. Nothing is taken away.
+function ns.SetupLists(db, firstName)
+  local lists = {}
+  if type(db.lists) == "table" then
+    for _, n in ipairs(db.lists) do
+      if type(n) == "string" and n ~= "" and not ns.FindList(lists, n) then lists[#lists + 1] = n end
+    end
+  end
+  if #lists == 0 then lists[1] = firstName end
+  db.lists = lists
+  local active = ns.FindList(lists, db.active)
+  db.active = lists[active or 1]
+  for _, w in pairs(db.wishes) do
+    local i = ns.FindList(lists, w.list)
+    w.list = lists[i or 1]
+  end
+end
+
+-- The list a wish is on: its own when known, else the first list.
+function ns.ListOf(db, w)
+  local i = ns.FindList(db.lists, w.list)
+  return db.lists[i or 1]
+end
+
+-- The wishes on one list, as a table like db.wishes.
+function ns.ListWishes(db, name)
+  local out = {}
+  for id, w in pairs(db.wishes) do
+    if ns.ListOf(db, w) == name then out[id] = w end
+  end
+  return out
+end
+
+-- Starts a list. → "added", "full", "bad" or "taken".
+function ns.NewList(db, name)
+  local problem = ns.CheckName(db.lists, name)
+  if problem then return problem end
+  if #db.lists >= ns.MAX_LISTS then return "full" end
+  db.lists[#db.lists + 1] = name
+  return "added"
+end
+
+-- Renames a list and moves its wishes along. → "renamed" (and the old name as saved), "unknown", "bad"
+-- or "taken".
+function ns.RenameList(db, old, new)
+  local i = ns.FindList(db.lists, old)
+  if not i then return "unknown" end
+  local problem = ns.CheckName(db.lists, new, i)
+  if problem then return problem end
+  old = db.lists[i]
+  local moving = ns.ListWishes(db, old)
+  db.lists[i] = new
+  for _, w in pairs(moving) do w.list = new end
+  if db.active == old then db.active = new end
+  return "renamed", old
+end
+
+-- Deletes a list. A list that still holds items is only deleted with confirm, together with its items.
+-- → "deleted" (and the name as saved), "unknown", "last" (the only list stays) or "items" (and the count).
+function ns.DeleteList(db, name, confirm)
+  local i = ns.FindList(db.lists, name)
+  if not i then return "unknown" end
+  if #db.lists == 1 then return "last" end
+  name = db.lists[i]
+  local n = ns.Count(ns.ListWishes(db, name))
+  if n > 0 and not confirm then return "items", n end
+  for id, w in pairs(ns.ListWishes(db, name)) do db.wishes[id] = nil end
+  table.remove(db.lists, i)
+  if db.active == name then db.active = db.lists[1] end
+  return "deleted", name
+end
+
+-- A command text that may start with a list name: "/lw add raid [item]".
+-- → the list (as saved) or nil, the rest of the text, and the first word when it looked like a list
+-- name but no list has it (nil otherwise).
+function ns.SplitTarget(lists, text)
+  text = type(text) == "string" and text or ""
+  local first, rest = text:match("^%s*(%S+)%s*(.-)%s*$")
+  if not first or first:find("|", 1, true) or #ns.ParseItems(first) > 0 then return nil, text, nil end
+  local i = ns.FindList(lists, first)
+  if i then return lists[i], rest, nil end
+  return nil, text, first
+end
+
+-- A chat text with the list of the wish behind it, once there is more than one list.
+function ns.WithList(db, w, text)
+  if #db.lists < 2 then return text end
+  return text .. " " .. string.format(L["(list: %s)"], ns.ListOf(db, w))
+end
+
+-- One line of /lw lists: "2. raid (3 items) - new items go here".
+function ns.ListsLine(db, i)
+  local name = db.lists[i]
+  local text = string.format(L["%d. %s (%d items)"], i, name, ns.Count(ns.ListWishes(db, name)))
+  if name == db.active then text = text .. L[" - new items go here"] end
   return text
 end

@@ -41,7 +41,7 @@ end
 -- Reports a hit on a wish in chat (with the link the game showed) and plays the alert.
 function ns.Report(kind, w, link, who)
   ns.Record(w, kind, now())
-  ns.Print(ns.HitText(kind, ns.WishText(w, link), who))
+  ns.Print(ns.WithList(ns.db, w, ns.HitText(kind, ns.WishText(w, link), who)))
   alert()
 end
 
@@ -145,16 +145,17 @@ local function onItemInfo(id, success)
   local name, link = ns.ItemInfo(id)
   w.name = w.name or name
   w.link = w.link or link
-  ns.Print(string.format(L["Added to your wish list: %s"], ns.WishText(w)))
+  ns.Print(ns.WithList(ns.db, w, string.format(L["Added to your wish list: %s"], ns.WishText(w))))
 end
 
 local function onLogin()
   LootWishesDB = LootWishesDB or {}
   local db = LootWishesDB
-  db.version = 1
+  db.version = 2 -- 1.2: several lists; 1.0 and 1.1 saved version 1 and the same wishes table
   db.wishes = db.wishes or {}
   db.settings = db.settings or {}
   if db.settings.sound == nil then db.settings.sound = true end
+  ns.SetupLists(db, L["main"])
   ns.db = db
 end
 
