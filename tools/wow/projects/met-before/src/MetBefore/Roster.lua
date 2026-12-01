@@ -79,8 +79,7 @@ end
 local function onLogin()
   MetBeforeDB = MetBeforeDB or {}
   local db = MetBeforeDB
-  db.version = 1
-  db.people = db.people or {}
+  ns.Upgrade(db)
   ns.db = db
   ns.Prune(db.people)
   local n = groupSize()

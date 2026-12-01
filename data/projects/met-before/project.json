@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "MetBefore-1.2.zip",
+      "changelog": "## Met Before 1.2\n\n- New: a **thumbs up or thumbs down** for every player. `/metbefore up Name-Realm` or `/metbefore down Name-Realm` rates a player, without a name (or with `target`) it rates your current target. A new rating replaces the old one, `/metbefore unrate Name-Realm` removes it.\n- The tooltip of a rated player shows \"Your rating: Thumbs up\" in green or \"Your rating: Thumbs down\" in red, between the meetings and your note.\n- `/metbefore list` shows the rating behind each player, `/metbefore list up` and `/metbefore list down` show only the players you rated that way, newest first.\n- You can rate a player you never grouped with. Rated players are kept like players with a note when the 2000 places are full, and `/metbefore forget` removes the rating together with the player.\n- Everything from 1.1 stays: the players you met, your notes, the current group and the German texts, which now include the ratings. Players from before 1.2 simply have no rating until you give one.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

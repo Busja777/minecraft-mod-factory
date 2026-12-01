@@ -253,9 +253,9 @@
       "art": "RF",
       "was": "Merkt sich Mitspieler, eigene Notiz im Tooltip (in Retail-Instanzen eingeschränkt)",
       "updates": [
-        "Daumen-Bewertung",
         "Suche",
-        "Hinweis beim Gruppenbeitritt"
+        "Hinweis beim Gruppenbeitritt",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
