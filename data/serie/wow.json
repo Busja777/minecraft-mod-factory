@@ -241,9 +241,9 @@
       "art": "RF",
       "was": "Links im Chat anklickbar, Chat kopieren",
       "updates": [
-        "ganzer Tab",
         "Link-Verlauf",
-        "Farben"
+        "Farben",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
@@ -409,9 +409,9 @@
       "art": "RF",
       "was": "Automatische Screenshots bei Level-Up, Erfolg, seltener Beute",
       "updates": [
-        "Anlässe wählbar",
         "ohne UI",
-        "Zeitraffer"
+        "Zeitraffer",
+        "Feinschliff nach Kommentaren"
       ]
     }
   ]

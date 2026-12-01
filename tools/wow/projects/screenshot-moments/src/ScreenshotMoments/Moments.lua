@@ -1,9 +1,10 @@
 local _, ns = ...
 local L = ns.L
 
--- Watches three moments: a level up, an achievement and epic loot of the player. Each one plans a
--- screenshot a second later (the game's toast is then on screen), at most one in ns.GAP seconds and
--- never during a loading screen. No combat log. Anything the game hands out as a secret value is skipped.
+-- Watches three moments: a level up, an achievement and epic loot of the player; since 1.2 each one
+-- can be switched off on its own. Each one plans a screenshot a second later (the game's toast is then
+-- on screen), at most one in ns.GAP seconds and never during a loading screen. No combat log. Anything
+-- the game hands out as a secret value is skipped.
 
 ns.NOTE_WAIT = 5 -- seconds in which the game's answer to a screenshot belongs to ours
 
@@ -60,8 +61,8 @@ function ns.Moment(occasion)
   return answer
 end
 
-local function on()
-  return ns.db and ns.db.settings.on
+local function on(key)
+  return ns.db ~= nil and ns.MomentOn(ns.db.settings, key)
 end
 
 -- The game's answer to a screenshot: a chat line only for ours, never for one taken by key.
@@ -108,9 +109,9 @@ end
 local function onLogin()
   ScreenshotMomentsDB = ScreenshotMomentsDB or {}
   local db = ScreenshotMomentsDB
-  db.version = 1
-  db.settings = db.settings or {}
-  if db.settings.on == nil then db.settings.on = true end
+  -- 1.0/1.1 saved { version = 1, settings = { on } }; 1.2 adds settings.moments and keeps the rest.
+  db.settings = ns.Migrate(db.settings)
+  db.version = 2
   ns.db = db
 end
 
@@ -129,14 +130,12 @@ frame:SetScript("OnEvent", function(_, event, ...)
     answered(true)
   elseif event == "SCREENSHOT_FAILED" then
     answered(false)
-  elseif not on() then
-    return
   elseif event == "PLAYER_LEVEL_UP" then
-    onLevel((...))
+    if on("level") then onLevel((...)) end
   elseif event == "ACHIEVEMENT_EARNED" then
-    onAchievement(...)
+    if on("achievement") then onAchievement(...) end
   elseif event == "CHAT_MSG_LOOT" then
-    onLoot((...))
+    if on("loot") then onLoot((...)) end
   end
 end)
 

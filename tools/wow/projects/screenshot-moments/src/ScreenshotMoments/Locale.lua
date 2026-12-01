@@ -13,7 +13,7 @@ local _, ns = ...
 -- client keeps the English word), Ladebildschirm (loading screen).
 -- The folder name "Screenshots" stays: it is the folder on disk. The addon's name stays English.
 -- Slash commands and their words stay English: players type them as they are (/smo on, /smo off,
--- /smo test, /shotmoments).
+-- /smo test, /shotmoments) and so do the moment words (/smo level, /smo achievement, /smo loot).
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -41,6 +41,20 @@ T.deDE = {
   ["epic loot %s"] = "epische Beute %s",
   ["Screenshot saved: %s."] = "Screenshot gespeichert: %s.",
   ["The screenshot did not work: %s."] = "Der Screenshot hat nicht geklappt: %s.",
+  -- 1.2: each moment on its own
+  ["Level up"] = "Stufenaufstieg",
+  ["Achievement"] = "Erfolg",
+  ["Epic loot"] = "Epische Beute",
+  ["%s (/smo %s): on"] = "%s (/smo %s): an",
+  ["%s (/smo %s): off"] = "%s (/smo %s): aus",
+  ["Screenshots at special moments are on, but not at every moment:"] =
+    "Screenshots bei besonderen Momenten sind an, aber nicht bei jedem:",
+  ["Screenshots are on, but every moment is switched off:"] =
+    "Screenshots sind an, aber jeder Moment ist ausgeschaltet:",
+  ["All screenshots are still off, /smo on switches them back on."] =
+    "Alle Screenshots sind noch aus, /smo on schaltet sie wieder ein.",
+  ["/smo level, /smo achievement or /smo loot with on or off after it switches one moment, for example /smo loot off."] =
+    "/smo level, /smo achievement oder /smo loot mit on oder off dahinter schaltet einen Moment ein oder aus, zum Beispiel /smo loot off.",
 }
 
 local own = GetLocale and T[GetLocale()]

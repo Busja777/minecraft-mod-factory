@@ -138,3 +138,68 @@ end
 function ns.FailedText(occasions)
   return string.format(L["The screenshot did not work: %s."], table.concat(occasions, ", "))
 end
+
+-- 1.2: each moment can be switched on or off on its own --------------------------------------------
+
+-- The moments in the order the status lists them. The key is also the word of the slash command.
+ns.MOMENTS = { "level", "achievement", "loot" }
+
+-- Words a player may type for a moment; the plural and short forms are forgiven.
+ns.MOMENT_WORDS = {
+  level = "level", levels = "level", lvl = "level",
+  achievement = "achievement", achievements = "achievement",
+  loot = "loot",
+}
+
+-- The name of a moment in the status list.
+function ns.MomentName(key)
+  if key == "level" then return L["Level up"] end
+  if key == "achievement" then return L["Achievement"] end
+  return L["Epic loot"]
+end
+
+-- Brings saved settings of any version to the current one. Nothing saved is dropped: the global
+-- switch of 1.0 stays as it is, a moment without a saved choice starts switched on.
+function ns.Migrate(settings)
+  if type(settings) ~= "table" then settings = {} end
+  if settings.on == nil then settings.on = true end
+  if type(settings.moments) ~= "table" then settings.moments = {} end
+  for _, key in ipairs(ns.MOMENTS) do
+    if type(settings.moments[key]) ~= "boolean" then settings.moments[key] = true end
+  end
+  return settings
+end
+
+-- True when a screenshot is wanted for this moment: the global switch and the moment's own one.
+function ns.MomentOn(settings, key)
+  if not settings or not settings.on then return false end
+  return not (type(settings.moments) == "table" and settings.moments[key] == false)
+end
+
+-- How many moments are switched on: "all", "some" or "none" (the global switch is not counted).
+function ns.MomentsState(settings)
+  local n = 0
+  for _, key in ipairs(ns.MOMENTS) do
+    if not (type(settings.moments) == "table" and settings.moments[key] == false) then n = n + 1 end
+  end
+  if n == #ns.MOMENTS then return "all" end
+  if n == 0 then return "none" end
+  return "some"
+end
+
+-- Reads a slash command. → action, moment key, switch:
+--   "on", "off", "test", "help"          the commands of 1.0;
+--   "moment", key, true / false / nil    "/smo level off"; nil shows the moment's state;
+--   "help"                               also for a moment followed by an unknown word.
+function ns.ParseCommand(msg)
+  local words = {}
+  for w in tostring(msg or ""):lower():gmatch("%S+") do words[#words + 1] = w end
+  local first, second = words[1] or "", words[2]
+  if first == "on" or first == "off" or first == "test" then return first end
+  local key = ns.MOMENT_WORDS[first]
+  if not key then return "help" end
+  if second == nil then return "moment", key, nil end
+  if second == "on" then return "moment", key, true end
+  if second == "off" then return "moment", key, false end
+  return "help"
+end
