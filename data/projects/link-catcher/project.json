@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "LinkCatcher-1.2.zip",
+      "changelog": "## Link Catcher 1.2\n\n- New: copy a **whole chat tab**. `/linkcatcher tab` puts every line of the chat tab you have open into the copy box, from the oldest line the tab still holds to the newest, not only the last 100.\n- `/linkcatcher tab 2` copies the second chat tab instead, whichever one is open. The box is titled with the tab's name, for example \"Copy tab: Guild\".\n- Like `/linkcatcher copy`, the tab is copied as plain text: colours and icons are left out, item links keep their [name] and caught web links become the bare address. Lines the game keeps hidden inside instances are left out and counted in the hint.\n- `/linkcatcher copy` still takes the last lines of your main chat window, and `/linkcatcher` now lists the new command too.\n- Everything from 1.1 stays: your on/off setting for clickable links and the German texts, which now include the new command.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

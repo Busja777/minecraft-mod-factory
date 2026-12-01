@@ -27,8 +27,13 @@ T.deDE = {
   ["Clickable links are off right now."] = "Anklickbare Links sind gerade ausgeschaltet.",
   ["This game version does not let addons change chat lines, so links stay plain text."] =
     "Diese Spielversion lässt Addons keine Chatzeilen ändern, deshalb bleiben Links einfacher Text.",
-  ["/linkcatcher copy shows the last lines of your main chat window to copy (/linkcatcher copy 50 for 50 lines), /linkcatcher on and /linkcatcher off switch the clickable links on and off. Click a link in chat to copy it."] =
-    "/linkcatcher copy zeigt die letzten Zeilen deines Hauptchatfensters zum Kopieren (/linkcatcher copy 50 für 50 Zeilen), /linkcatcher on und /linkcatcher off schalten die anklickbaren Links ein und aus. Klicke auf einen Link im Chat, um ihn zu kopieren.",
+  ["/linkcatcher copy shows the last lines of your main chat window to copy (/linkcatcher copy 50 for 50 lines), /linkcatcher tab the whole chat tab you have open (/linkcatcher tab 2 for the second tab), /linkcatcher on and /linkcatcher off switch the clickable links on and off. Click a link in chat to copy it."] =
+    "/linkcatcher copy zeigt die letzten Zeilen deines Hauptchatfensters zum Kopieren (/linkcatcher copy 50 für 50 Zeilen), /linkcatcher tab den ganzen Chat-Tab, den du offen hast (/linkcatcher tab 2 für den zweiten Tab), /linkcatcher on und /linkcatcher off schalten die anklickbaren Links ein und aus. Klicke auf einen Link im Chat, um ihn zu kopieren.",
+  -- 1.2: whole chat tab. "Tab" as the German client calls the chat tabs.
+  ["Copy tab"] = "Tab kopieren",
+  ["Copy tab: %s"] = "Tab kopieren: %s",
+  ["Chat tabs are numbered 1 to %d."] = "Chat-Tabs sind von 1 bis %d nummeriert.",
+  ["Chat tab %d is not in use."] = "Chat-Tab %d wird nicht benutzt.",
 }
 
 local own = GetLocale and T[GetLocale()]
