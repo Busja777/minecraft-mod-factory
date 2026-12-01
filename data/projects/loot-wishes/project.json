@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "LootWishes-1.2.zip",
+      "changelog": "## Loot Wishes 1.2\n\n- New: **several wish lists**, for example one for transmog and one for the raid. `/lw new raid` starts a list and switches to it, `/lw use transmog` switches back, `/lw lists` shows all your lists with how many items each holds. Up to 10 lists.\n- `/lw add raid <item>` puts an item on a chosen list without switching. An item sits on one list: adding it to another list moves it there, with its hits kept.\n- Alerts for the loot window, loot rolls, loot lines and merchants now name the list of the item, for example \"is in this loot. (list: raid)\", and so does the tooltip: \"On your wish list: raid\". With a single list everything looks as before.\n- `/lw list raid` shows one list, `/lw remove raid 2` takes the second item of that list off. `/lw rename raid mythic` renames a list, `/lw dellist raid` deletes an empty list; a list that still holds items is only deleted with `/lw dellist raid confirm`.\n- List names are one word of up to 20 characters. You always keep at least one list: the last one cannot be deleted, only renamed.\n- Everything from 1.1 stays: your wish list becomes the first list (\"main\", \"haupt\" on German clients) with all its items, hits and the items you got, your sound setting is kept, and the German texts now include the lists.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

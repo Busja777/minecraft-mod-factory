@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "ChoreList-1.2.zip",
+      "changelog": "## Chore List 1.2\n\n- New: **templates** for all your characters. `/chores save Main` keeps your daily and weekly list under a name, `/chores load Main` puts them on another character of your account.\n- Loading only adds what is missing: tasks already on the list stay as they are, ticks included, and nothing is removed. A task that no longer fits on a full list (30 tasks) is counted in chat.\n- `/chores templates` lists all templates with their number, their tasks and the character who saved them, `/chores delete Main` or `/chores delete 2` deletes one. Saving again under the same name replaces the template. Up to 20 templates, names up to 30 characters.\n- A template keeps the task texts, not the ticks: every character starts its own week with open tasks.\n- The window shows the template commands below the lists, and `/chores help` explains them.\n- Everything from 1.1 stays: each character's own lists and ticks, the resets, the window position and the German texts, which now include the templates.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

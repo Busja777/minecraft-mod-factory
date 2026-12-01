@@ -93,7 +93,7 @@ local function create()
 
   local scroll = frameFrom("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 12, -32)
-  scroll:SetPoint("BOTTOMRIGHT", -32, 34)
+  scroll:SetPoint("BOTTOMRIGHT", -32, 48)
   local content = CreateFrame("Frame", nil, scroll)
   content:SetSize(WIDTH, 1)
   scroll:SetScrollChild(content)
@@ -111,6 +111,10 @@ local function create()
   f.hint = text(f, "GameFontDisableSmall", "CENTER")
   f.hint:SetPoint("BOTTOM", 0, 14)
   f.hint:SetText(L["Add with /chores add daily or weekly, then the task."])
+  -- 1.2: the templates, one line above the first hint.
+  f.templateHint = text(f, "GameFontDisableSmall", "CENTER")
+  f.templateHint:SetPoint("BOTTOM", 0, 28)
+  f.templateHint:SetText(L["Templates: /chores save, load or templates."])
 
   f:SetScript("OnShow", function() ns.Refresh() end)
   return f

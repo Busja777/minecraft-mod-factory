@@ -11,7 +11,8 @@ local _, ns = ...
 -- and case. Game terms inside sentences are written as the German client names them: Spieler (PLAYER),
 -- Ziel (TARGET), Realm (FRIENDS_LIST_REALM), Gruppe (group), Notiz (note, LABEL_NOTE), Addon.
 -- Slash commands and their words stay English: players type them as they are (/metbefore note target,
--- /metbefore forget Name-Realm); "Name-Realm" reads the same in German.
+-- /metbefore forget Name-Realm, 1.2: /metbefore up, down, unrate, list up); "Name-Realm" reads the same in German.
+-- 1.2: "Daumen hoch / Daumen runter" is the German wording for thumbs up / down, "Wertung" for rating.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -38,6 +39,18 @@ T.deDE = {
   ["%s forgotten."] = "%s vergessen.",
   ["/metbefore list shows the last 10 players you grouped with, /metbefore note Name-Realm text sets your note (no text removes it), /metbefore note target text notes your target, /metbefore forget Name-Realm removes a player."] =
     "/metbefore list zeigt die letzten 10 Spieler aus deinen Gruppen, /metbefore note Name-Realm Text setzt deine Notiz (ohne Text wird sie gelöscht), /metbefore note target Text notiert etwas zu deinem Ziel, /metbefore forget Name-Realm entfernt einen Spieler.",
+  -- 1.2: thumbs rating
+  ["Thumbs up"] = "Daumen hoch", ["Thumbs down"] = "Daumen runter",
+  ["Your rating: %s"] = "Deine Wertung: %s", [" [%s]"] = " [%s]",
+  ["Thumbs up for %s."] = "Daumen hoch für %s.", ["Thumbs down for %s."] = "Daumen runter für %s.",
+  ["Rating on %s removed."] = "Wertung zu %s gelöscht.",
+  ["No rating on %s to remove."] = "Zu %s gibt es keine Wertung zum Löschen.",
+  ["No player has a thumbs up from you yet."] = "Noch kein Spieler hat von dir Daumen hoch.",
+  ["No player has a thumbs down from you yet."] = "Noch kein Spieler hat von dir Daumen runter.",
+  ["The last %d players with a thumbs up, newest first:"] = "Die letzten %d Spieler mit Daumen hoch, neueste zuerst:",
+  ["The last %d players with a thumbs down, newest first:"] = "Die letzten %d Spieler mit Daumen runter, neueste zuerst:",
+  ["/metbefore up Name-Realm or /metbefore down Name-Realm gives a player a thumbs up or down (without a name: your target), /metbefore unrate Name-Realm removes it, /metbefore list up or /metbefore list down shows only those players."] =
+    "/metbefore up Name-Realm oder /metbefore down Name-Realm gibt einem Spieler Daumen hoch oder runter (ohne Name: deinem Ziel), /metbefore unrate Name-Realm löscht die Wertung, /metbefore list up oder /metbefore list down zeigt nur diese Spieler.",
 }
 
 local own = GetLocale and T[GetLocale()]

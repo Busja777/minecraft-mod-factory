@@ -1,18 +1,43 @@
 local _, ns = ...
 local L = ns.L
 
--- /smo shows whether the screenshots are on; on, off and test do the rest.
+-- /smo shows the state of every moment; on, off, test and the moment switches do the rest.
 
-local function status()
-  if ns.db.settings.on then
-    ns.Print(L["Screenshots at a level up, an achievement and epic loot are on."])
-  else
-    ns.Print(L["Screenshots at special moments are off."])
+-- The state of one moment, with the word that switches it.
+local function momentLine(key)
+  local name = ns.MomentName(key)
+  if ns.db.settings.moments[key] then
+    return string.format(L["%s (/smo %s): on"], name, key)
   end
+  return string.format(L["%s (/smo %s): off"], name, key)
+end
+
+local function list()
+  for _, key in ipairs(ns.MOMENTS) do ns.Print(momentLine(key)) end
+end
+
+-- The global switch. When some moments are switched off, the list follows, so the line never
+-- promises a moment that is off. With `full`, the list always follows.
+local function status(full)
+  local settings = ns.db.settings
+  local moments = ns.MomentsState(settings)
+  if not settings.on then
+    ns.Print(L["Screenshots at special moments are off."])
+  elseif moments == "all" then
+    ns.Print(L["Screenshots at a level up, an achievement and epic loot are on."])
+  elseif moments == "some" then
+    ns.Print(L["Screenshots at special moments are on, but not at every moment:"])
+    full = true
+  else
+    ns.Print(L["Screenshots are on, but every moment is switched off:"])
+    full = true
+  end
+  if full then list() end
 end
 
 local function help()
   ns.Print(L["/smo on or /smo off switches the screenshots, /smo test takes a test screenshot. They are saved in the Screenshots folder of the game."])
+  ns.Print(L["/smo level, /smo achievement or /smo loot with on or off after it switches one moment, for example /smo loot off."])
 end
 
 local function test()
@@ -27,21 +52,32 @@ local function test()
   end
 end
 
+-- "/smo level off": one moment on or off; "/smo level" shows it.
+local function moment(key, value)
+  if value ~= nil then ns.db.settings.moments[key] = value end
+  ns.Print(momentLine(key))
+  if not ns.db.settings.on then
+    ns.Print(L["All screenshots are still off, /smo on switches them back on."])
+  end
+end
+
 SLASH_SHOTMOMENTS1 = "/shotmoments"
 SLASH_SHOTMOMENTS2 = "/smo"
 SlashCmdList.SHOTMOMENTS = function(msg)
   if not ns.db then return end
-  local cmd = strtrim(msg or ""):lower():match("^(%S*)")
-  if cmd == "on" then
+  local action, key, value = ns.ParseCommand(strtrim(msg or ""))
+  if action == "on" then
     ns.db.settings.on = true
     status()
-  elseif cmd == "off" then
+  elseif action == "off" then
     ns.db.settings.on = false
     status()
-  elseif cmd == "test" then
+  elseif action == "test" then
     test()
+  elseif action == "moment" then
+    moment(key, value)
   else
-    status()
+    status(true)
     help()
   end
 end

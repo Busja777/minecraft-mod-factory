@@ -79,15 +79,55 @@ function ns.Install()
   end
 end
 
-local HELP = L["/linkcatcher copy shows the last lines of your main chat window to copy (/linkcatcher copy 50 for 50 lines), /linkcatcher on and /linkcatcher off switch the clickable links on and off. Click a link in chat to copy it."]
+local HELP = L["/linkcatcher copy shows the last lines of your main chat window to copy (/linkcatcher copy 50 for 50 lines), /linkcatcher tab the whole chat tab you have open (/linkcatcher tab 2 for the second tab), /linkcatcher on and /linkcatcher off switch the clickable links on and off. Click a link in chat to copy it."]
 
-function ns.Copy(arg)
-  local lines, skipped = ns.CollectLines(DEFAULT_CHAT_FRAME, ns.LineCount(arg))
+-- Opens the copy box with lines read from a chat window, or says why there is nothing to show.
+local function showLines(title, lines, skipped)
   if not lines then return ns.Print(L["The chat window cannot be read."]) end
   if #lines == 0 then return ns.Print(L["There is nothing to copy."]) end
   local hint = L["Press Ctrl+C (Cmd+C on a Mac) to copy, Escape to close."]
   if skipped > 0 then hint = string.format(L["%d hidden lines left out. "], skipped) .. hint end
-  ns.ShowText(L["Copy chat"], table.concat(lines, "\n"), hint)
+  ns.ShowText(title, table.concat(lines, "\n"), hint)
+end
+
+function ns.Copy(arg)
+  local lines, skipped = ns.CollectLines(DEFAULT_CHAT_FRAME, ns.LineCount(arg))
+  showLines(L["Copy chat"], lines, skipped)
+end
+
+-- Name, shown and docked of a chat window as the game reports them. FCF_GetChatWindowInfo also
+-- knows temporary whisper windows; GetChatWindowInfo only the numbered ones.
+local function windowInfo(frame)
+  local id = frame.GetID and frame:GetID()
+  local info = FCF_GetChatWindowInfo or GetChatWindowInfo
+  if ns.IsSecret(id) or type(id) ~= "number" or not info then return frame.name end
+  local name, _, _, _, _, _, shown, _, docked = info(id)
+  return name, shown, docked
+end
+
+function ns.MaxTabs()
+  local n = NUM_CHAT_WINDOWS
+  if ns.IsSecret(n) or type(n) ~= "number" then return 10 end
+  return n
+end
+
+-- Every line of a chat tab: the one you are looking at, or the numbered one (ChatFrame<n>).
+function ns.CopyTab(arg)
+  local max = ns.MaxTabs()
+  local n = ns.TabNumber(arg, max)
+  if not n then return ns.Print(string.format(L["Chat tabs are numbered 1 to %d."], max)) end
+  local frame
+  if n == 0 then
+    frame = SELECTED_CHAT_FRAME or DEFAULT_CHAT_FRAME
+  else
+    frame = _G["ChatFrame" .. n]
+    if type(frame) ~= "table" or not ns.TabInUse(windowInfo(frame)) then
+      return ns.Print(string.format(L["Chat tab %d is not in use."], n))
+    end
+  end
+  if type(frame) ~= "table" then return ns.Print(L["The chat window cannot be read."]) end
+  local lines, skipped = ns.CollectLines(frame, nil)
+  showLines(ns.TabTitle((windowInfo(frame))), lines, skipped)
 end
 
 function ns.Command(input)
@@ -95,6 +135,8 @@ function ns.Command(input)
   cmd = cmd:lower()
   if cmd == "copy" then
     ns.Copy(rest)
+  elseif cmd == "tab" then
+    ns.CopyTab(rest)
   elseif cmd == "on" or cmd == "off" then
     ns.db.enabled = cmd == "on"
     ns.Print(cmd == "on" and L["Web links in chat are clickable."] or L["Web links in chat stay plain text."])

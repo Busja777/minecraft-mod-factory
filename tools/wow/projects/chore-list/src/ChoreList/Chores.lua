@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- The character's lists in ChoreListCharDB and the reset check: at login (a reset that passed
+-- The character's lists in ChoreListCharDB (1.2: the templates account-wide in ChoreListDB) and the reset check: at login (a reset that passed
 -- while offline) and every few seconds while playing.
 
 local TICK = 10 -- seconds between two reset checks
@@ -50,9 +50,20 @@ function ns.CheckResets(offline)
   if changed and ns.Refresh then ns.Refresh() end
 end
 
+-- "Name-Realm" of the character, written into a template it saves; nil when it cannot be read.
+function ns.CharacterName()
+  local name = UnitName and UnitName("player")
+  local realm = GetRealmName and GetRealmName()
+  if type(name) ~= "string" or ns.IsSecret(name) or name == "" then return nil end
+  if type(realm) ~= "string" or ns.IsSecret(realm) or realm == "" then return name end
+  return name .. "-" .. realm
+end
+
 local function onLogin()
   ChoreListCharDB = ns.Normalize(ChoreListCharDB)
   ns.db = ChoreListCharDB
+  ChoreListDB = ns.NormalizeAccount(ChoreListDB) -- 1.2; absent before, so it starts empty
+  ns.store = ChoreListDB
   ns.CheckResets(true)
 end
 

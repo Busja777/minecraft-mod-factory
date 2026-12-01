@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "ScreenshotMoments-1.2.zip",
+      "changelog": "## Screenshot Moments 1.2\n\n- New: choose your **moments**. Each one can now be switched on or off on its own: `/smo level off` stops the screenshots at a level up, `/smo achievement off` those at an achievement, `/smo loot off` those at epic loot. `/smo level on` brings one back.\n- `/smo` now lists every moment with its state, for example \"Epic loot (/smo loot): off\". When some moments are off, `/smo on` shows the list as well, so you always see what is still caught.\n- `/smo off` still switches every screenshot off at once, and your moment choices stay as they were for the next `/smo on`. `/smo test` works whatever you have switched off.\n- A moment that is switched off is left out of a shared screenshot, and the chat line only names the moments you want.\n- Everything from 1.1 stays: your on or off setting, which now counts for all moments, the 10-second gap, the loading-screen block and the German texts, which now include the moment list. After the update every moment starts switched on.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

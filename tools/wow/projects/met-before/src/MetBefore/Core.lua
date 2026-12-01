@@ -3,7 +3,8 @@ local L = ns.L
 
 -- Pure bookkeeping: no frames, no events. Everything here runs outside the game in the tests.
 --
--- people = { [key] = { name = "Grumbash-Argent Dawn", first = t, last = t, times = n, zone = "...", note = "..." } }
+-- people = { [key] = { name = "Grumbash-Argent Dawn", first = t, last = t, times = n, zone = "...", note = "...",
+--                      rating = "up" or "down" (1.2) } }
 -- key    = "grumbash-argentdawn": lower case, realm without spaces, hyphens or apostrophes, so
 --          "Argent Dawn" (UnitName) and "ArgentDawn" (typed) are the same player.
 -- session = { seen = { [key] = true }, skip = { [key] = true }, at = t }: the players already counted in
@@ -13,6 +14,15 @@ ns.MAX_PEOPLE = 2000   -- players kept; the ones met longest ago go first, playe
 ns.SESSION_GAP = 3600  -- seconds offline after which a saved group session counts as over
 ns.LIST = 10           -- players shown by /metbefore list
 ns.MAX_NOTE = 200      -- characters of a note
+ns.DB_VERSION = 2      -- 1: 1.0 and 1.1, 2: 1.2 (thumbs rating)
+
+-- Brings saved data of any older version up to date. Nothing saved is ever removed: a 1.0/1.1 player
+-- simply has no rating yet.
+function ns.Upgrade(db)
+  if type(db.people) ~= "table" then db.people = {} end
+  if type(db.version) ~= "number" or db.version < ns.DB_VERSION then db.version = ns.DB_VERSION end
+  return db
+end
 
 function ns.IsSecret(value)
   return issecretvalue ~= nil and issecretvalue(value) and true or false
@@ -86,13 +96,20 @@ local function count(people)
   return n
 end
 
--- Removes the players met longest ago until at most `max` are left. Players with a note go last.
+-- 1.2: the thumbs rating of a player, "up", "down" or nil; anything else saved counts as no rating.
+function ns.Rating(p)
+  if type(p) ~= "table" then return nil end
+  if p.rating == "up" or p.rating == "down" then return p.rating end
+  return nil
+end
+
+-- Removes the players met longest ago until at most `max` are left. Players with a note or a rating go last.
 function ns.Prune(people, max)
   max = max or ns.MAX_PEOPLE
   local n = count(people)
   if n <= max then return 0 end
   local rows = {}
-  for key, p in pairs(people) do rows[#rows + 1] = { key = key, note = p.note ~= nil, last = p.last or 0 } end
+  for key, p in pairs(people) do rows[#rows + 1] = { key = key, note = p.note ~= nil or ns.Rating(p) ~= nil, last = p.last or 0 } end
   table.sort(rows, function(a, b)
     if a.note ~= b.note then return not a.note end
     if a.last ~= b.last then return a.last < b.last end
@@ -196,10 +213,33 @@ function ns.SetNote(people, typed, text, home)
   return p, key
 end
 
--- The players met most recently, newest first.
-function ns.Recent(people, n)
+-- 1.2: sets ("up", "down") or (nil) removes the rating of a player; a player never met is added.
+-- → the entry, its key and the rating it had before; nil when the name is unusable or there is no rating
+--   to remove; nil, nil, nil, names when it is not unique.
+function ns.SetRating(people, typed, rating, home)
+  if rating ~= nil and rating ~= "up" and rating ~= "down" then return nil end
+  local key, names = ns.Find(people, typed, home)
+  if not key then
+    if names and #names > 1 then return nil, nil, nil, names end
+    if not rating then return nil end
+    local name, realm = ns.SplitTyped(typed)
+    key = ns.Key(name, realm, home)
+    if not key then return nil end
+    people[key] = { times = 0, name = ns.DisplayName(name, realm, home) }
+  end
+  local p = people[key]
+  local before = ns.Rating(p)
+  if not rating and not before then return nil end
+  p.rating = rating
+  return p, key, before
+end
+
+-- The players met most recently, newest first. With `rating` ("up"/"down") only the players rated so.
+function ns.Recent(people, n, rating)
   local rows = {}
-  for key, p in pairs(people) do rows[#rows + 1] = { key = key, p = p } end
+  for key, p in pairs(people) do
+    if not rating or ns.Rating(p) == rating then rows[#rows + 1] = { key = key, p = p } end
+  end
   table.sort(rows, function(a, b)
     local la, lb = a.p.last or 0, b.p.last or 0
     if la ~= lb then return la > lb end
@@ -234,14 +274,27 @@ function ns.MetText(p, now)
   return text
 end
 
--- The tooltip lines of a player: { met line or nil, note line or nil }.
-function ns.TooltipLines(p, now)
-  if not p then return nil, nil end
-  local note = p.note and (ns.GameText("NOTE_COLON", "Note:") .. " " .. p.note) or nil
-  return ns.MetText(p, now), note
+-- 1.2: "Thumbs up" / "Thumbs down", nil without a rating.
+function ns.RatingText(rating)
+  if rating == "up" then return L["Thumbs up"] end
+  if rating == "down" then return L["Thumbs down"] end
+  return nil
 end
 
--- One line of /metbefore list: "Grumbash-Argent Dawn: 3 times, last 2 days ago, Silvermoon City - note"
+ns.RATING_COLOR = { up = { 0.25, 1, 0.25 }, down = { 1, 0.25, 0.25 } }
+ns.RATING_CODE = { up = "|cff40ff40", down = "|cffff4040" }
+
+-- The tooltip lines of a player: met line or nil, note line or nil, rating line or nil (1.2).
+function ns.TooltipLines(p, now)
+  if not p then return nil, nil, nil end
+  local note = p.note and (ns.GameText("NOTE_COLON", "Note:") .. " " .. p.note) or nil
+  local rating = ns.RatingText(ns.Rating(p))
+  if rating then rating = string.format(L["Your rating: %s"], rating) end
+  return ns.MetText(p, now), note, rating
+end
+
+-- One line of /metbefore list: "Grumbash-Argent Dawn: 3 times, last 2 days ago in Silvermoon City [Thumbs up] - note"
+-- (the rating in green or red).
 function ns.ListText(p, now)
   local parts = { p.name or "?" }
   local text
@@ -251,6 +304,8 @@ function ns.ListText(p, now)
   else
     text = string.format(L["%s: not met yet"], parts[1])
   end
+  local rating = ns.Rating(p)
+  if rating then text = text .. string.format(L[" [%s]"], ns.RATING_CODE[rating] .. ns.RatingText(rating) .. "|r") end
   if p.note then text = text .. string.format(L[" - %s"], p.note) end
   return text
 end

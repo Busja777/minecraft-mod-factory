@@ -2,9 +2,11 @@ local _, ns = ...
 local L = ns.L
 
 -- /chores opens the window; add, done, remove and list work from chat as well.
+-- 1.2: save, load, templates and delete handle the account-wide templates.
 
 local function help()
   ns.Print(L["/chores opens the list, /chores add daily Feed the pet adds a task (or weekly), /chores done daily 2 ticks a task off, /chores remove weekly 1 removes one, /chores list shows both lists in chat."])
+  ns.Print(L["Templates for all your characters: /chores save Main saves both lists, /chores load Main adds them on another character, /chores templates lists them, /chores delete Main deletes one."])
 end
 
 local function add(rest)
@@ -55,6 +57,39 @@ local function show()
   end
 end
 
+local function saveTemplate(name)
+  local template, info = ns.SaveTemplate(ns.store, name, ns.db, ns.CharacterName())
+  if not template then return ns.Print(ns.SaveFailText(info)) end
+  local text = info and L["Template %s replaced: %d daily and %d weekly tasks."] or L["Saved template %s: %d daily and %d weekly tasks."]
+  ns.Print(string.format(text, template.name, #template.daily, #template.weekly))
+end
+
+local function loadTemplate(name)
+  local _, template = ns.FindTemplate(ns.store, name)
+  if not template then return ns.Print(L["No such template. /chores templates shows them all."]) end
+  local added, already, full = ns.LoadTemplate(ns.db, template)
+  ns.Print(string.format(L["Loaded template %s: %d new tasks, %d already on your lists."], template.name, added, already))
+  if full > 0 then ns.Print(string.format(L["%d tasks did not fit: a list holds at most %d tasks."], full, ns.MAX_TASKS)) end
+  ns.Refresh()
+end
+
+local function deleteTemplate(name)
+  local template = ns.DeleteTemplate(ns.store, name)
+  if not template then return ns.Print(L["No such template. /chores templates shows them all."]) end
+  ns.Print(string.format(L["Deleted template: %s"], template.name))
+end
+
+local function listTemplates()
+  local list = ns.SortedTemplates(ns.store)
+  if #list == 0 then return ns.Print(L["No templates yet. /chores save Main saves both lists as a template."]) end
+  ns.Print(L["Templates for all your characters:"])
+  for i, t in ipairs(list) do
+    local line = string.format(L["%d. %s: %d daily, %d weekly tasks"], i, t.name, #t.daily, #t.weekly)
+    if t.from then line = line .. " " .. string.format(L["(from %s)"], t.from) end
+    ns.Print(line)
+  end
+end
+
 SLASH_CHORELIST1 = "/chores"
 SLASH_CHORELIST2 = "/chorelist"
 SlashCmdList.CHORELIST = function(msg)
@@ -71,6 +106,14 @@ SlashCmdList.CHORELIST = function(msg)
     remove(rest)
   elseif word == "list" then
     show()
+  elseif word == "save" then
+    saveTemplate(rest)
+  elseif word == "load" then
+    loadTemplate(rest)
+  elseif word == "delete" then
+    deleteTemplate(rest)
+  elseif word == "templates" then
+    listTemplates()
   else
     help()
   end

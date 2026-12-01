@@ -22,6 +22,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "LoginBell-1.2.zip",
+      "changelog": "## Login Bell 1.2\n\n- New: a **favourites list**. `/lb fav add Ohm` puts a name on it, `/lb fav remove Ohm` takes it off and `/lb fav` lists your favourites. Names work in any capital letters, and a name without a realm counts on every realm, while `Ohm-Silvermoon` counts only on that realm.\n- When a favourite comes online, the line in chat is orange (\"Favourite online: Name\"), a louder bell plays (the ready check sound) and the name also appears in the middle of the screen. `/lb test fav` lets you hear it.\n- New switch `/lb only on`: only your favourites ring, everyone else stays quiet. `/lb only off` brings back everybody as before.\n- A favourite rings even when friends or guild members are switched off, so you can keep the guild quiet and still hear the people you care about. Battle.net friends can be favourites by their name or BattleTag.\n- Everything from 1.1 stays: your settings, the 5-minute cooldown, the quiet start after login and the German texts, which now include the favourites.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

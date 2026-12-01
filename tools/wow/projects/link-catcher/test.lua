@@ -361,7 +361,7 @@ end
 test("German client: the help and the switches in German, the command words stay English", function(wow)
   german(wow)
   wow.slash("/linkcatcher")
-  eq(lastChat(wow), P .. "/linkcatcher copy zeigt die letzten Zeilen deines Hauptchatfensters zum Kopieren (/linkcatcher copy 50 für 50 Zeilen), /linkcatcher on und /linkcatcher off schalten die anklickbaren Links ein und aus. Klicke auf einen Link im Chat, um ihn zu kopieren.")
+  eq(lastChat(wow), P .. "/linkcatcher copy zeigt die letzten Zeilen deines Hauptchatfensters zum Kopieren (/linkcatcher copy 50 für 50 Zeilen), /linkcatcher tab den ganzen Chat-Tab, den du offen hast (/linkcatcher tab 2 für den zweiten Tab), /linkcatcher on und /linkcatcher off schalten die anklickbaren Links ein und aus. Klicke auf einen Link im Chat, um ihn zu kopieren.")
   wow.slash("/linkcatcher aus")
   eq(LinkCatcherDB.enabled, true, "German command words are not commands")
   wow.slash("/linkcatcher off")
@@ -412,7 +412,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     n = n + 1
     eq(placeholders(text), placeholders(key), key)
   end
-  eq(n, 13, "every text on screen has its German one")
+  eq(n, 17, "every text on screen has its German one")
   eq(ns.L["%d hidden lines left out. "]:sub(-1), " ", "the hint after it keeps its space")
 end)
 
@@ -426,4 +426,172 @@ test("an English client keeps the English texts", function(wow)
   eq(ns.Window().hint:GetText(), "1 hidden lines left out. Press Ctrl+C (Cmd+C on a Mac) to copy, Escape to close.")
   wow.slash("/linkcatcher off")
   eq(lastChat(wow), P .. "Web links in chat stay plain text.")
+end)
+
+-- 1.2: the whole chat tab -------------------------------------------------------------------------------
+
+-- Chat windows as the game has them: ChatFrame1..n with their lines, GetChatWindowInfo per window
+-- (name, fontSize, r, g, b, alpha, shown, locked, docked) and the tab the player looks at.
+local function tabs(list, selected)
+  NUM_CHAT_WINDOWS = 10
+  game.windows = {}
+  for i, w in ipairs(list) do
+    local frame = i == 1 and DEFAULT_CHAT_FRAME or {}
+    frame.GetID = function() return i end
+    frame.GetNumMessages = function() return #w.lines end
+    frame.GetMessageInfo = function(_, k) return w.lines[k], 1, 1, 1 end
+    _G["ChatFrame" .. i] = frame
+    game.windows[i] = w
+  end
+  GetChatWindowInfo = function(id)
+    local w = game.windows[id]
+    if not w then return "", 14, 0, 0, 0, 0, false, false, nil end
+    return w.name, 14, 0, 0, 0, 0, w.shown ~= false, false, w.docked
+  end
+  SELECTED_CHAT_FRAME = _G["ChatFrame" .. (selected or 1)]
+end
+
+local function many(n, word)
+  local out = {}
+  for i = 1, n do out[i] = word .. " " .. i end
+  return out
+end
+
+test("/linkcatcher tab copies every line of the tab you have open, not only the last 100", function(wow)
+  local ns = boot(wow)
+  tabs({ { name = "General", lines = many(30, "general"), docked = 1 },
+         { name = "Guild", lines = many(700, "guild"), docked = 2 } }, 2)
+  wow.slash("/linkcatcher tab")
+  local f = ns.Window()
+  eq(f:IsShown(), true)
+  eq(f.title:GetText(), "Copy tab: Guild")
+  local text = f.box:GetText()
+  eq(select(2, text:gsub("\n", "")) + 1, 700, "all 700 lines, more than /linkcatcher copy allows")
+  eq(text:sub(1, 8), "guild 1\n", "starts with the oldest line")
+  eq(text:sub(-9), "guild 700", "ends with the newest line")
+  eq(f.hint:GetText(), "Press Ctrl+C (Cmd+C on a Mac) to copy, Escape to close.")
+end)
+
+test("/linkcatcher copy still reads the main chat window, not the open tab", function(wow)
+  local ns = boot(wow)
+  tabs({ { name = "General", lines = many(150, "general"), docked = 1 },
+         { name = "Guild", lines = { "guild 1" }, docked = 2 } }, 2)
+  wow.slash("/linkcatcher copy")
+  local text = ns.Window().box:GetText()
+  eq(ns.Window().title:GetText(), "Copy chat")
+  eq(select(2, text:gsub("\n", "")) + 1, 100)
+  eq(text:sub(1, 10), "general 51")
+end)
+
+test("/linkcatcher tab 2 copies a numbered tab, whichever is open", function(wow)
+  local ns = boot(wow)
+  tabs({ { name = "General", lines = { "hello" }, docked = 1 },
+         { name = "Trade", lines = { "|cffa335ee|Hitem:19019|h[Thunderfury]|h|r wts", "[Mira]: |cff3fa9f5|Haddon:LinkCatcher:4|h[raider.io]|h|r" }, docked = 2 } }, 1)
+  wow.slash("/linkcatcher tab 2")
+  eq(ns.Window().title:GetText(), "Copy tab: Trade")
+  eq(ns.Window().box:GetText(), "[Thunderfury] wts\n[Mira]: raider.io", "codes stripped like in /linkcatcher copy")
+  wow.slash("/linkcatcher TAB 1")
+  eq(ns.Window().box:GetText(), "hello", "command word in any case")
+end)
+
+test("/linkcatcher tab skips secret lines and says how many", function(wow)
+  local ns = boot(wow)
+  tabs({ { name = "Instance", lines = { "pull now", { secret = true }, { secret = true }, "gg" }, docked = 1 } })
+  wow.slash("/linkcatcher tab")
+  eq(ns.Window().box:GetText(), "pull now\ngg")
+  eq(ns.Window().hint:GetText():sub(1, 26), "2 hidden lines left out. P")
+end)
+
+test("/linkcatcher tab with a wrong number, an unused tab or an empty tab", function(wow)
+  local ns = boot(wow)
+  tabs({ { name = "General", lines = {}, docked = 1 },
+         { name = "Old", lines = { "x" }, shown = false } })
+  for _, arg in ipairs({ "0", "11", "abc", "2.5", "-1" }) do
+    wow.slash("/linkcatcher tab " .. arg)
+    eq(lastChat(wow), P .. "Chat tabs are numbered 1 to 10.", arg)
+  end
+  wow.slash("/linkcatcher tab 2")
+  eq(lastChat(wow), P .. "Chat tab 2 is not in use.", "closed tab")
+  wow.slash("/linkcatcher tab 5")
+  eq(lastChat(wow), P .. "Chat tab 5 is not in use.", "never created")
+  wow.slash("/linkcatcher tab")
+  eq(lastChat(wow), P .. "There is nothing to copy.")
+  eq(ns.Window(), nil, "no window opened")
+end)
+
+test("/linkcatcher tab without the client's tab functions falls back to the main window", function(wow)
+  local ns = boot(wow)
+  game.lines = { "one", "two" }
+  wow.slash("/linkcatcher tab")
+  eq(ns.Window().title:GetText(), "Copy tab", "no name known")
+  eq(ns.Window().box:GetText(), "one\ntwo")
+  wow.slash("/linkcatcher tab 3")
+  eq(lastChat(wow), P .. "Chat tab 3 is not in use.", "no ChatFrame3")
+  DEFAULT_CHAT_FRAME.GetNumMessages = nil
+  wow.slash("/linkcatcher tab")
+  eq(lastChat(wow), P .. "The chat window cannot be read.")
+end)
+
+test("a temporary whisper window: FCF_GetChatWindowInfo names it", function(wow)
+  local ns = boot(wow)
+  tabs({ { name = "General", lines = { "a" }, docked = 1 } })
+  local whisper = { GetID = function() return 11 end, GetNumMessages = function() return 1 end,
+    GetMessageInfo = function() return "Mira whispers: hi", 1, 1, 1 end }
+  SELECTED_CHAT_FRAME = whisper
+  FCF_GetChatWindowInfo = function(id) if id == 11 then return "Mira", 14, 0, 0, 0, 0, true, false, 1 end end
+  wow.slash("/linkcatcher tab")
+  eq(ns.Window().title:GetText(), "Copy tab: Mira")
+  eq(ns.Window().box:GetText(), "Mira whispers: hi")
+end)
+
+test("pure tab helpers: numbers, tabs in use and titles", function(wow)
+  local ns = boot(wow)
+  eq(ns.TabNumber("", 10), 0)
+  eq(ns.TabNumber(nil, 10), 0)
+  eq(ns.TabNumber("10", 10), 10)
+  eq(ns.TabNumber("010", 10), 10)
+  eq(ns.TabNumber("11", 10), nil)
+  eq(ns.TabNumber("1 2", 10), nil)
+  local secret = { secret = true }
+  eq(ns.TabInUse("Guild", true, nil), true)
+  eq(ns.TabInUse("Guild", false, 3), true, "docked counts")
+  eq(ns.TabInUse("", false, nil), false)
+  eq(ns.TabInUse("Old", false, nil), false)
+  eq(ns.TabInUse(nil, nil, nil), true, "nothing known: try it")
+  eq(ns.TabInUse(secret, false, nil), true, "secret values are never compared")
+  eq(ns.TabTitle("  Guild "), "Copy tab: Guild")
+  eq(ns.TabTitle("|cffff0000Raid|r"), "Copy tab: Raid")
+  eq(ns.TabTitle("100%s"), "Copy tab: 100%s")
+  eq(ns.TabTitle(""), "Copy tab")
+  eq(ns.TabTitle(secret), "Copy tab")
+  eq(ns.TabTitle(nil), "Copy tab")
+  local lines = ns.CollectLines({ GetNumMessages = function() return secret end, GetMessageInfo = function() end })
+  eq(lines, nil, "a secret line count is not read")
+end)
+
+test("German client: the whole tab in German", function(wow)
+  local ns = german(wow)
+  tabs({ { name = "Allgemein", lines = { "hallo", { secret = true } }, docked = 1 } })
+  wow.slash("/linkcatcher tab")
+  eq(ns.Window().title:GetText(), "Tab kopieren: Allgemein")
+  eq(ns.Window().hint:GetText(), "1 verborgene Zeilen ausgelassen. Drücke Strg+C (Cmd+C am Mac) zum Kopieren, Esc zum Schließen.")
+  wow.slash("/linkcatcher tab 12")
+  eq(lastChat(wow), P .. "Chat-Tabs sind von 1 bis 10 nummeriert.")
+  wow.slash("/linkcatcher tab 4")
+  eq(lastChat(wow), P .. "Chat-Tab 4 wird nicht benutzt.")
+  GetChatWindowInfo = nil
+  ChatFrame1.GetID = nil
+  wow.slash("/linkcatcher tab")
+  eq(ns.Window().title:GetText(), "Tab kopieren")
+end)
+
+test("1.0 and 1.1 settings are kept by 1.2 and help names the new command", function(wow)
+  local ns = boot(wow, nil, { enabled = false, extra = "kept" })
+  eq(ns.Enabled(), false)
+  eq(LinkCatcherDB.extra, "kept", "nothing unknown is deleted")
+  wow.slash("/linkcatcher tab")
+  eq(LinkCatcherDB.enabled, false, "copying a tab changes no setting")
+  wow.slash("/linkcatcher")
+  eq(wow.chat[#wow.chat - 1]:find("/linkcatcher tab 2", 1, true) ~= nil, true)
+  eq(lastChat(wow):find("off right now", 1, true) ~= nil, true)
 end)

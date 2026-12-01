@@ -109,7 +109,7 @@ end)
 test("login creates the saved table and keeps what was there", function(wow)
   local saved = { people = { ["ohm-silvermoon"] = { name = "Ohm-Silvermoon", times = 2, last = 5 } } }
   local ns = boot(wow, nil, saved)
-  eq(MetBeforeDB.version, 1)
+  eq(MetBeforeDB.version, 2)
   eq(people()["ohm-silvermoon"].times, 2)
   eq(type(MetBeforeDB.session.seen), "table")
   eq(ns.db, MetBeforeDB)
@@ -313,7 +313,7 @@ test("without TooltipDataProcessor the addon still loads", function(wow)
   MetBeforeDB = nil
   wow.load(ADDON_DIR, ADDON_NAME)
   wow.fire("PLAYER_LOGIN")
-  eq(MetBeforeDB.version, 1)
+  eq(MetBeforeDB.version, 2)
 end)
 
 test("time texts", function(wow)
@@ -437,12 +437,16 @@ test("/metbefore and /metbefore help show the commands, nothing runs before logi
   wow.slash("/metbefore list")
   eq(#wow.chat, 0)
   wow.fire("PLAYER_LOGIN")
+  local from = #wow.chat
   wow.slash("/metbefore")
-  eq(has(lastChat(wow), "/metbefore note Name-Realm text"), true)
+  eq(has(chatSince(wow, from), "/metbefore note Name-Realm text"), true)
+  eq(has(lastChat(wow), "/metbefore up Name-Realm or /metbefore down Name-Realm"), true, "1.2: the rating commands")
+  from = #wow.chat
   wow.slash("/metbefore help")
-  eq(has(lastChat(wow), "/metbefore forget Name-Realm"), true)
+  eq(has(chatSince(wow, from), "/metbefore forget Name-Realm"), true)
+  from = #wow.chat
   wow.slash("/metbefore whatever")
-  eq(has(lastChat(wow), "/metbefore list shows the last 10 players"), true)
+  eq(has(chatSince(wow, from), "/metbefore list shows the last 10 players"), true)
 end)
 
 -- 1.1: German ------------------------------------------------------------------------------------------
@@ -513,7 +517,7 @@ test("German client: notes, forget and list in German, the command words stay En
   eq(lastChat(wow), P .. "Dein Ziel ist kein Spieler, dessen Namen das Spiel gerade zeigt.")
   wow.slash("/metbefore vergessen Ohm-Kazzak")
   eq(people()["ohm-kazzak"] ~= nil, true, "German command words are not commands")
-  eq(lastChat(wow), P .. "/metbefore list zeigt die letzten 10 Spieler aus deinen Gruppen, /metbefore note Name-Realm Text setzt deine Notiz (ohne Text wird sie gelöscht), /metbefore note target Text notiert etwas zu deinem Ziel, /metbefore forget Name-Realm entfernt einen Spieler.")
+  eq(wow.chat[#wow.chat - 1], P .. "/metbefore list zeigt die letzten 10 Spieler aus deinen Gruppen, /metbefore note Name-Realm Text setzt deine Notiz (ohne Text wird sie gelöscht), /metbefore note target Text notiert etwas zu deinem Ziel, /metbefore forget Name-Realm entfernt einen Spieler.")
   wow.slash("/metbefore forget Ohm-Kazzak")
   eq(lastChat(wow), P .. "Ohm-Kazzak vergessen.")
   wow.slash("/metbefore forget Niemand")
@@ -536,7 +540,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     n = n + 1
     eq(placeholders(text), placeholders(key), key)
   end
-  eq(n, 25, "every text on screen has its German one")
+  eq(n, 38, "every text on screen has its German one")
 end)
 
 test("an English client keeps the English texts and the game's English words", function(wow)
@@ -551,4 +555,241 @@ test("an English client keeps the English texts and the game's English words", f
   local lines = hover("mouseover")
   eq(lines[1], "Met before: 1 time, last just now")
   eq(lines[2], "Note: Great tank")
+end)
+
+-- 1.2: thumbs rating -----------------------------------------------------------------------------------
+
+test("/metbefore up and down rate a player by Name-Realm, a new rating replaces the old one", function(wow)
+  boot(wow)
+  party(wow, { { "Grumbash", "Argent Dawn" } })
+  wow.slash("/metbefore up Grumbash-Argent Dawn")
+  eq(people()["grumbash-argentdawn"].rating, "up", "a realm with a space")
+  eq(lastChat(wow), P .. "Thumbs up for Grumbash-Argent Dawn.")
+  wow.slash("/metbefore DOWN grumbash")
+  eq(people()["grumbash-argentdawn"].rating, "down", "the only Grumbash, found without the realm")
+  eq(lastChat(wow), P .. "Thumbs down for Grumbash-Argent Dawn.")
+  eq(people()["grumbash-argentdawn"].times, 1, "rating does not count a meeting")
+  wow.slash("/metbefore up Mira-Kazzak")
+  eq(people()["mira-kazzak"].rating, "up", "a player never met is added")
+  eq(people()["mira-kazzak"].times, 0)
+  eq(people()["mira-kazzak"].name, "Mira-Kazzak")
+  wow.slash("/metbefore up -Kazzak")
+  eq(lastChat(wow), P .. "-Kazzak is not a name the addon can use.")
+end)
+
+test("/metbefore up without a name or with target rates the target, not an NPC or a secret one", function(wow)
+  boot(wow)
+  game.units.target = { "Grumbash", "Argent Dawn" }
+  wow.slash("/metbefore up")
+  eq(people()["grumbash-argentdawn"].rating, "up")
+  eq(people()["grumbash-argentdawn"].name, "Grumbash-Argent Dawn")
+  game.units.target = { "Ohm" }
+  wow.slash("/metbefore down TARGET")
+  eq(people()["ohm-silvermoon"].rating, "down", "target on the home realm")
+  game.npc.target = true
+  wow.slash("/metbefore up")
+  eq(lastChat(wow), P .. "Your target is not a player whose name the game shows right now.")
+  eq(people()["ohm-silvermoon"].rating, "down")
+  game.npc.target = nil
+  game.units.target = { SECRET }
+  wow.slash("/metbefore up target")
+  eq(lastChat(wow), P .. "Your target is not a player whose name the game shows right now.")
+  game.units.target = { "Ohm", SECRET }
+  wow.slash("/metbefore unrate")
+  eq(people()["ohm-silvermoon"].rating, "down", "a secret realm changes nothing")
+  game.units.target = nil
+  wow.slash("/metbefore down")
+  eq(people()["grumbash-argentdawn"].rating, "up", "no target changes nothing")
+end)
+
+test("/metbefore unrate removes only the rating, the note and the meetings stay", function(wow)
+  boot(wow)
+  party(wow, { { "Grumbash", "Argent Dawn" } })
+  wow.slash("/metbefore note Grumbash Great tank")
+  wow.slash("/metbefore down Grumbash")
+  wow.slash("/metbefore unrate Grumbash-ArgentDawn")
+  local g = people()["grumbash-argentdawn"]
+  eq(g.rating, nil)
+  eq(g.note, "Great tank")
+  eq(g.times, 1)
+  eq(lastChat(wow), P .. "Rating on Grumbash-Argent Dawn removed.")
+  wow.slash("/metbefore unrate Grumbash")
+  eq(lastChat(wow), P .. "No rating on Grumbash to remove.")
+  wow.slash("/metbefore unrate Nobody")
+  eq(lastChat(wow), P .. "No rating on Nobody to remove.")
+  eq(people()["nobody-silvermoon"], nil, "removing never adds a player")
+  game.units.target = { "Grumbash", "Argent Dawn" }
+  wow.slash("/metbefore up")
+  wow.slash("/metbefore unrate target")
+  eq(g.rating, nil, "unrate target")
+  wow.slash("/metbefore forget Grumbash")
+  wow.slash("/metbefore up Grumbash-Argent Dawn")
+  eq(people()["grumbash-argentdawn"].note, nil, "forget removes the player with note and rating")
+  eq(people()["grumbash-argentdawn"].rating, "up")
+end)
+
+test("a name on several realms needs the realm for a rating too", function(wow)
+  boot(wow)
+  party(wow, { { "Ohm", "Argent Dawn" }, { "Ohm", "Kazzak" } })
+  wow.slash("/metbefore up Ohm")
+  eq(lastChat(wow), P .. "Several players are called Ohm, add the realm: Ohm-Argent Dawn, Ohm-Kazzak.")
+  eq(people()["ohm-silvermoon"], nil, "no rating on a third Ohm")
+  wow.slash("/metbefore unrate Ohm")
+  eq(lastChat(wow), P .. "Several players are called Ohm, add the realm: Ohm-Argent Dawn, Ohm-Kazzak.")
+  wow.slash("/metbefore up Ohm-Kazzak")
+  eq(people()["ohm-kazzak"].rating, "up")
+  eq(people()["ohm-argentdawn"].rating, nil)
+end)
+
+test("the tooltip shows the rating in green or red between the meetings and the note", function(wow)
+  local ns = boot(wow)
+  party(wow, { { "Grumbash", "Argent Dawn" } })
+  wow.slash("/metbefore note Grumbash Great tank")
+  wow.slash("/metbefore up Grumbash")
+  game.units.mouseover = { "Grumbash", "Argent Dawn" }
+  local colors = {}
+  local tip = { lines = {} }
+  function tip:GetUnit() return "?", "mouseover" end
+  function tip:AddLine(text, r, g, b) table.insert(self.lines, text); colors[#self.lines] = { r, g, b } end
+  function tip:Show() end
+  game.posts[1].fn(tip, {})
+  eq(tip.lines[1], "Met before: 1 time, last just now")
+  eq(tip.lines[2], "Your rating: Thumbs up")
+  eq(tip.lines[3], "Note: Great tank")
+  eq(colors[2][2], 1, "green"); eq(colors[2][1] < 1, true)
+  wow.slash("/metbefore down Grumbash")
+  tip.lines, colors = {}, {}
+  game.posts[1].fn(tip, {})
+  eq(tip.lines[2], "Your rating: Thumbs down")
+  eq(colors[2][1], 1, "red"); eq(colors[2][2] < 1, true)
+  wow.slash("/metbefore up Stranger-Kazzak")
+  game.units.mouseover = { "Stranger", "Kazzak" }
+  local lines = hover("mouseover")
+  eq(#lines, 1, "a rated player never met shows only the rating")
+  eq(lines[1], "Your rating: Thumbs up")
+  game.units.mouseover = { "Stranger", SECRET }
+  eq(#hover("mouseover"), 0, "secret realm: nothing")
+  eq(select(3, ns.TooltipLines({ times = 1, last = 0, rating = "maybe" }, 0)), nil, "an unknown saved rating shows nothing")
+end)
+
+test("/metbefore list shows the rating, list up and list down show only those players", function(wow)
+  boot(wow)
+  wow.slash("/metbefore list up")
+  eq(lastChat(wow), P .. "No player has a thumbs up from you yet.")
+  wow.slash("/metbefore list down")
+  eq(lastChat(wow), P .. "No player has a thumbs down from you yet.")
+  for i = 1, 4 do
+    wow.now = wow.now + 60
+    party(wow, { { "P" .. i, "Kazzak" } })
+    leave(wow)
+  end
+  wow.slash("/metbefore up P1-Kazzak")
+  wow.slash("/metbefore up P3-Kazzak")
+  wow.slash("/metbefore down P2-Kazzak")
+  wow.slash("/metbefore note P3-Kazzak good healer")
+  local from = #wow.chat
+  wow.slash("/metbefore list")
+  eq(wow.chat[from + 3], P .. "P3-Kazzak: 1 time, last just now in Silvermoon City [|cff40ff40Thumbs up|r] - good healer")
+  eq(wow.chat[from + 2], P .. "P4-Kazzak: 1 time, last just now in Silvermoon City", "no rating, no brackets")
+  eq(wow.chat[from + 4], P .. "P2-Kazzak: 1 time, last just now in Silvermoon City [|cffff4040Thumbs down|r]")
+  from = #wow.chat
+  wow.slash("/metbefore list UP")
+  eq(#wow.chat - from, 3, "header and two players")
+  eq(wow.chat[from + 1], P .. "The last 2 players with a thumbs up, newest first:")
+  eq(has(wow.chat[from + 2], "P3-Kazzak"), true)
+  eq(has(wow.chat[from + 3], "P1-Kazzak"), true)
+  from = #wow.chat
+  wow.slash("/metbefore list down")
+  eq(wow.chat[from + 1], P .. "The last 1 players with a thumbs down, newest first:")
+  eq(has(wow.chat[from + 2], "P2-Kazzak"), true)
+  eq(#wow.chat - from, 2)
+end)
+
+test("rated players are kept like noted ones when the list is full", function(wow)
+  local ns = boot(wow)
+  local list = {}
+  for i = 1, 6 do list["p" .. i] = { last = i } end
+  list.p1.rating = "down"
+  list.p2.rating = "up"
+  list.p3.rating = "maybe"
+  eq(ns.Prune(list, 4), 2)
+  eq(list.p1 ~= nil, true, "thumbs down is kept")
+  eq(list.p2 ~= nil, true, "thumbs up is kept")
+  eq(list.p3, nil, "an unknown rating does not protect")
+  eq(list.p4, nil)
+end)
+
+test("SetRating and Rating in Core", function(wow)
+  local ns = boot(wow)
+  local list = {}
+  local p, key, before = ns.SetRating(list, "Ohm", "up", "Silvermoon")
+  eq(key, "ohm-silvermoon"); eq(p.rating, "up"); eq(before, nil)
+  p, key, before = ns.SetRating(list, "Ohm", "down", "Silvermoon")
+  eq(before, "up"); eq(p.rating, "down")
+  eq(ns.SetRating(list, "Ohm", "sideways", "Silvermoon"), nil, "only up and down")
+  eq(list["ohm-silvermoon"].rating, "down")
+  p, key, before = ns.SetRating(list, "Ohm", nil, "Silvermoon")
+  eq(p.rating, nil); eq(before, "down")
+  eq(ns.SetRating(list, "Ohm", nil, "Silvermoon"), nil, "nothing to remove")
+  eq(ns.SetRating(list, SECRET, "up", "Silvermoon"), nil)
+  eq(ns.SetRating(list, "Two Words", "up", "Silvermoon"), nil)
+  eq(ns.Rating({ rating = "up" }), "up")
+  eq(ns.Rating({ rating = 1 }), nil)
+  eq(ns.Rating(nil), nil)
+  eq(ns.RatingText("down"), "Thumbs down")
+  eq(ns.RatingText(nil), nil)
+end)
+
+test("saved data from 1.0 and 1.1 is kept: players, notes, meetings and the current group", function(wow)
+  local saved = {
+    version = 1,
+    people = {
+      ["grumbash-argentdawn"] = { name = "Grumbash-Argent Dawn", times = 3, first = 100, last = wow.now - 60, zone = "Dornogal", note = "Great tank" },
+      ["ohm-silvermoon"] = { name = "Ohm-Silvermoon", times = 0, note = "sold me a pet" },
+    },
+    session = { seen = { ["grumbash-argentdawn"] = true }, skip = {}, at = wow.now - 60 },
+  }
+  boot(wow, { size = 2, units = { party1 = { "Grumbash", "Argent Dawn" } } }, saved)
+  eq(MetBeforeDB.version, 2)
+  local g = people()["grumbash-argentdawn"]
+  eq(g.times, 3, "the reload inside the group does not count again")
+  eq(g.first, 100); eq(g.zone, "Silvermoon City", "still in the group: zone moves on"); eq(g.note, "Great tank"); eq(g.rating, nil)
+  eq(people()["ohm-silvermoon"].note, "sold me a pet")
+  game.units.mouseover = { "Grumbash", "Argent Dawn" }
+  local lines = hover("mouseover")
+  eq(#lines, 2, "no rating line until one is given")
+  wow.slash("/metbefore down Grumbash")
+  eq(g.rating, "down"); eq(g.note, "Great tank"); eq(g.times, 3)
+  eq(#hover("mouseover"), 3)
+  local again = MetBeforeDB
+  boot(wow, nil, again)
+  eq(people()["grumbash-argentdawn"].rating, "down", "the rating survives a reload")
+  eq(MetBeforeDB.version, 2)
+  boot(wow, nil, { people = "broken" })
+  eq(type(MetBeforeDB.people), "table", "a broken saved table starts fresh")
+  boot(wow, nil, { version = 3, people = {} })
+  eq(MetBeforeDB.version, 3, "a newer version number is not turned back")
+end)
+
+test("German client: rating texts and the rating list in German", function(wow)
+  germanClient(wow)
+  boot(wow, { zone = "Silbermond" })
+  party(wow, { { "Grumbash", "Argent Dawn" } })
+  wow.slash("/metbefore up Grumbash")
+  eq(lastChat(wow), P .. "Daumen hoch für Grumbash-Argent Dawn.")
+  wow.slash("/metbefore down Grumbash")
+  eq(lastChat(wow), P .. "Daumen runter für Grumbash-Argent Dawn.")
+  game.units.mouseover = { "Grumbash", "Argent Dawn" }
+  eq(hover("mouseover")[2], "Deine Wertung: Daumen runter")
+  wow.slash("/metbefore list down")
+  eq(wow.chat[#wow.chat - 1], P .. "Die letzten 1 Spieler mit Daumen runter, neueste zuerst:")
+  eq(lastChat(wow), P .. "Grumbash-Argent Dawn: 1-mal, zuletzt gerade eben in Silbermond [|cffff4040Daumen runter|r]")
+  wow.slash("/metbefore unrate Grumbash")
+  eq(lastChat(wow), P .. "Wertung zu Grumbash-Argent Dawn gelöscht.")
+  wow.slash("/metbefore unrate Grumbash")
+  eq(lastChat(wow), P .. "Zu Grumbash gibt es keine Wertung zum Löschen.")
+  wow.slash("/metbefore list up")
+  eq(lastChat(wow), P .. "Noch kein Spieler hat von dir Daumen hoch.")
+  wow.slash("/metbefore")
+  eq(lastChat(wow), P .. "/metbefore up Name-Realm oder /metbefore down Name-Realm gibt einem Spieler Daumen hoch oder runter (ohne Name: deinem Ziel), /metbefore unrate Name-Realm löscht die Wertung, /metbefore list up oder /metbefore list down zeigt nur diese Spieler.")
 end)

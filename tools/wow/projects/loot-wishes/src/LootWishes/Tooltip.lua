@@ -1,7 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Adds "On your wish list" to the tooltip of a wished item, wherever the game shows one.
+-- Adds "On your wish list" to the tooltip of a wished item, wherever the game shows one; with several
+-- lists it names the list.
 
 local COLOR = { 1, 0.5, 1 }
 
@@ -19,8 +20,11 @@ end
 function ns.OnItemTooltip(tooltip, data)
   if not ns.db or type(tooltip) ~= "table" or not tooltip.AddLine then return end
   local id = tooltipItemID(tooltip, data)
-  if not id or not ns.db.wishes[id] then return end
-  tooltip:AddLine(L["On your wish list"], COLOR[1], COLOR[2], COLOR[3])
+  local w = id and ns.db.wishes[id]
+  if not w then return end
+  local text = L["On your wish list"]
+  if #ns.db.lists > 1 then text = string.format(L["On your wish list: %s"], ns.ListOf(ns.db, w)) end
+  tooltip:AddLine(text, COLOR[1], COLOR[2], COLOR[3])
 end
 
 if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType

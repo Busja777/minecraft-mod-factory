@@ -70,8 +70,12 @@ test("addon defines only its own globals", function(wow, installed, before)
   wow.slash("/chores remove daily 1")
   wow.slash("/chores list")
   wow.slash("/chores help")
+  wow.slash("/chores save Main")
+  wow.slash("/chores templates")
+  wow.slash("/chores load main")
+  wow.slash("/chores delete 1")
   pass(wow, ns, 4 * 3600)
-  local allowed = { ChoreListCharDB = true, ChoreListFrame = true, SLASH_CHORELIST1 = true, SLASH_CHORELIST2 = true }
+  local allowed = { ChoreListDB = true, ChoreListCharDB = true, ChoreListFrame = true, SLASH_CHORELIST1 = true, SLASH_CHORELIST2 = true }
   for _, name in ipairs(STAND_IN) do installed[name] = true end
   for k in pairs(_G) do
     if not before[k] and not installed[k] and not allowed[k] then error("unexpected global " .. tostring(k)) end
@@ -139,7 +143,7 @@ test("limits: 30 tasks per list, no duplicates, no empty task, unknown list show
   wow.slash("/chores add weekly    ")
   eq(last(wow), PREFIX .. "Write the task after the list, for example /chores add daily Feed the pet.")
   wow.slash("/chores add monthly Rent")
-  eq(last(wow):find("/chores opens the list", 1, true) ~= nil, true, "help")
+  eq(wow.chat[#wow.chat - 1]:find("/chores opens the list", 1, true) ~= nil, true, "help")
   eq(#ChoreListCharDB.weekly, 1)
   local list = {}
   eq(ns.AddTask(list, string.rep("x", 140)).text, string.rep("x", 100))
@@ -400,8 +404,9 @@ test("slash commands before login do nothing, unknown words show the help", func
   eq(ChoreListFrame, nil)
   wow.fire("PLAYER_LOGIN")
   wow.slash("/chores what")
-  eq(last(wow), PREFIX .. "/chores opens the list, /chores add daily Feed the pet adds a task (or weekly), /chores done daily 2 ticks a task off, /chores remove weekly 1 removes one, /chores list shows both lists in chat.")
+  eq(last(wow), PREFIX .. "Templates for all your characters: /chores save Main saves both lists, /chores load Main adds them on another character, /chores templates lists them, /chores delete Main deletes one.")
   eq(last(wow):find("|", #PREFIX + 1, true), nil, "help texts never use a pipe")
+  eq(wow.chat[#wow.chat - 1], PREFIX .. "/chores opens the list, /chores add daily Feed the pet adds a task (or weekly), /chores done daily 2 ticks a task off, /chores remove weekly 1 removes one, /chores list shows both lists in chat.")
   eq(ns.db ~= nil, true)
 end)
 
@@ -415,7 +420,8 @@ local function placeholders(text)
 end
 
 -- Every command in a text with its words: "/chores add daily, /chores done daily 2, /chores list".
-local WORDS = { add = true, done = true, remove = true, list = true, daily = true, weekly = true }
+local WORDS = { add = true, done = true, remove = true, list = true, daily = true, weekly = true,
+  save = true, load = true, templates = true, delete = true }
 local function commands(text)
   local out = {}
   for rest in text:gmatch("/chores([^,%.]*)") do
@@ -495,14 +501,18 @@ test("German client: every answer to a command in German, the commands stay Engl
   eq(last(wow), PREFIX .. "Deine wöchentliche Liste ist voll (30 Aufgaben).")
   for i = 2, 31 do wow.slash("/chores add daily Aufgabe " .. i) end
   eq(last(wow), PREFIX .. "Deine tägliche Liste ist voll (30 Aufgaben).")
+  local help2 = PREFIX .. "Vorlagen für alle deine Charaktere: /chores save Main speichert beide Listen, /chores load Main fügt sie bei einem anderen Charakter hinzu, /chores templates zeigt alle, /chores delete Main löscht eine."
   local help = PREFIX .. "/chores öffnet die Liste, /chores add daily Haustier füttern fügt eine Aufgabe hinzu (oder weekly), /chores done daily 2 hakt eine Aufgabe ab, /chores remove weekly 1 entfernt eine, /chores list zeigt beide Listen im Chat."
   wow.slash("/chores hilfe")
-  eq(last(wow), help)
+  eq(wow.chat[#wow.chat - 1], help)
+  eq(last(wow), help2)
   before = #ChoreListCharDB.daily
   wow.slash("/chores hinzufügen täglich Kochen")
-  eq(last(wow), help, "a German command word is no command word")
+  eq(wow.chat[#wow.chat - 1], help, "a German command word is no command word")
   wow.slash("/chores add täglich Kochen")
-  eq(last(wow), help, "nor is a German list name")
+  eq(wow.chat[#wow.chat - 1], help, "nor is a German list name")
+  wow.slash("/chores speichern Main")
+  eq(last(wow), help2, "nor is a German template command")
   eq(#ChoreListCharDB.daily, before)
   for _, line in ipairs(wow.chat) do
     eq(line:find("|", #PREFIX + 1, true), nil, "no | in: " .. line)
@@ -555,7 +565,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     eq(commands(text), commands(key), "the command words stay: " .. key)
     eq(text:find("|", 1, true), nil, "no | in a German text: " .. key)
   end
-  eq(n, 25, "every text on screen has its German one")
+  eq(n, 40, "every text on screen has its German one")
 end)
 
 test("an English client keeps the English texts and words", function(wow)
@@ -573,4 +583,248 @@ test("an English client keeps the English texts and words", function(wow)
   pass(wow, ns, 3 * 3600 + 10)
   wow.slash("/chores done daily 1")
   eq(last(wow), PREFIX .. "Done: Feed the pet")
+end)
+
+-- 1.2: templates ---------------------------------------------------------------------------------------
+
+-- Logs out and in on another character of the same account: ChoreListDB stays, ChoreListCharDB is the
+-- other character's own (nil for a new one).
+local function switch(wow, ns, player, charDB)
+  ns.eventFrame.events, ns.eventFrame.scripts = {}, {}
+  wow.player = player
+  ns = wow.load(ADDON_DIR, ADDON_NAME)
+  ChoreListCharDB = charDB
+  wow.fire("PLAYER_LOGIN")
+  return ns
+end
+
+local function names(store)
+  local out = {}
+  for i, t in ipairs(store) do out[i] = t.name end
+  return table.concat(out, ", ")
+end
+
+test("/chores save keeps both lists as a template for the whole account, without ticks", function(wow)
+  boot(wow)
+  wow.slash("/chores add daily Feed the pet")
+  wow.slash("/chores add daily Check the mail")
+  wow.slash("/chores add weekly Raid")
+  wow.slash("/chores done daily 1")
+  wow.slash("/chores save Main")
+  eq(last(wow), PREFIX .. "Saved template Main: 2 daily and 1 weekly tasks.")
+  local t = ChoreListDB.templates.main
+  eq(t.name, "Main")
+  eq(table.concat(t.daily, ", "), "Feed the pet, Check the mail")
+  eq(table.concat(t.weekly, ", "), "Raid")
+  eq(t.from, "Yubi-Silvermoon")
+  eq(t.daily[1].done, nil, "texts only")
+  eq(texts(ChoreListCharDB.daily), "x Feed the pet, - Check the mail", "the character's own list is untouched")
+  eq(ChoreListCharDB.templates, nil, "templates are not in the character's data")
+  -- The same name in another case replaces the template.
+  wow.slash("/chores remove daily 2")
+  wow.slash("/chores save MAIN")
+  eq(last(wow), PREFIX .. "Template MAIN replaced: 1 daily and 1 weekly tasks.")
+  eq(ChoreListDB.templates.main.name, "MAIN")
+  eq(#ChoreListDB.templates.main.daily, 1)
+end)
+
+test("/chores load on another character adds the missing tasks and keeps its own", function(wow)
+  local ns = boot(wow)
+  wow.slash("/chores add daily Feed the pet")
+  wow.slash("/chores add daily Check the mail")
+  wow.slash("/chores add weekly Raid")
+  wow.slash("/chores save Main")
+  ns = switch(wow, ns, "Alt", { daily = { { text = "Fishing", done = true }, { text = "check the MAIL", done = true } } })
+  eq(texts(ChoreListCharDB.daily), "x Fishing, x check the MAIL", "the alt's own lists")
+  wow.slash("/chores")
+  wow.slash("/chores load main")
+  eq(last(wow), PREFIX .. "Loaded template Main: 2 new tasks, 1 already on your lists.")
+  eq(texts(ChoreListCharDB.daily), "x Fishing, x check the MAIL, - Feed the pet", "nothing removed, nothing unticked")
+  eq(texts(ChoreListCharDB.weekly), "- Raid")
+  eq(ChoreListFrame.rows[3].label:GetText(), "Feed the pet", "the open window shows the new tasks")
+  eq(ChoreListFrame.rows[4].label:GetText(), "Raid")
+  -- Loading again adds nothing.
+  wow.slash("/chores load Main")
+  eq(last(wow), PREFIX .. "Loaded template Main: 0 new tasks, 3 already on your lists.")
+  eq(#ChoreListCharDB.daily, 3)
+  -- The first character still has its own lists, and its own template.
+  local alt = ChoreListCharDB
+  ns = switch(wow, ns, "Yubi", { daily = { { text = "Feed the pet" } } })
+  eq(texts(ChoreListCharDB.daily), "- Feed the pet")
+  eq(#alt.daily, 3)
+  eq(ns.SortedTemplates(ChoreListDB)[1].from, "Yubi-Silvermoon")
+end)
+
+test("loading onto full lists: what does not fit is counted, what is there is not", function(wow)
+  local ns = boot(wow)
+  wow.slash("/chores add daily Task 1")
+  wow.slash("/chores add daily Extra A")
+  wow.slash("/chores add daily Extra B")
+  wow.slash("/chores add weekly Raid")
+  wow.slash("/chores save Big")
+  local full = {}
+  for i = 1, 30 do full[i] = { text = "Task " .. i } end
+  switch(wow, ns, "Alt", { daily = full })
+  wow.slash("/chores load Big")
+  eq(wow.chat[#wow.chat - 1], PREFIX .. "Loaded template Big: 1 new tasks, 1 already on your lists.")
+  eq(last(wow), PREFIX .. "2 tasks did not fit: a list holds at most 30 tasks.")
+  eq(#ChoreListCharDB.daily, 30)
+  eq(texts(ChoreListCharDB.weekly), "- Raid", "the weekly list still got its task")
+  local db = ns.Normalize({ daily = { { text = "A" } } })
+  eq(select(3, ns.LoadTemplate(db, { daily = { "a", "B" }, weekly = {} })), 0)
+  eq(texts(db.daily), "- A, - B")
+end)
+
+test("template names: cleaned, cut at 30 characters, any case, by number; empty lists and names refused", function(wow)
+  local ns = boot(wow)
+  wow.slash("/chores save Main")
+  eq(last(wow), PREFIX .. "Both lists are empty: there is nothing to save yet.")
+  eq(next(ChoreListDB.templates), nil)
+  wow.slash("/chores add weekly Raid")
+  wow.slash("/chores save    ")
+  eq(last(wow), PREFIX .. "Give the template a name, for example /chores save Main.")
+  wow.slash("/chores save |cffff0000Red|r  alt")
+  eq(ChoreListDB.templates["cffff0000redr alt"].name, "cffff0000Redr alt", "no escape codes in a name")
+  wow.slash("/chores save " .. string.rep("n", 40))
+  eq(ChoreListDB.templates[string.rep("n", 30)] ~= nil, true)
+  eq(ns.CleanText(string.rep("a", 29) .. "\195\164", ns.MAX_NAME), string.rep("a", 29), "never half a letter")
+  wow.slash("/chores save Bank alts")
+  -- Sorted by name: Bank alts, cffff0000Redr alt, nnn...
+  eq(names(ns.SortedTemplates(ChoreListDB)), "Bank alts, cffff0000Redr alt, " .. string.rep("n", 30))
+  eq(select(2, ns.FindTemplate(ChoreListDB, "2")).name, "cffff0000Redr alt")
+  eq(select(2, ns.FindTemplate(ChoreListDB, "BANK ALTS")).name, "Bank alts")
+  eq(ns.FindTemplate(ChoreListDB, "4"), nil)
+  eq(ns.FindTemplate(ChoreListDB, ""), nil)
+  wow.slash("/chores load")
+  eq(last(wow), PREFIX .. "No such template. /chores templates shows them all.")
+  wow.slash("/chores load Nope")
+  eq(last(wow), PREFIX .. "No such template. /chores templates shows them all.")
+  -- A template called "2" is found by its name before the number.
+  wow.slash("/chores save 2")
+  eq(select(2, ns.FindTemplate(ChoreListDB, "2")).name, "2")
+end)
+
+test("at most 20 templates; replacing one still works when all 20 are there", function(wow)
+  local ns = boot(wow)
+  wow.slash("/chores add daily A")
+  for i = 1, 20 do wow.slash("/chores save T" .. i) end
+  wow.slash("/chores save T21")
+  eq(last(wow), PREFIX .. "You have 20 templates already. Delete one first with /chores delete.")
+  eq(ChoreListDB.templates.t21, nil)
+  wow.slash("/chores save t5")
+  eq(last(wow), PREFIX .. "Template t5 replaced: 1 daily and 0 weekly tasks.")
+  wow.slash("/chores delete T7")
+  wow.slash("/chores save T21")
+  eq(last(wow), PREFIX .. "Saved template T21: 1 daily and 0 weekly tasks.")
+  eq(#ns.SortedTemplates(ChoreListDB), 20)
+end)
+
+test("/chores templates lists them with numbers, /chores delete removes one by name or number", function(wow)
+  local ns = boot(wow)
+  wow.slash("/chores templates")
+  eq(last(wow), PREFIX .. "No templates yet. /chores save Main saves both lists as a template.")
+  wow.slash("/chores add daily A")
+  wow.slash("/chores add weekly B")
+  wow.slash("/chores save Main")
+  ns = switch(wow, ns, "Alt", { daily = { { text = "C" } } })
+  wow.slash("/chores save Alts")
+  local before = #wow.chat
+  wow.slash("/chores templates")
+  eq(#wow.chat, before + 3)
+  eq(wow.chat[before + 1], PREFIX .. "Templates for all your characters:")
+  eq(wow.chat[before + 2], PREFIX .. "1. Alts: 1 daily, 0 weekly tasks (from Alt-Silvermoon)")
+  eq(wow.chat[before + 3], PREFIX .. "2. Main: 1 daily, 1 weekly tasks (from Yubi-Silvermoon)")
+  wow.slash("/chores delete 2")
+  eq(last(wow), PREFIX .. "Deleted template: Main")
+  wow.slash("/chores delete main")
+  eq(last(wow), PREFIX .. "No such template. /chores templates shows them all.")
+  wow.slash("/chores delete ALTS")
+  eq(last(wow), PREFIX .. "Deleted template: Alts")
+  eq(next(ChoreListDB.templates), nil)
+  eq(texts(ChoreListCharDB.daily), "- C", "deleting a template leaves the lists alone")
+end)
+
+test("the character's name in a template: without realm, or none when the game hides it", function(wow)
+  local ns = boot(wow)
+  eq(ns.CharacterName(), "Yubi-Silvermoon")
+  GetRealmName = function() return "" end
+  eq(ns.CharacterName(), "Yubi")
+  UnitName = function() return { secret = true } end
+  eq(ns.CharacterName(), nil)
+  wow.slash("/chores add daily A")
+  wow.slash("/chores save Main")
+  eq(ChoreListDB.templates.main.from, nil)
+  local before = #wow.chat
+  wow.slash("/chores templates")
+  eq(wow.chat[before + 2], PREFIX .. "1. Main: 1 daily, 0 weekly tasks", "no (from ...) without a name")
+end)
+
+test("lists from 1.1 are kept; templates start empty and broken ones are repaired", function(wow)
+  ChoreListCharDB = { version = 1, daily = { { text = "Feed the pet", done = true } }, weekly = { { text = "Raid" } },
+    due = { daily = wow.now + 3 * 3600 }, last = {}, point = { "TOPLEFT", "TOPLEFT", 100, -50 } }
+  local ns = boot(wow)
+  eq(texts(ChoreListCharDB.daily), "x Feed the pet")
+  eq(texts(ChoreListCharDB.weekly), "- Raid")
+  eq(ChoreListCharDB.point[3], 100)
+  eq(ChoreListDB.version, 1)
+  eq(next(ChoreListDB.templates), nil)
+  eq(ns.store, ChoreListDB)
+  local weekly = {}
+  for i = 1, 35 do weekly[i] = "W" .. i end
+  local store = ns.NormalizeAccount({ templates = {
+    good = { name = "Good", daily = { "A", 5, "  ", "B|r" }, weekly = weekly, from = "Yubi" },
+    noname = { daily = { "A" } }, junk = "x", [1] = { name = "  " },
+    wrongkey = { name = "Other", daily = "A" },
+  } })
+  eq(names(ns.SortedTemplates(store)), "Good, Other")
+  eq(table.concat(store.templates.good.daily, ", "), "A, Br")
+  eq(#store.templates.good.weekly, 30)
+  eq(store.templates.other.name, "Other", "kept under its own name")
+  eq(#store.templates.other.daily, 0)
+  eq(#ns.NormalizeAccount(nil).templates, 0)
+end)
+
+test("the window shows how to use templates", function(wow)
+  boot(wow)
+  wow.slash("/chores")
+  eq(ChoreListFrame.templateHint:GetText(), "Templates: /chores save, load or templates.")
+  eq(ChoreListFrame.hint:GetText(), "Add with /chores add daily or weekly, then the task.")
+end)
+
+test("German client: templates in German, names and tasks as typed", function(wow)
+  local ns = german(wow)
+  wow.slash("/chores")
+  eq(ChoreListFrame.templateHint:GetText(), "Vorlagen: /chores save, load oder templates.")
+  wow.slash("/chores templates")
+  eq(last(wow), PREFIX .. "Noch keine Vorlagen. /chores save Main speichert beide Listen als Vorlage.")
+  wow.slash("/chores save Haupt")
+  eq(last(wow), PREFIX .. "Beide Listen sind leer: Es gibt noch nichts zu speichern.")
+  wow.slash("/chores save")
+  eq(last(wow), PREFIX .. "Gib der Vorlage einen Namen, zum Beispiel /chores save Main.")
+  wow.slash("/chores add daily Haustier füttern")
+  wow.slash("/chores add weekly Weltboss")
+  wow.slash("/chores save Haupt")
+  eq(last(wow), PREFIX .. "Vorlage Haupt gespeichert: 1 tägliche und 1 wöchentliche Aufgaben.")
+  wow.slash("/chores save haupt")
+  eq(last(wow), PREFIX .. "Vorlage haupt ersetzt: 1 tägliche und 1 wöchentliche Aufgaben.")
+  local before = #wow.chat
+  wow.slash("/chores templates")
+  eq(wow.chat[before + 1], PREFIX .. "Vorlagen für alle deine Charaktere:")
+  eq(wow.chat[before + 2], PREFIX .. "1. haupt: 1 tägliche, 1 wöchentliche Aufgaben (von Yubi-Silvermoon)")
+  local full = {}
+  for i = 1, 30 do full[i] = { text = "Aufgabe " .. i } end
+  ns = switch(wow, ns, "Alt", { weekly = full })
+  wow.slash("/chores load Haupt")
+  eq(wow.chat[#wow.chat - 1], PREFIX .. "Vorlage haupt geladen: 1 neue Aufgaben, 0 standen schon auf deinen Listen.")
+  eq(last(wow), PREFIX .. "1 Aufgaben passten nicht mehr: Eine Liste fasst höchstens 30 Aufgaben.")
+  wow.slash("/chores load Nichts")
+  eq(last(wow), PREFIX .. "Diese Vorlage gibt es nicht. /chores templates zeigt alle.")
+  for i = 2, 20 do wow.slash("/chores save V" .. i) end
+  wow.slash("/chores save V21")
+  eq(last(wow), PREFIX .. "Du hast schon 20 Vorlagen. Lösche zuerst eine mit /chores delete.")
+  wow.slash("/chores delete haupt")
+  eq(last(wow), PREFIX .. "Vorlage gelöscht: haupt")
+  for _, line in ipairs(wow.chat) do
+    eq(line:find("|", #PREFIX + 1, true), nil, "no | in: " .. line)
+  end
 end)

@@ -9,7 +9,7 @@ local _, ns = ...
 -- No GlobalStrings constant is spliced into a sentence: every game term here sits inside one, and the
 -- German sentence needs its own article and case. They are written as the German client names them:
 -- Beute (LOOT), Händler (MERCHANT), Gegenstand (item, ITEMS "Gegenstände"), gewürfelt (ROLL "Würfeln"),
--- umschalt-klicken (shift-click), Chateingabe (the chat line), Wunschliste (wish list).
+-- umschalt-klicken (shift-click), Chateingabe (the chat line), Wunschliste (wish list), Liste (list).
 -- Slash commands and their words stay English: players type them as they are (/lw add, /lw sound off);
 -- only the hints in angle brackets are German (<Gegenstand>, <Gegenstand oder Nummer>).
 local L = setmetatable({}, { __index = function(_, key) return key end })
@@ -53,6 +53,35 @@ T.deDE = {
     "Ein Alarmton erklingt, wenn ein gewünschter Gegenstand auftaucht.",
   ["No sound, only the chat line."] = "Kein Ton, nur die Zeile im Chat.",
   ["Use /lw sound on or /lw sound off."] = "Nutze /lw sound on oder /lw sound off.",
+  -- 1.2: several lists. List names are the player's own words; the first list of a German player is "haupt".
+  ["main"] = "haupt",
+  ["Several lists: /lw new <name> starts one, /lw use <name> switches to it, /lw add <name> <item> adds to a chosen list, /lw lists shows them all, /lw rename <name> <new name> and /lw dellist <name> change them."] =
+    "Mehrere Listen: /lw new <Name> legt eine an, /lw use <Name> wechselt zu ihr, /lw add <Name> <Gegenstand> setzt auf eine bestimmte Liste, /lw lists zeigt alle, /lw rename <Name> <neuer Name> und /lw dellist <Name> ändern sie.",
+  ["A list name is one word of up to %d characters, not only digits."] =
+    "Ein Listenname ist ein Wort mit bis zu %d Zeichen, nicht nur aus Ziffern.",
+  ["There is no wish list called %s. /lw lists shows yours."] =
+    "Es gibt keine Wunschliste namens %s. Deine Listen zeigt /lw lists.",
+  ["New items now go on wish list %s."] = "Neue Gegenstände kommen jetzt auf die Wunschliste %s.",
+  ["%s is now on wish list %s."] = "%s steht jetzt auf der Wunschliste %s.",
+  ["Wish list %s is empty. Add an item with /lw add and shift-click it into the chat line."] =
+    "Die Wunschliste %s ist leer. Füge einen Gegenstand mit /lw add hinzu und umschalt-klicke ihn in die Chateingabe.",
+  ["Wish list %s (%d items):"] = "Wunschliste %s (%d Gegenstände):",
+  ["Your wish lists:"] = "Deine Wunschlisten:",
+  ["You have %d wish lists, the most there can be. Delete one with /lw dellist first."] =
+    "Du hast %d Wunschlisten, mehr gehen nicht. Lösche zuerst eine mit /lw dellist.",
+  ["There is already a wish list called %s."] = "Es gibt schon eine Wunschliste namens %s.",
+  ["Use /lw rename <name> <new name>."] = "Nutze /lw rename <Name> <neuer Name>.",
+  ["Wish list %s is now called %s."] = "Die Wunschliste %s heißt jetzt %s.",
+  ["Use /lw dellist <name>."] = "Nutze /lw dellist <Name>.",
+  ["Deleted wish list %s."] = "Wunschliste %s gelöscht.",
+  ["Wish list %s still holds %d items. /lw dellist %s confirm deletes it together with them."] =
+    "Die Wunschliste %s enthält noch %d Gegenstände. /lw dellist %s confirm löscht sie samt ihren Gegenständen.",
+  ["Your only wish list cannot be deleted. Give it another name with /lw rename instead."] =
+    "Deine einzige Wunschliste kann nicht gelöscht werden. Gib ihr stattdessen mit /lw rename einen anderen Namen.",
+  ["(list: %s)"] = "(Liste: %s)",
+  ["%d. %s (%d items)"] = "%d. %s (%d Gegenstände)",
+  [" - new items go here"] = " - neue Gegenstände kommen hierher",
+  ["On your wish list: %s"] = "Auf deiner Wunschliste: %s",
 }
 
 local own = GetLocale and T[GetLocale()]

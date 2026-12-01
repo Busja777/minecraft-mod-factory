@@ -219,14 +219,16 @@ function ns.StripCodes(s)
   return table.concat(out)
 end
 
--- The last count lines of a chat window as plain text. Lines the game keeps secret are skipped.
+-- The last count lines of a chat window as plain text (count nil: every line it holds, the whole tab).
+-- Lines the game keeps secret are skipped.
 -- Returns nil when the window cannot be read, else lines and the number of skipped lines.
 function ns.CollectLines(frame, count)
   if type(frame) ~= "table" or not frame.GetNumMessages or not frame.GetMessageInfo then return nil end
   local total = frame:GetNumMessages()
   if ns.IsSecret(total) or type(total) ~= "number" then return nil end
   local lines, skipped = {}, 0
-  for i = math.max(1, total - count + 1), total do
+  local first = count and math.max(1, total - count + 1) or 1
+  for i = first, total do
     local text = frame:GetMessageInfo(i)
     if not ns.IsSecret(text) and type(text) == "string" then
       lines[#lines + 1] = ns.StripCodes(text)
@@ -245,4 +247,31 @@ function ns.LineCount(arg)
   if n < 1 then return 1 end
   if n > ns.MAX_LINES then return ns.MAX_LINES end
   return n
+end
+
+-- "/linkcatcher tab 3" → 3; nothing → 0 (the tab you are looking at); anything else → nil.
+function ns.TabNumber(arg, max)
+  arg = arg or ""
+  if arg == "" then return 0 end
+  if not arg:find("^%d+$") then return nil end
+  local n = tonumber(arg)
+  if n < 1 or n > max then return nil end
+  return n
+end
+
+-- Whether a numbered chat window is a tab the player uses, from what GetChatWindowInfo reports
+-- (name, ..., shown, locked, docked). Secret or missing values count as "in use", so a tab is never
+-- refused only because the game hides its settings.
+function ns.TabInUse(name, shown, docked)
+  if ns.IsSecret(name) or ns.IsSecret(shown) or ns.IsSecret(docked) then return true end
+  if name == nil and shown == nil and docked == nil then return true end -- nothing known
+  return (shown or docked) and true or false
+end
+
+-- Title of the copy box for a whole tab: "Copy tab: Guild", or "Copy tab" without a readable name.
+function ns.TabTitle(name)
+  if ns.IsSecret(name) or type(name) ~= "string" then return ns.L["Copy tab"] end
+  name = ns.StripCodes(name):gsub("^%s+", ""):gsub("%s+$", "")
+  if name == "" then return ns.L["Copy tab"] end
+  return string.format(ns.L["Copy tab: %s"], name)
 end
