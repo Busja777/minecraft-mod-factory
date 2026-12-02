@@ -589,6 +589,7 @@ test("German client: long lists, broken backups and the help", function(wow)
   local from = #wow.chat
   wow.slash("/mshelf hilfe")
   eq(chatSince(wow, from), GP .. "/macroshelf öffnet das Fenster, /macroshelf export zeigt deine Makros als Text, /macroshelf import öffnet das Feld zum Einfügen, /macroshelf backup sichert deine Makros, /macroshelf restore erstellt die fehlenden aus der Sicherung. Kurzform: /mshelf.\n"
+    .. GP .. "Sets: /macroshelf save <Name> speichert deine Makros als benanntes Set, /macroshelf load <Name> erstellt seine fehlenden Makros, /macroshelf sets listet sie auf, /macroshelf delset <Name> löscht eins. Bis zu 20 Sets.\n"
     .. GP .. "Sicherung: allgemeine Makros (13) vom " .. date("%d.%m.%Y %H:%M", 1) .. ", keine Sicherung der Charaktermakros.")
   wow.slash("/mshelf sichern")
   eq(#MacroShelfDB.account.macros, 13, "a German command word does not back up")
@@ -610,7 +611,7 @@ test("German texts keep every placeholder of the English text, in order", functi
       eq(count(text, mark), count(key, mark), "the same " .. mark .. " in: " .. key)
     end
   end
-  eq(n, 51, "every text on screen has its German one")
+  eq(n, 70, "every text on screen has its German one (51 of 1.1, 19 for the sets of 1.2)")
 end)
 
 test("an English client keeps the English texts", function(wow)
@@ -623,4 +624,355 @@ test("an English client keeps the English texts", function(wow)
   eq(ui.create:GetText(), "Create macros")
   eq(ns.Backup()[1], "Saved 1 account macros.")
   eq(ns.BackupStatus(), "Backup: 1 account macros from 2026-11-20 18:00, 0 character macros from 2026-11-20 18:00.")
+end)
+
+-- 1.2: named sets ---------------------------------------------------------------------------------------
+
+-- EditMacro that really changes the stand-in's macro and records the call; DeleteMacro still only counts.
+local function editable()
+  game.edits = {}
+  EditMacro = function(i, name, icon, body)
+    if game.refuseEdit then error("refused") end
+    local base = MAX_ACCOUNT_MACROS or 120
+    local m
+    if i <= base then m = game.account[i] else m = game.character[i - base] end
+    if not m then error("no macro at " .. tostring(i)) end
+    table.insert(game.edits, { index = i, name = name, icon = icon, body = body })
+    m[1], m[2], m[3] = name, icon, body
+    return i
+  end
+end
+
+local function setWith(name, macros, at)
+  return { name = name, at = at or 1, by = "Yubi-Silvermoon", macros = macros }
+end
+
+test("1.2: set commands define no new globals", function(wow, installed, before)
+  boot(wow, { account = { { "Pull", 1, "/cast Fireball" } }, character = { { "Mount", 2, "/mount" } } })
+  wow.slash("/mshelf save raid")
+  wow.slash("/mshelf save raid")
+  wow.slash("/mshelf save raid confirm")
+  wow.slash("/mshelf sets")
+  wow.slash("/mshelf load raid")
+  wow.slash("/mshelf load raid confirm")
+  wow.slash("/mshelf delset raid")
+  wow.slash("/mshelf delset raid confirm")
+  local allowed = { MacroShelfDB = true, MacroShelfFrame = true, SLASH_MACROSHELF1 = true, SLASH_MACROSHELF2 = true }
+  for _, name in ipairs(STAND_IN) do installed[name] = true end
+  for k in pairs(_G) do
+    if not before[k] and not installed[k] and not allowed[k] then error("unexpected global " .. tostring(k)) end
+  end
+end)
+
+test("1.2: saved data of 1.0 and 1.1 loads with an empty set list, the backups stay", function(wow)
+  local old = { version = 1, account = { at = 5, macros = { { name = "A", icon = 1, body = "x" } } },
+    chars = { ["Yubi-Silvermoon"] = { at = 6, macros = { { name = "C", icon = 1, body = "y" } } } } }
+  local ns = boot(wow, nil, old)
+  eq(type(MacroShelfDB.sets), "table")
+  eq(#MacroShelfDB.sets, 0)
+  eq(MacroShelfDB.version, 1, "the format only grew a field, a 1.1 client still reads it")
+  eq(MacroShelfDB.account.macros[1].name, "A")
+  eq(MacroShelfDB.chars["Yubi-Silvermoon"].at, 6)
+  eq(ns.SetLines()[1], "You have no sets yet. /macroshelf save <name> saves your macros as one.")
+  eq(#ns.Restore(), 1, "the 1.0 backup still restores")
+  eq(game.created[1].name, "A")
+end)
+
+test("1.2: broken saved sets are repaired, good ones kept as they were", function(wow)
+  local good = setWith("Raid", { { scope = "account", name = "Pull", icon = 1, body = "x" }, "junk" }, 9)
+  local ns = boot(wow, nil, { chars = {}, sets = {
+    good,
+    "junk",
+    setWith("raid", { { scope = "account", name = "Other", icon = 1, body = "y" } }), -- the same name again
+    setWith("two words", { { scope = "account", name = "A", icon = 1, body = "" } }),
+    setWith(rep("n", 21), { { scope = "account", name = "A", icon = 1, body = "" } }),
+    setWith("confirm", { { scope = "account", name = "A", icon = 1, body = "" } }),
+    setWith("Empty", {}),
+    { name = "NoMacros" },
+    { name = "BadDate", at = "yesterday", by = 7, macros = { { scope = "character", name = "B", icon = 1, body = "" } } },
+  } })
+  local sets = MacroShelfDB.sets
+  eq(#sets, 2)
+  eq(sets[1].name, "Raid")
+  eq(sets[1].at, 9)
+  eq(#sets[1].macros, 1, "a non-table entry inside a set is dropped")
+  eq(sets[1].macros[1].name, "Pull")
+  eq(sets[2].name, "BadDate")
+  eq(sets[2].at, nil)
+  eq(sets[2].by, nil)
+  eq(ns.SetLines()[3], "BadDate: 1 macros from ?")
+  boot(wow, nil, { chars = {}, sets = "nonsense" })
+  eq(#MacroShelfDB.sets, 0)
+  eq(#ns.CleanSets(nil), 0)
+end)
+
+test("1.2: save keeps the account and this character's macros, with place, icon and text", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 135808, "/cast Fireball" } }, character = { { "Mount", 134400, "/mount" } } })
+  local from = #wow.chat
+  wow.slash("/macroshelf save Raid")
+  eq(chatSince(wow, from), GP .. "Set Raid saved with 2 macros.")
+  local set = MacroShelfDB.sets[1]
+  eq(set.name, "Raid")
+  eq(set.at, wow.now)
+  eq(set.by, "Yubi-Silvermoon")
+  eq(set.macros[1].scope, "account"); eq(set.macros[1].name, "Pull"); eq(set.macros[1].icon, 135808); eq(set.macros[1].body, "/cast Fireball")
+  eq(set.macros[2].scope, "character"); eq(set.macros[2].name, "Mount")
+  eq(set.macros[1].index, nil, "the game's slot number is not saved")
+  game.account[1][3] = "/cast Frostbolt"
+  eq(set.macros[1].body, "/cast Fireball", "the set is a copy, not a view of the game")
+  eq(MacroShelfDB.account, nil, "a set is not the backup")
+  from = #wow.chat
+  wow.slash("/mshelf sets")
+  eq(chatSince(wow, from), GP .. "Your sets (1 of 20):\n" .. GP .. "Raid: 2 macros from 2026-11-20 18:00")
+end)
+
+test("1.2: an existing set is only replaced with confirm and keeps its name's capitals", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "/cast Fireball" } } })
+  ns.SaveSetNow("Raid")
+  game.account = { { "Pull", 1, "/cast Frostbolt" }, { "Taunt", 1, "/cast Taunt" } }
+  local lines = ns.SaveSetNow("raid", false)
+  eq(lines[1], "Set Raid already holds 1 macros from 2026-11-20 18:00. /macroshelf save Raid confirm replaces them with your macros now.")
+  eq(#MacroShelfDB.sets[1].macros, 1)
+  eq(MacroShelfDB.sets[1].macros[1].body, "/cast Fireball")
+  local from = #wow.chat
+  wow.slash("/mshelf SAVE RAID CONFIRM")
+  eq(chatSince(wow, from), GP .. "Set Raid replaced, it now holds 2 macros.")
+  eq(#MacroShelfDB.sets, 1)
+  eq(MacroShelfDB.sets[1].name, "Raid")
+  eq(MacroShelfDB.sets[1].macros[1].body, "/cast Frostbolt")
+end)
+
+test("1.2: set names and command words are checked", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "x" } } })
+  eq(ns.SaveSetNow(nil)[1], "Give the set a name, for example /macroshelf save raid.")
+  eq(ns.SaveSetNow(rep("n", 21))[1], "A set name is one word of up to 20 characters.")
+  eq(ns.SaveSetNow("confirm")[1], "A set name is one word of up to 20 characters.")
+  eq(ns.SaveSetNow("a|b")[1], "A set name is one word of up to 20 characters.")
+  eq(ns.SaveSetNow("a\\b")[1], "A set name is one word of up to 20 characters.")
+  eq(ns.SaveSetNow(rep("ä", 20))[1], "Set " .. rep("ä", 20) .. " saved with 1 macros.", "20 umlauts fit")
+  local from = #wow.chat
+  wow.slash("/mshelf save two words here")
+  wow.slash("/mshelf save raid please")
+  eq(chatSince(wow, from), GP .. "A set name is one word of up to 20 characters.\n" .. GP .. "A set name is one word of up to 20 characters.")
+  wow.slash("/mshelf save")
+  wow.slash("/mshelf load")
+  wow.slash("/mshelf delset")
+  local out = chatSince(wow, from)
+  eq(has(out, "Give the set a name"), true)
+  eq(has(out, "Name the set to load, for example /macroshelf load raid."), true)
+  eq(has(out, "Name the set to delete, for example /macroshelf delset raid."), true)
+  eq(#MacroShelfDB.sets, 1)
+  eq(ns.SplitName("  raid   confirm "), "raid")
+  eq(select(2, ns.SplitName("raid Confirm")), true)
+  eq(select(3, ns.SplitName("raid x")), "extra")
+end)
+
+test("1.2: no macros right now saves no set", function(wow)
+  local ns = boot(wow)
+  eq(ns.SaveSetNow("raid")[1], "No macros found right now, so no set was saved.")
+  eq(#MacroShelfDB.sets, 0)
+  ns.db.sets[1] = setWith("raid", { { scope = "account", name = "A", icon = 1, body = "x" } })
+  eq(ns.SaveSetNow("raid", true)[1], "No macros found right now, so no set was saved.")
+  eq(ns.db.sets[1].macros[1].name, "A", "an empty read never wipes a set, not even with confirm")
+end)
+
+test("1.2: at most 20 sets; a full list can still replace one", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "x" } } })
+  for i = 1, 20 do eq(ns.SaveSetNow("s" .. i)[1], "Set s" .. i .. " saved with 1 macros.") end
+  eq(ns.SaveSetNow("one-more")[1], "You already have 20 sets. Delete one with /macroshelf delset <name> first.")
+  eq(#MacroShelfDB.sets, 20)
+  eq(ns.SaveSetNow("S7", true)[1], "Set s7 replaced, it now holds 1 macros.")
+  ns.DeleteSetNow("s1", true)
+  eq(ns.SaveSetNow("one-more")[1], "Set one-more saved with 1 macros.")
+  eq(MacroShelfDB.sets[20].name, "one-more")
+  eq(#ns.SetLines(), 21)
+end)
+
+test("1.2: load creates the missing macros and never changes an existing one without confirm", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 135808, "/cast Fireball" }, { "Taunt", 1, "/cast Taunt" } }, character = { { "Mount", 134400, "/mount" } } })
+  editable()
+  ns.SaveSetNow("raid")
+  game.account = { { "Pull", 135808, "/cast Fireball" } }
+  game.character = { { "Mount", 134400, "/mount changed" } }
+  local from = #wow.chat
+  wow.slash("/mshelf load RAID")
+  local out = chatSince(wow, from)
+  eq(out, GP .. "Set raid:\n" .. GP .. "Created 1 macro.\n" .. GP .. "Already there: Pull.\n"
+    .. GP .. "Skipped, a different macro with this name exists (rename one to keep both): Mount.\n"
+    .. GP .. "/macroshelf load raid confirm gives these macros the set's text and icon instead. Nothing is deleted.")
+  eq(#game.created, 1)
+  eq(game.created[1].name, "Taunt")
+  eq(#game.edits, 0, "EditMacro is not called")
+  eq(game.edited, 0, "DeleteMacro is not called")
+  eq(game.character[1][3], "/mount changed")
+  local lines = ns.LoadSet("raid")
+  eq(lines[2], "Created 0 macros.")
+  eq(lines[3], "Already there: Pull, Taunt.")
+end)
+
+test("1.2: load with confirm gives clashing macros the set's text and icon, keeps name and place, deletes nothing", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 135808, "/cast Fireball" }, { "Keep", 1, "/wave" } }, character = { { "Mount", 134400, "/mount" } } })
+  editable()
+  ns.db.sets[1] = setWith("pvp", {
+    { scope = "account", name = "Pull", icon = 135808, body = "/cast Fireball" },
+    { scope = "account", name = "Burst", icon = 7, body = "/cast Combustion" },
+    { scope = "character", name = "Mount", icon = "INV_Misc_QuestionMark", body = "/cast Swift Gryphon" },
+  })
+  local from = #wow.chat
+  wow.slash("/mshelf load pvp confirm")
+  eq(chatSince(wow, from), GP .. "Set pvp:\n" .. GP .. "Created 1 macro.\n"
+    .. GP .. "Changed to the set's text and icon: Mount.\n" .. GP .. "Already there: Pull.")
+  eq(#game.edits, 1)
+  eq(game.edits[1].index, 121, "the character macro sits behind the account slots")
+  eq(game.edits[1].name, "Mount")
+  eq(game.character[1][1], "Mount")
+  eq(game.character[1][2], "INV_Misc_QuestionMark")
+  eq(game.character[1][3], "/cast Swift Gryphon")
+  eq(game.created[1].name, "Burst")
+  eq(game.account[2][1], "Keep", "a macro that is not in the set stays")
+  eq(game.account[2][3], "/wave")
+  eq(game.edited, 0, "DeleteMacro is never called")
+  eq(#game.account, 3); eq(#game.character, 1)
+  local lines = ns.LoadSet("pvp", true)
+  eq(#game.edits, 1, "a second load changes nothing more")
+  eq(lines[3], "Already there: Pull, Burst, Mount.")
+end)
+
+test("1.2: load with confirm leaves a name that exists twice alone, and a name given twice in the set", function(wow)
+  local ns = boot(wow, { account = { { "Dup", 1, "/one" }, { "Dup", 1, "/two" }, { "Solo", 1, "/old" } } })
+  editable()
+  ns.db.sets[1] = setWith("x", {
+    { scope = "account", name = "Dup", icon = 1, body = "/three" },
+    { scope = "account", name = "Solo", icon = 1, body = "/new" },
+    { scope = "account", name = "Solo", icon = 1, body = "/newer" },
+    { scope = "account", name = "Fresh", icon = 1, body = "/a" },
+    { scope = "account", name = "Fresh", icon = 1, body = "/b" },
+  })
+  local lines = ns.LoadSet("x", true)
+  eq(#game.edits, 1)
+  eq(game.account[3][3], "/new", "the first Solo of the set wins")
+  eq(game.account[1][3], "/one"); eq(game.account[2][3], "/two")
+  eq(#game.created, 1)
+  eq(game.created[1].body, "/a")
+  eq(lines[3], "Changed to the set's text and icon: Solo.")
+  eq(lines[4], "Skipped, a different macro with this name exists (rename one to keep both): Dup, Solo, Fresh.")
+  eq(#lines, 4, "no confirm hint after a confirm")
+end)
+
+test("1.2: load is refused in combat, with or without confirm", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "/old" } } })
+  editable()
+  ns.db.sets[1] = setWith("raid", { { scope = "account", name = "Pull", icon = 1, body = "/new" }, { scope = "account", name = "New", icon = 1, body = "x" } })
+  game.combat = true
+  local from = #wow.chat
+  wow.slash("/mshelf load raid")
+  wow.slash("/mshelf load raid confirm")
+  eq(chatSince(wow, from), GP .. "Macros cannot be created in combat. Try again after the fight.\n"
+    .. GP .. "Macros cannot be created in combat. Try again after the fight.")
+  eq(#game.created, 0); eq(#game.edits, 0)
+  eq(game.account[1][3], "/old")
+  game.combat = false
+  ns.LoadSet("raid", true)
+  eq(game.account[1][3], "/new")
+  eq(#game.created, 1)
+end)
+
+test("1.2: when the game refuses an edit or has no EditMacro, nothing is lost", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "/old" } } })
+  editable()
+  ns.db.sets[1] = setWith("raid", { { scope = "account", name = "Pull", icon = 1, body = "/new" } })
+  game.refuseEdit = true
+  local lines = ns.LoadSet("raid", true)
+  eq(lines[3], "The game refused: Pull.")
+  eq(game.account[1][3], "/old")
+  EditMacro = nil
+  lines = ns.LoadSet("raid", true)
+  eq(lines[3], "Skipped, a different macro with this name exists (rename one to keep both): Pull.")
+  eq(game.account[1][3], "/old")
+  CreateMacro = nil
+  eq(ns.LoadSet("raid", true)[1], "This game client does not let addons create macros.")
+end)
+
+test("1.2: a set saved on one character loads its character macros on another one, within free slots", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "x" } }, character = { { "Heal", 1, "/cast Heal" }, { "Bubble", 1, "/cast Shield" } } })
+  ns.SaveSetNow("healer")
+  local saved = MacroShelfDB
+  wow.player = "Ohm"
+  ns = boot(wow, { account = { { "Pull", 1, "x" } }, maxCharacter = 1 }, saved)
+  local lines = ns.LoadSet("Healer")
+  eq(lines[1], "Set healer:")
+  eq(game.created[1].name, "Heal")
+  eq(game.created[1].perCharacter, true)
+  eq(lines[4], "No free macro slot left for: Bubble.")
+  eq(MacroShelfDB.sets[1].by, "Yubi-Silvermoon")
+  wow.player = nil
+end)
+
+test("1.2: unknown sets are named, a | in a typed name is shown as text", function(wow)
+  local ns = boot(wow)
+  eq(ns.LoadSet("nope")[1], "There is no set called nope. /macroshelf sets shows yours.")
+  eq(ns.DeleteSetNow("nope")[1], "There is no set called nope. /macroshelf sets shows yours.")
+  eq(ns.LoadSet("a|cffff0000b")[1], "There is no set called a||cffff0000b. /macroshelf sets shows yours.")
+  eq(#game.created, 0)
+end)
+
+test("1.2: delset needs confirm and never touches a macro", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "x" } } })
+  ns.SaveSetNow("raid")
+  ns.SaveSetNow("pvp")
+  local from = #wow.chat
+  wow.slash("/mshelf delset Raid")
+  eq(chatSince(wow, from), GP .. "Set raid holds 1 macros. /macroshelf delset raid confirm deletes the set, your macros stay.")
+  eq(#MacroShelfDB.sets, 2)
+  from = #wow.chat
+  wow.slash("/mshelf delset raid confirm")
+  eq(chatSince(wow, from), GP .. "Set raid deleted. Your macros are unchanged.")
+  eq(#MacroShelfDB.sets, 1)
+  eq(MacroShelfDB.sets[1].name, "pvp")
+  eq(#game.account, 1)
+  eq(game.edited, 0)
+end)
+
+test("1.2: set reports show in the open window too", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "x" } } })
+  wow.slash("/macroshelf")
+  wow.slash("/mshelf save raid")
+  eq(ns.Window().status:GetText(), "Set raid saved with 1 macros.")
+  wow.slash("/mshelf sets")
+  eq(ns.Window().status:GetText(), "Your sets (1 of 20): raid: 1 macros from 2026-11-20 18:00")
+  eq(ns.Window().mode, "export", "set commands do not switch the window")
+end)
+
+test("1.2 German client: set answers in German, commands stay English", function(wow)
+  wow.locale = "deDE"
+  local ns = boot(wow, { account = { { "Pull", 1, "/old" } } })
+  editable()
+  eq(ns.SetLines()[1], "Du hast noch keine Sets. /macroshelf save <Name> speichert deine Makros als eins.")
+  eq(ns.SaveSetNow("raid")[1], "Set raid mit 1 Makros gespeichert.")
+  eq(ns.SaveSetNow("Raid")[1], "Das Set raid enthält schon 1 Makros vom 20.11.2026 18:00. /macroshelf save raid confirm ersetzt sie durch deine jetzigen Makros.")
+  eq(ns.SaveSetNow("raid", true)[1], "Set raid ersetzt, es enthält jetzt 1 Makros.")
+  eq(ns.SetLines()[1], "Deine Sets (1 von 20):")
+  eq(ns.SetLines()[2], "raid: 1 Makros vom 20.11.2026 18:00")
+  game.account[1][3] = "/changed"
+  local lines = ns.LoadSet("raid")
+  eq(lines[1], "Set raid:")
+  eq(lines[4], "/macroshelf load raid confirm gibt diesen Makros stattdessen Text und Symbol aus dem Set. Gelöscht wird nichts.")
+  lines = ns.LoadSet("raid", true)
+  eq(lines[3], "Text und Symbol aus dem Set übernommen: Pull.")
+  eq(ns.LoadSet("x")[1], "Es gibt kein Set namens x. /macroshelf sets zeigt deine.")
+  eq(ns.SaveSetNow(nil)[1], "Gib dem Set einen Namen, zum Beispiel /macroshelf save raid.")
+  eq(ns.SaveSetNow("zwei|x")[1], "Ein Set-Name ist ein Wort mit bis zu 20 Zeichen.")
+  eq(ns.LoadSet(nil)[1], "Nenne das Set, das geladen werden soll, zum Beispiel /macroshelf load raid.")
+  eq(ns.DeleteSetNow(nil)[1], "Nenne das Set, das gelöscht werden soll, zum Beispiel /macroshelf delset raid.")
+  eq(ns.DeleteSetNow("raid")[1], "Das Set raid enthält 1 Makros. /macroshelf delset raid confirm löscht das Set, deine Makros bleiben.")
+  eq(ns.DeleteSetNow("raid", true)[1], "Set raid gelöscht. Deine Makros bleiben unverändert.")
+  game.account = {}
+  eq(ns.SaveSetNow("leer")[1], "Gerade keine Makros gefunden, deshalb wurde kein Set gespeichert.")
+  game.account = { { "Pull", 1, "x" } }
+  for i = 1, 20 do ns.SaveSetNow("s" .. i) end
+  eq(ns.SaveSetNow("mehr")[1], "Du hast schon 20 Sets. Lösch zuerst eins mit /macroshelf delset <Name>.")
+  local from = #wow.chat
+  wow.slash("/mshelf speichern raid")
+  eq(has(chatSince(wow, from), "/macroshelf öffnet das Fenster"), true, "a German command word only shows the help")
+  eq(#MacroShelfDB.sets, 20)
 end)

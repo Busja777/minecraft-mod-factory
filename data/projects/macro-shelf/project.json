@@ -22,6 +22,12 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "MacroShelf-1.2.zip",
+      "changelog": "## Macro Shelf 1.2\n\n- New: **named macro sets**, for example one for raids and one for PvP. `/macroshelf save raid` saves your account macros and the macros of the character you are playing as the set \"raid\". Up to 20 sets.\n- `/macroshelf load raid` creates the macros of the set that are missing, like a restore: a macro of the same name is skipped and named in chat, nothing is deleted.\n- `/macroshelf load raid confirm` also gives those macros the text and icon from the set. Their names stay, macros that are not in the set stay, and a name you have twice is left alone.\n- `/macroshelf sets` lists your sets with how many macros each holds and when it was saved. Sets belong to your account, so a set saved on one character loads on another one, character macros included, as far as free slots allow.\n- Saving under a name that already exists only replaces that set with `/macroshelf save raid confirm`, and `/macroshelf delset raid confirm` deletes a set. Deleting a set never touches your macros.\n- Loading a set is refused in combat. When no macros can be read at that moment, no set is saved.\n- Set names are one word of up to 20 characters; capitals do not matter when you type them. All new texts are in German on German clients, the commands stay English.\n- Everything from 1.1 stays: backup, restore, export and import work as before, and your backups are kept.",
+      "status": "due"
     }
   ]
 }

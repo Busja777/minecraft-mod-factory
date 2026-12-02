@@ -4,7 +4,9 @@ local L = ns.L
 -- Reads the game's macros, keeps the backup in MacroShelfDB and creates macros.
 -- MacroShelfDB = { version = 1, account = { at = t, macros = {...} },
 --                  chars = { ["Name-Realm"] = { at = t, macros = {...} } } }
--- Existing macros are never edited or deleted; creating is refused in combat.
+--                  sets = { { name = "raid", at = t, by = "Name-Realm", macros = {...} }, ... } }  (1.2)
+-- Existing macros are never deleted. They are only edited when the player loads a set with confirm,
+-- and then only their text and icon. Creating and editing are refused in combat.
 
 function ns.Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cffffd100" .. L["Macro Shelf"] .. ":|r " .. msg)
@@ -38,7 +40,7 @@ function ns.ReadMacros()
     name, body = ok and ns.String(name), ok and ns.String(body)
     if not name then return end
     if ns.IsSecret(icon) then icon = nil end
-    out[scope][#out[scope] + 1] = { scope = scope, name = name, icon = ns.CleanIcon(icon) or ns.DEFAULT_ICON, body = body or "" }
+    out[scope][#out[scope] + 1] = { scope = scope, name = name, icon = ns.CleanIcon(icon) or ns.DEFAULT_ICON, body = body or "", index = index }
   end
   for i = 1, numAccount do read(i, "account") end
   for i = maxAccount + 1, maxAccount + numCharacter do read(i, "character") end
@@ -85,8 +87,42 @@ function ns.Backup()
   return lines
 end
 
+-- The game's index of the one macro with this name in this place, or nil when there is none or more than one.
+local function indexOf(scope, name)
+  local found
+  for _, m in ipairs(ns.ReadMacros()[scope]) do
+    if m.name == name then
+      if found then return nil end
+      found = m.index
+    end
+  end
+  return found
+end
+
+-- 1.2, only for a set loaded with confirm: gives each existing macro that clashes the text and icon of
+-- the macro in the set. Its name and place stay, nothing is deleted. A name that exists twice in the same
+-- place is left alone (which one would be meant?), and so is a name given twice in the set.
+local function replace(plan, existing)
+  local kept, done = {}, { account = {}, character = {} }
+  plan.replaced = {}
+  for _, m in ipairs(plan.clash) do
+    local before = 0
+    for _, e in ipairs(existing[m.scope]) do if e.name == m.name then before = before + 1 end end
+    local index = EditMacro and before == 1 and not done[m.scope][m.name] and indexOf(m.scope, m.name)
+    if index then
+      done[m.scope][m.name] = true
+      local ok = pcall(EditMacro, index, m.name, ns.CleanIcon(m.icon), m.body)
+      if ok then plan.replaced[#plan.replaced + 1] = m else plan.failed[#plan.failed + 1] = m end
+    else
+      kept[#kept + 1] = m
+    end
+  end
+  plan.clash = kept
+end
+
 -- Creates the given macros where nothing is in the way. nil and a reason when nothing may happen.
-function ns.Create(macros)
+-- 1.2: with change = true (a set loaded with confirm) an existing macro of the same name gets the new text.
+function ns.Create(macros, change)
   if InCombatLockdown and InCombatLockdown() then
     return nil, L["Macros cannot be created in combat. Try again after the fight."]
   end
@@ -97,6 +133,7 @@ function ns.Create(macros)
   local plan = ns.Plan(macros, existing, ns.FreeSlots(numAccount, numCharacter))
   local made = {}
   plan.failed = {}
+  if change then replace(plan, existing) end
   for _, m in ipairs(plan.create) do
     local ok, id = pcall(CreateMacro, m.name, ns.CleanIcon(m.icon), m.body, m.scope == "character")
     if ok and id then made[#made + 1] = m else plan.failed[#plan.failed + 1] = m end
@@ -157,12 +194,84 @@ function ns.BackupStatus()
     one(ns.db.chars[ns.CharKey()], L["no character backup"], L["%d character macros from %s"]))
 end
 
+-- ── named sets (1.2) ──────────────────────────────────────────────────────────────────────────
+
+local function when(at)
+  return at and date(L["%Y-%m-%d %H:%M"], at) or "?"
+end
+
+-- /macroshelf sets: one line per set.
+function ns.SetLines()
+  local sets = ns.db.sets
+  if #sets == 0 then return { L["You have no sets yet. /macroshelf save <name> saves your macros as one."] } end
+  local lines = { string.format(L["Your sets (%d of %d):"], #sets, ns.MAX_SETS) }
+  for _, s in ipairs(sets) do
+    lines[#lines + 1] = string.format(L["%s: %d macros from %s"], s.name, #s.macros, when(s.at))
+  end
+  return lines
+end
+
+local function badName()
+  return string.format(L["A set name is one word of up to %d characters."], ns.MAX_SET_NAME)
+end
+
+local function unknown(name)
+  return string.format(L["There is no set called %s. /macroshelf sets shows yours."], (name:gsub("|", "||")))
+end
+
+-- /macroshelf save <name> [confirm]: the macros of the account and of this character as a set.
+function ns.SaveSetNow(name, confirm)
+  if not name then return { L["Give the set a name, for example /macroshelf save raid."] } end
+  local result, set = ns.SaveSet(ns.db.sets, name, ns.CurrentList(), time(), ns.CharKey(), confirm)
+  if result == "bad" then return { badName() } end
+  if result == "empty" then return { L["No macros found right now, so no set was saved."] } end
+  if result == "full" then
+    return { string.format(L["You already have %d sets. Delete one with /macroshelf delset <name> first."], ns.MAX_SETS) }
+  end
+  if result == "exists" then
+    return { string.format(L["Set %s already holds %d macros from %s. /macroshelf save %s confirm replaces them with your macros now."],
+      set.name, #set.macros, when(set.at), set.name) }
+  end
+  if result == "replaced" then return { string.format(L["Set %s replaced, it now holds %d macros."], set.name, #set.macros) } end
+  return { string.format(L["Set %s saved with %d macros."], set.name, #set.macros) }
+end
+
+-- /macroshelf load <name> [confirm]: creates the missing macros of a set; with confirm the macros of the
+-- same name also get the set's text and icon. Nothing is ever deleted.
+function ns.LoadSet(name, confirm)
+  if not name then return { L["Name the set to load, for example /macroshelf load raid."] } end
+  local i = ns.FindSet(ns.db.sets, name)
+  if not i then return { unknown(name) } end
+  local set = ns.db.sets[i]
+  local plan, why = ns.Create(set.macros, confirm)
+  if not plan then return { why } end
+  local lines = ns.Report(plan)
+  table.insert(lines, 1, string.format(L["Set %s:"], set.name))
+  if not confirm and #plan.clash > 0 then
+    lines[#lines + 1] = string.format(L["/macroshelf load %s confirm gives these macros the set's text and icon instead. Nothing is deleted."], set.name)
+  end
+  return lines
+end
+
+-- /macroshelf delset <name> [confirm]: forgets a set. The macros in the game stay as they are.
+function ns.DeleteSetNow(name, confirm)
+  if not name then return { L["Name the set to delete, for example /macroshelf delset raid."] } end
+  local result, set = ns.DeleteSet(ns.db.sets, name, confirm)
+  if result == "unknown" then return { unknown(name) } end
+  if result == "confirm" then
+    return { string.format(L["Set %s holds %d macros. /macroshelf delset %s confirm deletes the set, your macros stay."],
+      set.name, #set.macros, set.name) }
+  end
+  return { string.format(L["Set %s deleted. Your macros are unchanged."], set.name) }
+end
+
 local function onLogin()
   MacroShelfDB = type(MacroShelfDB) == "table" and MacroShelfDB or {}
   local db = MacroShelfDB
   db.version = 1
   if type(db.chars) ~= "table" then db.chars = {} end
   if db.account ~= nil and type(db.account) ~= "table" then db.account = nil end
+  db.sets = ns.CleanSets(db.sets) -- 1.2; 1.0 and 1.1 have none and leave this field alone
   ns.db = db
 end
 

@@ -79,9 +79,39 @@ T.deDE = {
     "ein Makro beginnt mit [macro], dem Ort, dem Symbol und dem Namen",
   ["this line is not part of a macro"] = "diese Zeile gehört zu keinem Makro",
   ["the macro is not closed with [end]"] = "das Makro wird nicht mit [end] abgeschlossen",
+  -- 1.2: named sets. "Set" is the word German players use for it (Makro-Set); set names are the player's own.
+  ["Changed to the set's text and icon: %s."] = "Text und Symbol aus dem Set übernommen: %s.",
+  ["You have no sets yet. /macroshelf save <name> saves your macros as one."] =
+    "Du hast noch keine Sets. /macroshelf save <Name> speichert deine Makros als eins.",
+  ["Your sets (%d of %d):"] = "Deine Sets (%d von %d):",
+  ["%s: %d macros from %s"] = "%s: %d Makros vom %s",
+  ["A set name is one word of up to %d characters."] = "Ein Set-Name ist ein Wort mit bis zu %d Zeichen.",
+  ["There is no set called %s. /macroshelf sets shows yours."] =
+    "Es gibt kein Set namens %s. /macroshelf sets zeigt deine.",
+  ["Give the set a name, for example /macroshelf save raid."] =
+    "Gib dem Set einen Namen, zum Beispiel /macroshelf save raid.",
+  ["No macros found right now, so no set was saved."] = "Gerade keine Makros gefunden, deshalb wurde kein Set gespeichert.",
+  ["You already have %d sets. Delete one with /macroshelf delset <name> first."] =
+    "Du hast schon %d Sets. Lösch zuerst eins mit /macroshelf delset <Name>.",
+  ["Set %s already holds %d macros from %s. /macroshelf save %s confirm replaces them with your macros now."] =
+    "Das Set %s enthält schon %d Makros vom %s. /macroshelf save %s confirm ersetzt sie durch deine jetzigen Makros.",
+  ["Set %s replaced, it now holds %d macros."] = "Set %s ersetzt, es enthält jetzt %d Makros.",
+  ["Set %s saved with %d macros."] = "Set %s mit %d Makros gespeichert.",
+  ["Name the set to load, for example /macroshelf load raid."] =
+    "Nenne das Set, das geladen werden soll, zum Beispiel /macroshelf load raid.",
+  ["Set %s:"] = "Set %s:",
+  ["/macroshelf load %s confirm gives these macros the set's text and icon instead. Nothing is deleted."] =
+    "/macroshelf load %s confirm gibt diesen Makros stattdessen Text und Symbol aus dem Set. Gelöscht wird nichts.",
+  ["Name the set to delete, for example /macroshelf delset raid."] =
+    "Nenne das Set, das gelöscht werden soll, zum Beispiel /macroshelf delset raid.",
+  ["Set %s holds %d macros. /macroshelf delset %s confirm deletes the set, your macros stay."] =
+    "Das Set %s enthält %d Makros. /macroshelf delset %s confirm löscht das Set, deine Makros bleiben.",
+  ["Set %s deleted. Your macros are unchanged."] = "Set %s gelöscht. Deine Makros bleiben unverändert.",
   -- help
   ["/macroshelf opens the window, /macroshelf export shows your macros as text, /macroshelf import opens the paste box, /macroshelf backup saves your macros, /macroshelf restore creates the missing ones from the backup. Short form: /mshelf."] =
     "/macroshelf öffnet das Fenster, /macroshelf export zeigt deine Makros als Text, /macroshelf import öffnet das Feld zum Einfügen, /macroshelf backup sichert deine Makros, /macroshelf restore erstellt die fehlenden aus der Sicherung. Kurzform: /mshelf.",
+  ["Sets: /macroshelf save <name> saves your macros as a named set, /macroshelf load <name> creates its missing macros, /macroshelf sets lists them, /macroshelf delset <name> deletes one. Up to %d sets."] =
+    "Sets: /macroshelf save <Name> speichert deine Makros als benanntes Set, /macroshelf load <Name> erstellt seine fehlenden Makros, /macroshelf sets listet sie auf, /macroshelf delset <Name> löscht eins. Bis zu %d Sets.",
 }
 
 local own = GetLocale and T[GetLocale()]
