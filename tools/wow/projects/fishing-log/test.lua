@@ -71,6 +71,7 @@ test("addon defines only its own globals", function(wow, installed, before)
   wow.slash("/fl")
   wow.slash("/fl zones")
   wow.slash("/fl fish")
+  wow.slash("/fl records")
   local allowed = { FishingLogDB = true, SLASH_FISHINGLOG1 = true, SLASH_FISHINGLOG2 = true }
   for k in pairs(_G) do
     if not before[k] and not installed[k] and not allowed[k] and not stand[k] then error("unexpected global " .. tostring(k)) end
@@ -80,7 +81,7 @@ end)
 test("login creates the saved data and keeps what is there", function(wow)
   FishingLogDB = { zones = { ["Azj-Kahet"] = { catches = 7, items = 9 } } }
   local ns = boot(wow)
-  eq(FishingLogDB.version, 2)
+  eq(FishingLogDB.version, 3)
   eq(FishingLogDB.zones["Azj-Kahet"].catches, 7)
   eq(ns.db, FishingLogDB)
   eq(ns.session.catches, 0)
@@ -371,7 +372,7 @@ test("German client: the session, the help and a reset in German", function(wow)
   wow.slash("/fl reset")
   eq(wow.chat[9], P .. "Neue Sitzung gestartet.")
   wow.slash("/fl zonen")
-  eq(wow.chat[10], P .. "/fl zeigt diese Sitzung, /fl zones listet alle Fänge pro Zone auf, /fl fish listet sie nach Art auf, /fl reset startet eine neue Sitzung.",
+  eq(wow.chat[10], P .. "/fl zeigt diese Sitzung, /fl zones listet alle Fänge pro Zone auf, /fl fish listet sie nach Art auf, /fl records zeigt deine Rekorde, /fl reset startet eine neue Sitzung.",
     "German command words are not commands")
 end)
 
@@ -398,7 +399,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     n = n + 1
     eq(placeholders(text), placeholders(key), key)
   end
-  eq(n, 13, "every text on screen has its German one (10 in 1.1, 3 more for the kinds in 1.2)")
+  eq(n, 24, "every text on screen has its German one (10 in 1.1, 3 more for the kinds in 1.2, 11 for the records in 1.3)")
 end)
 
 test("an English client keeps the English texts and the game's English word", function(wow)
@@ -579,14 +580,14 @@ test("/fl fish without kinds explains since when they count; help names /fl fish
   wow.slash("/fl fish")
   eq(wow.chat[1], P .. "Nothing recorded per kind yet. Fishing Log counts what you fish up per kind since version 1.2.")
   wow.slash("/fl fishes")
-  eq(wow.chat[2], P .. "/fl shows this session, /fl zones lists all catches per zone, /fl fish lists them per kind, /fl reset starts a new session.")
+  eq(wow.chat[2], P .. "/fl shows this session, /fl zones lists all catches per zone, /fl fish lists them per kind, /fl records shows your records, /fl reset starts a new session.")
   eq(#wow.chat, 2)
 end)
 
-test("1.1 saved data: zones kept, kinds start empty, version 2", function(wow)
+test("1.1 saved data: zones kept, kinds start empty, version 3", function(wow)
   FishingLogDB = { version = 1, zones = { Dornogal = { catches = 3, items = 4 }, Unknown = { catches = 1, items = 1 } } }
   local ns = boot(wow)
-  eq(FishingLogDB.version, 2)
+  eq(FishingLogDB.version, 3)
   eq(FishingLogDB.zones.Dornogal.catches, 3)
   eq(FishingLogDB.zones.Unknown.items, 1)
   eq(type(FishingLogDB.fish), "table")
@@ -637,6 +638,256 @@ test("German client: kinds in German, an unnamed kind under the game's word", fu
   eq(wow.chat[7], P .. "  Dornhecht: 2")
   eq(wow.chat[8], P .. "  Unbekannt: 1")
   wow.slash("/fl fische")
-  eq(wow.chat[9], P .. "/fl zeigt diese Sitzung, /fl zones listet alle Fänge pro Zone auf, /fl fish listet sie nach Art auf, /fl reset startet eine neue Sitzung.",
+  eq(wow.chat[9], P .. "/fl zeigt diese Sitzung, /fl zones listet alle Fänge pro Zone auf, /fl fish listet sie nach Art auf, /fl records zeigt deine Rekorde, /fl reset startet eine neue Sitzung.",
+    "the command word stays English")
+end)
+
+-- 1.3: records -----------------------------------------------------------------------------------------
+
+-- n catches in zone, each step seconds after the one before; returns the chat lines they printed.
+local function fishFor(wow, n, step, zone)
+  local from = #wow.chat
+  for i = 1, n do
+    wow.clock = wow.clock + step
+    catch(wow, nil, zone)
+  end
+  return chatSince(wow, from)
+end
+
+test("record rate: only from five catches and a quarter of an hour, never from a secret", function(wow)
+  local ns = boot(wow)
+  eq(ns.RecordRate(4, 0, 3600), nil, "four catches, however long")
+  eq(ns.RecordRate(5, 0, 899), nil, "under 15 minutes")
+  eq(ns.RecordRate(30, 0, 60), nil, "a lucky first minute is no record")
+  eq(ns.RecordRate(5, 0, 900), 20)
+  eq(ns.RecordRate(30, 100, 1900), 60)
+  eq(ns.RecordRate(7, 0, 1000), 25, "rounded")
+  eq(ns.RecordRate(5, nil, 900), nil, "no first catch")
+  eq(ns.RecordRate(SECRET, 0, 900), nil)
+  eq(ns.RecordRate(5, SECRET, 900), nil)
+  eq(ns.RecordRate(5, 0, SECRET), nil)
+end)
+
+test("records: the first values are set quietly, a beaten record is news once per session", function(wow)
+  local ns = boot(wow)
+  local r = ns.NewRecords()
+  local s = ns.NewSession(0)
+  for i = 1, 6 do ns.AddCatch(s, nil, "A", 1, (i - 1) * 300) end
+  local news = ns.CheckRecords(r, s, "A", 1500)
+  eq(#news, 0, "nothing to beat yet")
+  eq(#s.announced == 0 and next(s.announced) == nil, true, "nothing marked as announced")
+  eq(r.catches, 6)
+  eq(r.rate, 14, "6 catches in 25 minutes")
+  eq(r.zones.A.catches, 6)
+  eq(r.zones.A.rate, 14)
+  -- a second session beats them
+  s = ns.NewSession(2000)
+  for i = 1, 6 do ns.AddCatch(s, nil, "A", 1, 2000 + (i - 1) * 60) end
+  eq(#ns.CheckRecords(r, s, "A", 2300), 0, "6 is no more than 6, the rate does not count yet")
+  ns.AddCatch(s, nil, "A", 1, 2900)
+  news = ns.CheckRecords(r, s, "A", 2900)
+  eq(#news, 2, "overall catches and rate; the zone records of the same catch are not repeated")
+  eq(news[1].kind, "rate")
+  eq(news[1].value, 28)
+  eq(news[1].old, 14)
+  eq(news[1].zone, nil)
+  eq(news[2].kind, "catches")
+  eq(news[2].value, 7)
+  eq(news[2].old, 6)
+  eq(r.zones.A.catches, 7, "the zone record still rises")
+  eq(r.zones.A.rate, 28)
+  ns.AddCatch(s, nil, "A", 1, 2950)
+  eq(#ns.CheckRecords(r, s, "A", 2950), 0, "the next catch raises the records quietly")
+  eq(r.catches, 8)
+  eq(r.zones.A.catches, 8)
+end)
+
+test("records: a zone record alone is news, named with its zone", function(wow)
+  local ns = boot(wow)
+  local r = ns.CleanRecords({ rate = 90, catches = 50, zones = { B = { rate = 0, catches = 2 } } })
+  local s = ns.NewSession(0)
+  ns.AddCatch(s, nil, "A", 1, 0)
+  ns.AddCatch(s, nil, "B", 1, 10)
+  ns.AddCatch(s, nil, "B", 1, 20)
+  eq(#ns.CheckRecords(r, s, "B", 20), 0, "2 in B is no more than 2")
+  eq(r.zones.A, nil, "only the zone of the catch is looked at")
+  ns.AddCatch(s, nil, "B", 1, 30)
+  local news = ns.CheckRecords(r, s, "B", 30)
+  eq(#news, 1)
+  eq(news[1].zone, "B")
+  eq(news[1].kind, "catches")
+  eq(news[1].value, 3)
+  eq(news[1].old, 2)
+  eq(r.catches, 50, "the overall record stays")
+  eq(s.zones.B.first, 10, "a zone's rate counts from its first catch in the session")
+end)
+
+test("in the game: the first session sets the records without a word", function(wow)
+  local ns = boot(wow)
+  eq(fishFor(wow, 6, 300), "")
+  local r = FishingLogDB.records
+  eq(r.catches, 6)
+  eq(r.rate, 15, "the best rate at any catch: 5 catches in 20 minutes, not the 14 at the end")
+  eq(r.zones.Hallowfall.catches, 6)
+  eq(FishingLogDB.zones.Hallowfall.first, nil, "the zone's first catch is not saved")
+  eq(FishingLogDB.zones.Hallowfall.catches, 6)
+end)
+
+test("in the game: a beaten record is announced once in the chat window, with the old best", function(wow)
+  FishingLogDB = { version = 3, zones = {}, fish = {}, records = { rate = 0, catches = 3, zones = {} } }
+  local ns = boot(wow)
+  eq(fishFor(wow, 3, 30), "", "level with the record")
+  eq(fishFor(wow, 1, 30), P .. "New record: 4 catches in one session (was 3).")
+  eq(fishFor(wow, 5, 30), "", "no second announcement this session")
+  eq(FishingLogDB.records.catches, 9)
+  wow.slash("/fl reset")
+  local n = #wow.chat
+  fishFor(wow, 9, 30)
+  eq(chatSince(wow, n), "", "9 again is no record")
+  eq(fishFor(wow, 1, 30), P .. "New record: 10 catches in one session (was 9).", "a new session announces again")
+end)
+
+test("in the game: catches per hour count only after five catches and 15 minutes", function(wow)
+  FishingLogDB = { records = { rate = 10, catches = 100, zones = { Hallowfall = { rate = 10, catches = 100 } } } }
+  local ns = boot(wow)
+  eq(fishFor(wow, 5, 10), "", "five quick casts are no rate")
+  eq(FishingLogDB.records.rate, 10)
+  wow.clock = wow.clock + 860
+  eq(fishFor(wow, 1, 0), P .. "New record: 24 catches per hour (was 10).", "6 catches in 15 minutes")
+  eq(FishingLogDB.records.zones.Hallowfall.rate, 24, "the zone's rate rose with it, unannounced")
+  eq(fishFor(wow, 1, 60), "")
+  eq(FishingLogDB.records.rate, 26)
+end)
+
+test("in the game: a zone record is named with its zone, an unknown zone with the game's word", function(wow)
+  FishingLogDB = { records = { rate = 0, catches = 50, zones = { Dornogal = { rate = 0, catches = 2 }, Unknown = { catches = 1 } } } }
+  local ns = boot(wow)
+  eq(fishFor(wow, 2, 30, "Dornogal"), "")
+  eq(fishFor(wow, 1, 30, "Dornogal"), P .. "New record in Dornogal: 3 catches in one session (was 2).")
+  eq(fishFor(wow, 1, 30, "Dornogal"), "")
+  game.zone = SECRET
+  eq(fishFor(wow, 1, 30), "", "one catch in an unknown zone is level")
+  eq(fishFor(wow, 1, 30), P .. "New record in Unknown: 2 catches in one session (was 1).")
+  eq(FishingLogDB.records.zones.Unknown.catches, 2)
+  eq(FishingLogDB.records.catches, 50)
+end)
+
+test("in the game: other loot, loot before login and a reload", function(wow)
+  client({ fishing = false })
+  local ns = wow.load(ADDON_DIR, ADDON_NAME)
+  catch(wow)
+  wow.fire("PLAYER_LOGIN")
+  catch(wow)
+  eq(FishingLogDB.records.catches, 0, "loot before login and loot that is not fishing")
+  game.fishing = true
+  fishFor(wow, 2, 30)
+  eq(FishingLogDB.records.catches, 2)
+  local saved = FishingLogDB
+  ns = wow.load(ADDON_DIR, ADDON_NAME)
+  FishingLogDB = saved
+  wow.fire("PLAYER_LOGIN")
+  eq(FishingLogDB.records.catches, 2, "kept over a reload")
+  eq(fishFor(wow, 2, 30), "")
+  eq(fishFor(wow, 1, 30), P .. "New record: 3 catches in one session (was 2).", "the reload started a new session")
+end)
+
+test("/fl records without records says since when they count", function(wow)
+  boot(wow)
+  wow.slash("/fl records")
+  eq(wow.chat[1], P .. "No records yet. Fishing Log keeps your records since version 1.3.")
+  eq(#wow.chat, 1)
+  wow.slash("/fl record")
+  eq(wow.chat[2], P .. "/fl shows this session, /fl zones lists all catches per zone, /fl fish lists them per kind, /fl records shows your records, /fl reset starts a new session.")
+end)
+
+test("/fl records lists the records and the best per zone, most catches first", function(wow)
+  FishingLogDB = { records = { rate = 0, catches = 3, zones = { Dornogal = { rate = 0, catches = 3 } } } }
+  local ns = boot(wow)
+  wow.slash("/fl Records")
+  eq(wow.chat[1], P .. "Your records (all characters on this account):")
+  eq(wow.chat[2], P .. "  Catches per hour: –")
+  eq(wow.chat[3], P .. "  Catches in one session: 3")
+  eq(wow.chat[4], P .. "Best per zone:")
+  eq(wow.chat[5], P .. "  Dornogal: – per hour, 3 in one session")
+  eq(wow.chat[6], P .. "|cff9d9d9dCatches per hour count as a record after five catches and 15 minutes in one session.|r")
+  eq(#wow.chat, 6)
+  FishingLogDB.records = { rate = 41, catches = 12, zones = {
+    Dornogal = { rate = 30, catches = 5 }, Hallowfall = { rate = 41, catches = 12 },
+    Azj = { rate = 0, catches = 5 }, Empty = { rate = 0, catches = 0 }, Unknown = { rate = 0, catches = 1 },
+  } }
+  wow.slash("/fl records")
+  eq(wow.chat[7], P .. "Your records (all characters on this account):")
+  eq(wow.chat[8], P .. "  Catches per hour: 41")
+  eq(wow.chat[9], P .. "  Catches in one session: 12")
+  eq(wow.chat[10], P .. "Best per zone:")
+  eq(wow.chat[11], P .. "  Hallowfall: 41 per hour, 12 in one session")
+  eq(wow.chat[12], P .. "  Azj: – per hour, 5 in one session", "ties by name")
+  eq(wow.chat[13], P .. "  Dornogal: 30 per hour, 5 in one session")
+  eq(wow.chat[14], P .. "  Unknown: – per hour, 1 in one session")
+  eq(#wow.chat, 14, "no zone without a catch, no hint once there is a rate")
+end)
+
+test("1.2 and 1.0 saved data: zones and kinds kept, records start empty, version 3", function(wow)
+  FishingLogDB = { version = 2, zones = { Dornogal = { catches = 30, items = 31 } },
+    fish = { ["item:220134"] = { count = 5, name = "Dornish Pike" } } }
+  local ns = boot(wow)
+  eq(FishingLogDB.version, 3)
+  eq(FishingLogDB.zones.Dornogal.catches, 30)
+  eq(FishingLogDB.fish["item:220134"].count, 5)
+  eq(FishingLogDB.records.rate, 0)
+  eq(FishingLogDB.records.catches, 0)
+  eq(next(FishingLogDB.records.zones), nil, "all-time zone totals are no session records")
+  eq(fishFor(wow, 1, 0, "Dornogal"), "", "the first catch with 1.3 is no announced record")
+  eq(FishingLogDB.records.catches, 1)
+  eq(FishingLogDB.zones.Dornogal.catches, 31)
+  FishingLogDB = { zones = { Stormwind = { catches = 2, items = 2 } } } -- 1.0 had no version
+  ns = wow.load(ADDON_DIR, ADDON_NAME)
+  wow.fire("PLAYER_LOGIN")
+  eq(FishingLogDB.version, 3)
+  eq(FishingLogDB.records.catches, 0)
+  eq(FishingLogDB.zones.Stormwind.catches, 2)
+end)
+
+test("broken saved records are repaired", function(wow)
+  FishingLogDB = { version = 3, zones = {}, fish = {}, records = { rate = "fast", catches = 7.6, zones = {
+    Dornogal = { rate = -3, catches = 4 }, [5] = { catches = 1 }, Junk = "junk", [""] = { catches = 2 },
+    Hallowfall = { rate = SECRET },
+  } } }
+  local ns = boot(wow)
+  local r = FishingLogDB.records
+  eq(r.rate, 0)
+  eq(r.catches, 7)
+  eq(r.zones.Dornogal.rate, 0)
+  eq(r.zones.Dornogal.catches, 4)
+  eq(r.zones[5], nil)
+  eq(r.zones.Junk, nil)
+  eq(r.zones[""], nil)
+  eq(r.zones.Hallowfall.rate, 0)
+  eq(r.zones.Hallowfall.catches, 0)
+  eq(ns.CleanRecords("junk").catches, 0)
+  eq(type(ns.CleanRecords({ zones = "junk" }).zones), "table")
+  eq(fishFor(wow, 5, 10, "Dornogal"), P .. "New record in Dornogal: 5 catches in one session (was 4).")
+end)
+
+test("German client: records announced and listed in German, commands stay English", function(wow)
+  germanClient(wow)
+  FishingLogDB = { records = { rate = 10, catches = 1, zones = { Unknown = { rate = 0, catches = 1 } } } }
+  local ns = boot(wow, { zone = "Heilsturz" })
+  eq(fishFor(wow, 2, 10), P .. "Neuer Rekord: 2 Fänge in einer Sitzung (bisher 1).")
+  game.zone = nil
+  fishFor(wow, 1, 10)
+  eq(fishFor(wow, 1, 10), P .. "Neuer Rekord in Unbekannt: 2 Fänge in einer Sitzung (bisher 1).")
+  wow.clock = wow.clock + 900
+  eq(fishFor(wow, 1, 0), P .. "Neuer Rekord: 19 Fänge pro Stunde (bisher 10).")
+  wow.slash("/fl records")
+  local n = #wow.chat
+  eq(wow.chat[n - 5], P .. "Deine Rekorde (alle Charaktere dieses Accounts):")
+  eq(wow.chat[n - 4], P .. "  Fänge pro Stunde: 19")
+  eq(wow.chat[n - 3], P .. "  Fänge in einer Sitzung: 5")
+  eq(wow.chat[n - 2], P .. "Bestwerte pro Zone:")
+  eq(wow.chat[n - 1], P .. "  Unbekannt: – pro Stunde, 3 in einer Sitzung")
+  eq(wow.chat[n], P .. "  Heilsturz: – pro Stunde, 2 in einer Sitzung")
+  wow.slash("/fl rekorde")
+  eq(wow.chat[n + 1], P .. "/fl zeigt diese Sitzung, /fl zones listet alle Fänge pro Zone auf, /fl fish listet sie nach Art auf, /fl records zeigt deine Rekorde, /fl reset startet eine neue Sitzung.",
     "the command word stays English")
 end)

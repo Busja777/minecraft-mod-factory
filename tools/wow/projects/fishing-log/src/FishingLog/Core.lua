@@ -10,6 +10,8 @@ ns.RATE_MIN_SECONDS = 300  -- nor does one from the first few minutes: two quick
 ns.TOP_ZONES = 3           -- zones the session summary names
 ns.NO_RATE = "–"
 ns.TOP_FISH = 3            -- 1.2: kinds of catch the session summary names
+ns.RECORD_MIN_CATCHES = 5    -- 1.3: a catches-per-hour record needs five catches
+ns.RECORD_MIN_SECONDS = 900  -- and a quarter of an hour, so a lucky first cast is no record
 
 function ns.IsSecret(value)
   return issecretvalue ~= nil and issecretvalue(value) and true or false
@@ -73,6 +75,7 @@ function ns.AddCatch(session, allTime, zone, items, now)
   session.first = session.first or now
   session.last = now
   addTo(session.zones, zone, items)
+  session.zones[zone].first = session.zones[zone].first or now -- 1.3: for the zone's rate, session only
   if allTime then addTo(allTime, zone, items) end
 end
 
@@ -195,4 +198,94 @@ end
 -- else the game's word for "Unknown".
 function ns.FishLabel(entry, gameName)
   return text(gameName) or entry.name or ns.GameText("UNKNOWN", ns.UNKNOWN_ZONE)
+end
+
+-- 1.3: records --------------------------------------------------------------------------------------------
+-- The best catches per hour and the most catches in one session, overall and per zone. Saved beside the
+-- zones as records = { rate = n, catches = n, zones = { [zone] = { rate = n, catches = n } } }; 0 is "none yet".
+-- A rate is measured at each catch from the first catch (of the session, or of the session in that zone),
+-- and only once there are RECORD_MIN_CATCHES catches over RECORD_MIN_SECONDS.
+
+function ns.RecordRate(catches, first, now)
+  catches, first, now = ns.Number(catches), ns.Number(first), ns.Number(now)
+  if not catches or not first or not now or catches < ns.RECORD_MIN_CATCHES then return nil end
+  local seconds = now - first
+  if seconds < ns.RECORD_MIN_SECONDS then return nil end
+  return math.floor(catches * 3600 / seconds + 0.5)
+end
+
+function ns.NewRecords()
+  return { rate = 0, catches = 0, zones = {} }
+end
+
+local function whole(value)
+  local n = ns.Number(value)
+  return n and n > 0 and math.floor(n) or 0
+end
+
+-- Saved records as they may come back (nil before 1.3): repairs broken numbers, drops what is no zone.
+function ns.CleanRecords(records)
+  if type(records) ~= "table" then return ns.NewRecords() end
+  records.rate = whole(records.rate)
+  records.catches = whole(records.catches)
+  if type(records.zones) ~= "table" then records.zones = {} end
+  for zone, z in pairs(records.zones) do
+    if type(zone) ~= "string" or zone == "" or type(z) ~= "table" then
+      records.zones[zone] = nil
+    else
+      z.rate = whole(z.rate)
+      z.catches = whole(z.catches)
+    end
+  end
+  return records
+end
+
+-- Raises the records after a catch in zone. Returns the records to announce: each kind once per session
+-- (session.announced), only when it beats a record that stood before this session (records first set in a
+-- session are set quietly), and a zone record not in the same catch as the overall record of its kind.
+-- Each entry: { kind = "rate"|"catches", zone = nil|zone, value = n, old = n }.
+function ns.CheckRecords(records, session, zone, now)
+  local news = {}
+  session.announced = session.announced or {}
+  session.before = session.before or {} -- each record as it stood when the session first looked at it
+  local overall = {}
+  local function raise(holder, kind, value, zoneName)
+    local id = (zoneName and ("zone:" .. zoneName .. ":") or "") .. kind
+    if session.before[id] == nil then session.before[id] = holder[kind] end
+    if not value or value <= holder[kind] then return end
+    local old = holder[kind]
+    holder[kind] = value
+    if session.before[id] > 0 and not session.announced[id] then
+      session.announced[id] = true
+      if zoneName and overall[kind] then return end
+      if not zoneName then overall[kind] = true end
+      news[#news + 1] = { kind = kind, zone = zoneName, value = value, old = old }
+    end
+  end
+  raise(records, "rate", ns.RecordRate(session.catches, session.first, now))
+  raise(records, "catches", session.catches)
+  local sz = session.zones[zone]
+  if sz then
+    local z = records.zones[zone]
+    if not z then
+      z = { rate = 0, catches = 0 }
+      records.zones[zone] = z
+    end
+    raise(z, "rate", ns.RecordRate(sz.catches, sz.first, now), zone)
+    raise(z, "catches", sz.catches, zone)
+  end
+  return news
+end
+
+-- Zones with records, the most catches in one session first, ties by name.
+function ns.SortedRecordZones(records)
+  local list = {}
+  for zone, z in pairs(records.zones) do
+    if z.catches > 0 then list[#list + 1] = { zone = zone, rate = z.rate, catches = z.catches } end
+  end
+  table.sort(list, function(a, b)
+    if a.catches ~= b.catches then return a.catches > b.catches end
+    return a.zone < b.zone
+  end)
+  return list
 end

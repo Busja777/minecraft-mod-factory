@@ -169,9 +169,9 @@
       "art": "RF",
       "was": "Fänge je Zone, Fische pro Stunde",
       "updates": [
-        "Bestwerte",
         "Sitzungsfenster",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Fangzeiten nach Tageszeit"
       ]
     },
     {

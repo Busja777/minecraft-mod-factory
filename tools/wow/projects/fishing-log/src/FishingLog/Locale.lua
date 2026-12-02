@@ -15,6 +15,7 @@ local _, ns = ...
 -- 1.2: item names of the catches come from the game (GetLootSlotInfo, C_Item.GetItemNameByID), in the
 -- client's language. "Art" for kind (Fischart, but the list also holds everything else fished up),
 -- geangelt for fished up.
+-- 1.3: Rekord (record), "bisher" for the earlier best, Account as the German client says it.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -36,8 +37,22 @@ T.deDE = {
   ["Nothing recorded per kind yet. Fishing Log counts what you fish up per kind since version 1.2."] =
     "Noch nichts nach Art notiert. Fishing Log zählt deine Fänge nach Art seit Version 1.2.",
   ["All-time catches per kind, most first (%d kinds):"] = "Alle bisherigen Fänge nach Art, die häufigsten zuerst (%d Arten):",
-  ["/fl shows this session, /fl zones lists all catches per zone, /fl fish lists them per kind, /fl reset starts a new session."] =
-    "/fl zeigt diese Sitzung, /fl zones listet alle Fänge pro Zone auf, /fl fish listet sie nach Art auf, /fl reset startet eine neue Sitzung.",
+  ["/fl shows this session, /fl zones lists all catches per zone, /fl fish lists them per kind, /fl records shows your records, /fl reset starts a new session."] =
+    "/fl zeigt diese Sitzung, /fl zones listet alle Fänge pro Zone auf, /fl fish listet sie nach Art auf, /fl records zeigt deine Rekorde, /fl reset startet eine neue Sitzung.",
+  -- 1.3: records
+  ["New record: %d catches per hour (was %d)."] = "Neuer Rekord: %d Fänge pro Stunde (bisher %d).",
+  ["New record: %d catches in one session (was %d)."] = "Neuer Rekord: %d Fänge in einer Sitzung (bisher %d).",
+  ["New record in %s: %d catches per hour (was %d)."] = "Neuer Rekord in %s: %d Fänge pro Stunde (bisher %d).",
+  ["New record in %s: %d catches in one session (was %d)."] = "Neuer Rekord in %s: %d Fänge in einer Sitzung (bisher %d).",
+  ["No records yet. Fishing Log keeps your records since version 1.3."] =
+    "Noch keine Rekorde. Fishing Log notiert deine Rekorde seit Version 1.3.",
+  ["Your records (all characters on this account):"] = "Deine Rekorde (alle Charaktere dieses Accounts):",
+  ["  Catches per hour: %s"] = "  Fänge pro Stunde: %s",
+  ["  Catches in one session: %d"] = "  Fänge in einer Sitzung: %d",
+  ["Best per zone:"] = "Bestwerte pro Zone:",
+  ["  %s: %s per hour, %d in one session"] = "  %s: %s pro Stunde, %d in einer Sitzung",
+  ["Catches per hour count as a record after five catches and 15 minutes in one session."] =
+    "Fänge pro Stunde zählen als Rekord nach fünf Fängen und 15 Minuten in einer Sitzung.",
 }
 
 local own = GetLocale and T[GetLocale()]
