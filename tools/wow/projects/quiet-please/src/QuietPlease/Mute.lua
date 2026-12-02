@@ -21,16 +21,21 @@ function ns.Unmute(id)
   ns.applied[id] = nil
 end
 
--- Mutes every listed file (when the addon is switched on), returns how many are muted now.
-function ns.ApplyAll()
-  if ns.db.enabled then
-    for id in pairs(ns.db.ids) do ns.Mute(id) end
+-- 1.2: brings the game in line with the lists: mutes every file that should be muted (ns.Wanted:
+-- main list and the named lists that are on, while the addon is switched on) and unmutes every file
+-- this addon muted that no list wants any more. Returns the unmuted file IDs in ascending order.
+function ns.Sync()
+  local wanted = ns.Wanted(ns.db)
+  local unmuted = {}
+  for id in pairs(ns.applied) do
+    if not wanted[id] then
+      ns.Unmute(id)
+      unmuted[#unmuted + 1] = id
+    end
   end
-  return ns.Count(ns.applied)
-end
-
-function ns.UnmuteAll()
-  for id in pairs(ns.applied) do ns.Unmute(id) end
+  for id in pairs(wanted) do ns.Mute(id) end
+  table.sort(unmuted)
+  return unmuted
 end
 
 -- Sound CVars: the current value as true/false, or nil when this client does not know the CVar.
@@ -69,8 +74,9 @@ local function onLogin()
   db.version = 1
   db.ids = ns.CleanList(db.ids)
   if db.enabled == nil then db.enabled = true end
+  db.lists = ns.CleanLists(db.lists) -- 1.2; saved data of 1.0 and 1.1 has none
   ns.db = db
-  ns.ApplyAll()
+  ns.Sync()
 end
 
 local frame = CreateFrame("Frame")

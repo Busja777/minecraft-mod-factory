@@ -22,6 +22,12 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "QuietPlease-1.2.zip",
+      "changelog": "## Quiet Please 1.2\n\n- New: **your own named lists** beside your main list, for example one for raids and one for city sounds. `/quiet list new raid` starts a list, `/quiet add raid 12345 67890` puts sound files on it. Up to 20 lists.\n- Switch a single list with `/quiet off raid` and `/quiet on raid`; your other lists stay muted. Each list remembers its switch after logout. `/quiet off` and `/quiet on` alone still switch everything at once.\n- `/quiet list` now also shows every list with how many files it holds and whether it is on, `/quiet list raid` shows the files of one list. `/quiet remove raid 12345` and `/quiet label raid 12345 text` work on a chosen list, `/quiet list delete raid` deletes a list.\n- A sound file can sit on several lists. It stays muted as long as one list that is on holds it, and the chat tells you when a removed file is still muted by another list.\n- List names are one word of up to 20 characters (letters a-z, digits, - or _), starting with a letter.\n- Everything from 1.1 stays: your list becomes the main list with all its files and labels, your on/off setting is kept, every command works as before, and the German texts now include the lists.",
+      "status": "due"
     }
   ]
 }

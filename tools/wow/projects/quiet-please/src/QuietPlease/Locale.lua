@@ -12,6 +12,8 @@ local _, ns = ...
 -- (SOUND, "Emote-Sounds"), stummschalten (mute, ADD_MUTE_LABEL), Client.
 -- Slash commands and their words stay English: players type them as they are (/quiet add 12345,
 -- /quiet off, /quiet pets on); only the word for the label text in the help is German (Text).
+-- 1.2: list names are the player's own words and stay as typed (lower case); in the help the word for
+-- a name is German (Name). "Liste" stands without article before the name ("auf Liste raid").
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -50,6 +52,38 @@ T.deDE = {
     "Alle Sounddateien auf deiner Liste sind wieder hörbar, bis du /quiet on eingibst.",
   ["%s cannot be switched on this client."] = "„%s“ lässt sich auf diesem Client nicht umschalten.",
   ["%s could not be changed right now."] = "„%s“ ließ sich gerade nicht ändern.",
+  -- 1.2: named lists
+  ["Your own lists: /quiet list new name starts one, /quiet add name 12345 puts files on it, /quiet list name shows it, /quiet off name and /quiet on name switch it, /quiet list delete name deletes it."] =
+    "Eigene Listen: /quiet list new Name legt eine an, /quiet add Name 12345 setzt Dateien darauf, /quiet list Name zeigt sie, /quiet off Name und /quiet on Name schalten sie aus und ein, /quiet list delete Name löscht sie.",
+  ["List %s: %d sound files, %s."] = "Liste %s: %d Sounddateien, %s.",
+  ["There is no list named %s. Start one with /quiet list new %s."] =
+    "Es gibt keine Liste namens %s. Mit /quiet list new %s legst du sie an.",
+  ["Muted on list %s: %s."] = "Auf Liste %s stummgeschaltet: %s.",
+  ["Added to list %s: %s. They are muted when you type /quiet on."] =
+    "Zu Liste %s hinzugefügt: %s. Sie werden stummgeschaltet, sobald du /quiet on eingibst.",
+  ["Added to list %s: %s. The list is off, /quiet on %s mutes it."] =
+    "Zu Liste %s hinzugefügt: %s. Die Liste ist aus, /quiet on %s schaltet sie stumm.",
+  ["Already on list %s: %s."] = "Schon auf Liste %s: %s.",
+  ["Not on list %s: %s."] = "Nicht auf Liste %s: %s.",
+  ["Removed from list %s and unmuted: %s."] = "Von Liste %s entfernt und wieder hörbar: %s.",
+  ["Removed, still muted by another list: %s."] = "Entfernt, bleibt aber durch eine andere Liste stummgeschaltet: %s.",
+  ["List %s started. Add sound files with /quiet add %s 12345."] =
+    "Liste %s angelegt. Füge Sounddateien mit /quiet add %s 12345 hinzu.",
+  ["There is already a list named %s."] = "Es gibt schon eine Liste namens %s.",
+  ["You have %d lists, the most there can be. Delete one with /quiet list delete followed by its name."] =
+    "Du hast %d Listen, mehr geht nicht. Lösche eine mit /quiet list delete und ihrem Namen.",
+  ["A list name is one word of up to 20 letters (a-z), digits, - or _, starting with a letter; new and delete cannot be names."] =
+    "Ein Listenname ist ein Wort aus bis zu 20 Buchstaben (a-z), Ziffern, - oder _ und beginnt mit einem Buchstaben; new und delete sind keine Namen.",
+  ["List %s deleted."] = "Liste %s gelöscht.",
+  ["Can be heard again: %s."] = "Wieder hörbar: %s.",
+  ["List %s is empty. Add a sound file with /quiet add %s followed by its file ID."] =
+    "Liste %s ist leer. Füge eine Sounddatei mit /quiet add %s und ihrer Datei-ID hinzu.",
+  ["List %s is already on."] = "Liste %s ist schon an.",
+  ["List %s is already off."] = "Liste %s ist schon aus.",
+  ["List %s is off."] = "Liste %s ist aus.",
+  ["List %s is on: %d sound files muted."] = "Liste %s ist an: %d Sounddateien stummgeschaltet.",
+  ["List %s is on. It is muted when you type /quiet on."] =
+    "Liste %s ist an. Sie wird stummgeschaltet, sobald du /quiet on eingibst.",
 }
 
 local own = GetLocale and T[GetLocale()]
