@@ -4,9 +4,13 @@ local L = ns.L
 -- The bar: one button per emote, in rows of six. Drag it (on a button or the frame) anywhere unless it
 -- is locked. It is a plain frame with plain buttons, no secure templates: an emote is not a protected
 -- action, so the bar works the same in and out of combat and never needs to wait for combat to end.
+-- 1.2: with two pages or more a small page button sits at the right end ("2/3"); a click shows the next
+-- page, a right-click the one before. It is a plain button as well, so paging works in combat too.
+-- The bar keeps the size of its fullest page, so it does not jump while paging.
 
 local bar
 local buttons = {}
+local pager
 
 local function savePosition(f)
   local point, _, relativePoint, x, y = f:GetPoint()
@@ -33,7 +37,7 @@ local function hint()
 end
 
 function ns.ShowButtonTooltip(button)
-  local token = ns.db and ns.db.emotes[button.index]
+  local token = ns.db and ns.Page()[button.index]
   if not token then return end
   GameTooltip:SetOwner(button, "ANCHOR_TOP")
   GameTooltip:AddLine(ns.Command(ns.Index(), token))
@@ -45,11 +49,44 @@ end
 function ns.ShowBarTooltip(owner)
   GameTooltip:SetOwner(owner, "ANCHOR_TOP")
   GameTooltip:AddLine(L["Emote Bar"])
-  if #ns.db.emotes == 0 then
+  if #ns.Page() == 0 then
     GameTooltip:AddLine(L["Add an emote with /emotebar add wave."], 1, 1, 1)
   end
   GameTooltip:AddLine(hint(), 0.6, 0.6, 0.6)
+  if #ns.pages < ns.MAX_PAGES then
+    GameTooltip:AddLine(L["/emotebar page new starts another page of emotes."], 0.6, 0.6, 0.6)
+  end
   GameTooltip:Show()
+end
+
+function ns.ShowPagerTooltip(owner)
+  GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+  GameTooltip:AddLine(string.format(L["Page %d of %d"], ns.db.page, #ns.pages))
+  GameTooltip:AddLine(L["Click for the next page, right-click for the page before."], 1, 1, 1)
+  GameTooltip:AddLine(hint(), 0.6, 0.6, 0.6)
+  GameTooltip:Show()
+end
+
+-- The page button was clicked: right-click goes back, every other click forward.
+function ns.PagerClick(mouseButton)
+  if not ns.db then return end
+  ns.SetPage(ns.StepPage(ns.db.page, #ns.pages, mouseButton == "RightButton" and -1 or 1))
+  if pager and GameTooltip.IsOwned and GameTooltip:IsOwned(pager) then ns.ShowPagerTooltip(pager) end
+end
+
+local function createPager()
+  local b = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
+  b:SetSize(ns.PAGER_WIDTH, ns.BUTTON_HEIGHT)
+  b:SetPoint("TOPRIGHT", bar, "TOPRIGHT", -ns.PADDING, -ns.PADDING)
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  b:RegisterForDrag("LeftButton")
+  b:SetScript("OnClick", function(_, mouseButton) ns.PagerClick(mouseButton) end)
+  b:SetScript("OnDragStart", startDrag)
+  b:SetScript("OnDragStop", stopDrag)
+  b:SetScript("OnEnter", function(self) ns.ShowPagerTooltip(self) end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  pager = b
+  return b
 end
 
 local function createButton(i)
@@ -104,11 +141,20 @@ function ns.CreateBar()
   return f
 end
 
--- Builds the buttons from the saved list and shows or hides the bar.
+-- Builds the buttons from the page on show and shows or hides the bar.
 function ns.Refresh()
   if not bar then return end
-  local list, index = ns.db.emotes, ns.Index()
-  bar:SetSize(ns.BarSize(#list))
+  local list, index = ns.Page(), ns.Index()
+  local paged = #ns.pages > 1
+  if paged then
+    bar:SetSize(ns.BarSize(ns.MostOnAPage(ns.pages), true))
+    local b = pager or createPager()
+    b:SetText(ns.db.page .. "/" .. #ns.pages)
+    b:Show()
+  else
+    bar:SetSize(ns.BarSize(#list))
+    if pager then pager:Hide() end
+  end
   for i = 1, math.max(#list, #buttons) do
     local token = list[i]
     if token then
@@ -125,3 +171,4 @@ end
 
 function ns.Bar() return bar end
 function ns.Buttons() return buttons end
+function ns.Pager() return pager end

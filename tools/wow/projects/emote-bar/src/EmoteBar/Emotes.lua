@@ -33,10 +33,29 @@ function ns.Perform(token)
   return ok
 end
 
--- Button i of the bar was clicked.
+-- The page on show (a list of tokens); page 1 is db.emotes itself.
+function ns.Page()
+  if not ns.pages then return nil end
+  return ns.pages[ns.db.page] or ns.pages[1]
+end
+
+-- Shows page n (clamped), saves it and redraws the bar.
+function ns.SetPage(n)
+  if not ns.db then return end
+  ns.db.page = ns.ClampPage(n, #ns.pages)
+  if ns.Refresh then ns.Refresh() end
+end
+
+-- After pages were added or deleted: saves them and keeps the page on show valid.
+function ns.SavePages()
+  ns.StorePages(ns.db, ns.pages)
+  ns.db.page = ns.ClampPage(ns.db.page, #ns.pages)
+end
+
+-- Button i of the page on show was clicked.
 function ns.Click(i)
   if not ns.db then return end
-  local token = ns.db.emotes[i]
+  local token = ns.Page()[i]
   if not token then return end
   if not ns.Perform(token) then
     ns.Print(string.format(L["The game did not run %s right now."], ns.Command(ns.Index(), token)))
@@ -46,8 +65,10 @@ end
 local function onLogin()
   if type(EmoteBarDB) ~= "table" then EmoteBarDB = {} end
   local db = EmoteBarDB
-  db.version = 1
-  db.emotes = ns.CleanList(db.emotes, ns.Index())
+  db.version = 1 -- the format of 1.0 is unchanged; 1.2 only adds morePages and page
+  ns.pages = ns.CleanPages(db.emotes, db.morePages, ns.Index())
+  ns.StorePages(db, ns.pages)
+  db.page = ns.ClampPage(db.page, #ns.pages)
   db.locked = db.locked == true
   db.hidden = db.hidden == true
   if type(db.point) ~= "table" then db.point = nil end

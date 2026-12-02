@@ -9,7 +9,8 @@ local _, ns = ...
 -- EMOTE102_CMD2 is still "/wave". The chat box maps every command to its token the same way
 -- (ChatFrameUtil.ImportEmoteTokensToHash), so whatever the player can type in chat, the bar accepts.
 
-ns.MAX_BUTTONS = 12
+ns.MAX_BUTTONS = 12 -- per page
+ns.MAX_PAGES = 5 -- since 1.2: up to five pages of twelve emotes
 ns.DEFAULTS = { "WAVE", "HELLO", "THANK", "CHEER", "DANCE", "LAUGH" }
 ns.MIN_SCAN = 1000 -- emote indices looked at even when MAXEMOTEINDEX is smaller or missing (628 in 12.1.5)
 
@@ -19,6 +20,7 @@ ns.BUTTON_WIDTH = 72
 ns.BUTTON_HEIGHT = 22
 ns.GAP = 2
 ns.PADDING = 4
+ns.PAGER_WIDTH = 34 -- since 1.2: the page button at the right end, shown with two pages or more
 
 function ns.IsSecret(value)
   return issecretvalue ~= nil and issecretvalue(value) and true or false
@@ -160,9 +162,11 @@ function ns.Grid(count)
   return cols, rows
 end
 
-function ns.BarSize(count)
+-- With pager the bar is wider by the page button (1.2); without it the size is the one of 1.0.
+function ns.BarSize(count, pager)
   local cols, rows = ns.Grid(count)
   local w = ns.PADDING * 2 + cols * ns.BUTTON_WIDTH + (cols - 1) * ns.GAP
+  if pager then w = w + ns.GAP + ns.PAGER_WIDTH end
   local h = ns.PADDING * 2 + rows * ns.BUTTON_HEIGHT + (rows - 1) * ns.GAP
   return w, h
 end
@@ -179,4 +183,67 @@ function ns.ListText(list, index)
   local parts = {}
   for i, token in ipairs(list) do parts[#parts + 1] = i .. " " .. ns.Command(index, token) end
   return table.concat(parts, ", ")
+end
+
+-- 1.2: pages ------------------------------------------------------------------------------------------------
+--
+-- Saved as in 1.0 and 1.1: db.emotes is page 1, so an older version still finds its bar there.
+-- Pages 2 and up are in db.morePages (a list of lists of tokens), which 1.0 and 1.1 leave alone.
+-- db.page is the page on show.
+
+-- All pages, cleaned: page 1 from the 1.0 list (the defaults when it was never saved), then every saved
+-- extra page that is a table, at most MAX_PAGES in all. An empty extra page stays: the player started it.
+function ns.CleanPages(emotes, more, index)
+  local pages = { ns.CleanList(emotes, index) }
+  if type(more) == "table" then
+    for _, page in ipairs(more) do
+      if #pages >= ns.MAX_PAGES then break end
+      if type(page) == "table" then pages[#pages + 1] = ns.CleanList(page, index) end
+    end
+  end
+  return pages
+end
+
+-- Writes the pages back the way they are saved (page 1 into emotes, the rest into morePages).
+function ns.StorePages(db, pages)
+  db.emotes = pages[1]
+  local more = {}
+  for i = 2, #pages do more[#more + 1] = pages[i] end
+  db.morePages = more
+end
+
+-- A whole page number in 1..count, else 1.
+function ns.ClampPage(page, count)
+  if type(page) ~= "number" or page ~= math.floor(page) or page < 1 or page > count then return 1 end
+  return page
+end
+
+-- The page after (step 1) or before (step -1) page, round the end.
+function ns.StepPage(page, count, step)
+  if count < 1 then return 1 end
+  return (page - 1 + (step or 1)) % count + 1
+end
+
+-- The biggest number of emotes on one page: the bar keeps this size, so it does not jump while paging.
+function ns.MostOnAPage(pages)
+  local most = 0
+  for _, page in ipairs(pages) do
+    if #page > most then most = #page end
+  end
+  return most
+end
+
+-- Starts an empty page at the end. Returns "added" and its number, or "full".
+function ns.NewPage(pages)
+  if #pages >= ns.MAX_PAGES then return "full" end
+  pages[#pages + 1] = {}
+  return "added", #pages
+end
+
+-- Deletes page n. Returns "deleted", or "last" (the only page stays) or "number" (no such page).
+function ns.DeletePage(pages, n)
+  if type(n) ~= "number" or n < 1 or n > #pages or n ~= math.floor(n) then return "number" end
+  if #pages <= 1 then return "last" end
+  table.remove(pages, n)
+  return "deleted"
 end

@@ -432,7 +432,7 @@ local function placeholders(text)
 end
 
 -- Every command in a text with its words: "/emotebar add, /emotebar remove, /eb".
-local WORDS = { add = true, remove = true, list = true, lock = true }
+local WORDS = { add = true, remove = true, list = true, lock = true, page = true }
 local function commands(text)
   local out = {}
   for cmd, rest in text:gmatch("(/e[mb]%a*)([^,%.%(%)]*)") do
@@ -567,7 +567,7 @@ test("German texts keep every placeholder and command of the English text, in or
     eq(commands(text), commands(key), "the commands stay: " .. key)
     eq(text:find("|", 1, true), nil, "no | in a German text: " .. key)
   end
-  eq(n, 24, "every text on screen has its German one")
+  eq(n, 43, "every text on screen has its German one (24 in 1.1, 19 more for pages in 1.2)")
   eq(commands("/emotebar add <emote> adds, /emotebar list lists. Short form: /eb."), "/emotebar add, /emotebar list, /eb")
 end)
 
@@ -583,4 +583,455 @@ test("an English client keeps the English texts", function(wow)
   local b = ns.Buttons()[1]
   b.scripts.OnEnter(b)
   eq(wow.tooltip.lines[2], "Click to use this emote on your target.")
+end)
+
+-- 1.2: pages -------------------------------------------------------------------------------------------
+
+-- A copy as the game writes the saved file: plain values, no shared tables.
+local function copy(v)
+  if type(v) ~= "table" then return v end
+  local out = {}
+  for k, x in pairs(v) do out[k] = copy(x) end
+  return out
+end
+
+-- Logs out and in again: the saved file is written, the addon loads anew and reads it.
+local function relog(wow, ns, opts)
+  local saved = copy(EmoteBarDB)
+  ns.eventFrame.events, ns.eventFrame.scripts = {}, {}
+  EmoteBarDB = nil
+  opts = opts or {}
+  opts.saved = saved
+  return boot(wow, opts)
+end
+
+local function pageText(ns, n) return table.concat(ns.pages[n], ",") end
+
+test("1.2: the bar of 1.0 and 1.1 becomes page 1, a single page looks as before", function(wow)
+  local ns = boot(wow, { saved = { version = 1, emotes = { "BOW", "WAVE", "THANK" }, locked = true, hidden = false, point = { "TOPLEFT", "TOPLEFT", 120, -80 } } })
+  eq(#ns.pages, 1)
+  eq(pageText(ns, 1), "BOW,WAVE,THANK")
+  eq(ns.pages[1], EmoteBarDB.emotes, "page 1 is the list of 1.0 itself")
+  eq(EmoteBarDB.page, 1)
+  eq(#EmoteBarDB.morePages, 0)
+  eq(EmoteBarDB.version, 1, "the format of 1.0 stays")
+  eq(ns.Pager(), nil, "no page button with one page")
+  eq(labels(ns), "bow,wave,thank")
+  local w, h = ns.BarSize(3)
+  local bw, bh = ns.BarSize(3, false)
+  eq(bw, w)
+  eq(bh, h)
+  wow.slash("/eb list")
+  eq(last(wow), "On the bar: 1 /bow, 2 /wave, 3 /thank.", "the answers of 1.1")
+  wow.slash("/emotebar add hug")
+  eq(last(wow), "/hug added as button 4.")
+  wow.slash("/emotebar remove 9")
+  eq(last(wow), "There is no button 9. The bar has 4.")
+  EmoteBarFrame.scripts.OnEnter(EmoteBarFrame)
+  eq(wow.tooltip.lines[2], "Locked. /emotebar lock unlocks it.")
+  eq(wow.tooltip.lines[3], "/emotebar page new starts another page of emotes.", "the bar tells about pages")
+end)
+
+test("1.2: /emotebar page new starts an empty page, shows it and adds the page button", function(wow)
+  local ns = boot(wow)
+  wow.slash("/emotebar page new")
+  eq(last(wow), "Page 2 started. Add emotes to it with /emotebar add <emote>.")
+  eq(#ns.pages, 2)
+  eq(EmoteBarDB.page, 2)
+  eq(labels(ns), "", "the new page is empty")
+  eq(EmoteBarFrame.empty:IsShown(), true)
+  eq(ns.Pager():IsShown(), true)
+  eq(ns.Pager():GetText(), "2/2")
+  eq(ns.Pager().point[1], "TOPRIGHT")
+  local w = ns.BarSize(6, true)
+  eq(w, ns.BarSize(6) + 2 + 34, "the bar keeps the size of its fullest page and gets room for the page button")
+  wow.slash("/emotebar add bow")
+  eq(last(wow), "/bow added as button 1 on page 2.")
+  wow.slash("/emotebar add wave")
+  eq(last(wow), "/wave added as button 2 on page 2.", "an emote may be on two pages")
+  eq(labels(ns), "bow,wave")
+  eq(table.concat(EmoteBarDB.morePages[1], ","), "BOW,WAVE", "saved at once")
+  eq(table.concat(EmoteBarDB.emotes, ","), "WAVE,HELLO,THANK,CHEER,DANCE,LAUGH", "page 1 is untouched")
+  ns.Buttons()[1]:Click()
+  eq(game.performed[1].emote, "BOW", "the buttons run the emotes of the page on show")
+  eq(ns.Buttons()[3]:IsShown(), false)
+  ns.Buttons()[3]:Click()
+  eq(#game.performed, 1, "a hidden button of page 1 runs nothing")
+end)
+
+test("1.2: the page button pages forward on click, back on right-click, round the end", function(wow)
+  local ns = boot(wow)
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar add bow")
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar add hug")
+  local p = ns.Pager()
+  local chat = #wow.chat
+  p:Click()
+  eq(ns.db.page, 1, "from the last page to the first")
+  eq(p:GetText(), "1/3")
+  eq(labels(ns), "wave,hello,thank,cheer,dance,laugh")
+  p:Click()
+  eq(labels(ns), "bow")
+  p.scripts.OnClick(p, "RightButton")
+  eq(ns.db.page, 1)
+  p.scripts.OnClick(p, "RightButton")
+  eq(ns.db.page, 3, "back from the first to the last")
+  eq(labels(ns), "hug")
+  eq(EmoteBarDB.page, 3, "the page on show is saved")
+  eq(#wow.chat, chat, "paging with the button prints nothing")
+  p.scripts.OnEnter(p)
+  eq(wow.tooltip.lines[1], "Page 3 of 3")
+  eq(wow.tooltip.lines[2], "Click for the next page, right-click for the page before.")
+  eq(wow.tooltip.lines[3], "Drag to move. /emotebar lock locks it.")
+  -- the tooltip follows a click while the mouse stays on the button
+  GameTooltip.IsOwned = function(_, owner) return wow.tooltip.owner == owner end
+  p:Click()
+  eq(wow.tooltip.lines[1], "Page 1 of 3")
+  local b = ns.Buttons()[1]
+  b.scripts.OnEnter(b)
+  p:Click()
+  eq(wow.tooltip.lines[1], "/wave", "another owner's tooltip is left alone")
+  -- the page button moves the bar like the rest
+  local moved = 0
+  EmoteBarFrame.StartMoving = function() moved = moved + 1 end
+  p.scripts.OnDragStart(p)
+  EmoteBarFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 50, -60)
+  p.scripts.OnDragStop(p)
+  eq(moved, 1)
+  eq(table.concat(EmoteBarDB.point, ","), "TOPLEFT,TOPLEFT,50,-60")
+end)
+
+test("1.2: /emotebar page goes to the next page, /emotebar page <number> to that page", function(wow)
+  local ns = boot(wow)
+  wow.slash("/emotebar page")
+  eq(last(wow), "There is only one page. /emotebar page new starts a second one.")
+  eq(ns.db.page, 1)
+  wow.slash("/emotebar page 2")
+  eq(last(wow), "There is no page 2. The bar has 1.")
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar page new")
+  eq(ns.db.page, 3)
+  wow.slash("/emotebar page")
+  eq(last(wow), "Page 1 of 3.")
+  wow.slash("/eb PAGE")
+  eq(last(wow), "Page 2 of 3.", "/eb and any case work")
+  wow.slash("/emotebar page 3")
+  eq(last(wow), "Page 3 of 3.")
+  eq(ns.Pager():GetText(), "3/3")
+  wow.slash("/emotebar page 0")
+  eq(last(wow), "There is no page 0. The bar has 3.")
+  wow.slash("/emotebar page 4")
+  eq(last(wow), "There is no page 4. The bar has 3.")
+  eq(ns.db.page, 3, "a wrong number keeps the page")
+  wow.slash("/emotebar page -1")
+  assert(wow.chat[#wow.chat - 1]:find("/emotebar page <number> shows that page", 1, true), "an unknown page word shows the help")
+end)
+
+test("1.2: at most five pages of twelve emotes", function(wow)
+  local ns = boot(wow)
+  for _ = 1, 4 do wow.slash("/emotebar page new") end
+  eq(#ns.pages, 5)
+  eq(last(wow), "Page 5 started. Add emotes to it with /emotebar add <emote>.")
+  wow.slash("/emotebar page new")
+  eq(last(wow), "The bar has 5 pages already, the most it holds.")
+  eq(#ns.pages, 5)
+  eq(ns.db.page, 5)
+  EmoteBarFrame.scripts.OnEnter(EmoteBarFrame)
+  for _, line in ipairs(wow.tooltip.lines) do
+    eq(line:find("page new", 1, true), nil, "with five pages the bar no longer offers a new one")
+  end
+  for _, e in ipairs({ "agree", "amaze", "angry", "apologize", "applaud", "bow", "bye", "cheer", "dance", "hello", "hug", "laugh" }) do
+    wow.slash("/emotebar add " .. e)
+  end
+  eq(#ns.pages[5], 12)
+  wow.slash("/emotebar add wave")
+  eq(last(wow), "Page 5 is full with 12 emotes. Remove one with /emotebar remove <emote or number> or start a page with /emotebar page new.")
+  eq(#ns.pages[5], 12)
+  local size
+  EmoteBarFrame.SetSize = function(_, w, h) size = { w, h } end
+  wow.slash("/emotebar page 1")
+  local bw, bh = ns.BarSize(12, true)
+  eq(size[1], bw, "page 1 with six emotes keeps the width of the full page 5")
+  eq(size[2], bh)
+end)
+
+test("1.2: /emotebar page delete removes the page on show, a full one only with confirm", function(wow)
+  local ns = boot(wow)
+  wow.slash("/emotebar page delete")
+  eq(last(wow), "The only page cannot be deleted.")
+  eq(#ns.pages, 1)
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar add bow")
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar add hug")
+  wow.slash("/emotebar page 2")
+  wow.slash("/emotebar page delete")
+  eq(last(wow), "Page 2 is not empty. /emotebar page delete confirm deletes it with its emotes.")
+  eq(#ns.pages, 3)
+  wow.slash("/emotebar page delete please")
+  eq(#ns.pages, 3, "only the word confirm deletes a page with emotes")
+  wow.slash("/emotebar page delete CONFIRM")
+  eq(last(wow), "Page 2 deleted, now on page 1 of 2.")
+  eq(pageText(ns, 2), "HUG", "the pages after it move up")
+  eq(#EmoteBarDB.morePages, 1)
+  eq(table.concat(EmoteBarDB.morePages[1], ","), "HUG")
+  eq(ns.Pager():GetText(), "1/2")
+  -- deleting page 1 makes the next page the first one, also in the saved list of 1.0
+  wow.slash("/emotebar page delete confirm")
+  eq(last(wow), "Page 1 deleted, now on page 1 of 1.")
+  eq(table.concat(EmoteBarDB.emotes, ","), "HUG")
+  eq(#EmoteBarDB.morePages, 0)
+  eq(ns.Pager():IsShown(), false, "one page again: the page button goes")
+  eq(labels(ns), "hug")
+  local w = ns.BarSize(1)
+  eq(w, 4 * 2 + 72, "and the bar has the size of 1.1 again")
+  wow.slash("/emotebar add wave")
+  eq(last(wow), "/wave added as button 2.", "the answers of 1.1 again")
+  -- an empty page goes without confirm
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar page delete")
+  eq(last(wow), "Page 2 deleted, now on page 1 of 1.")
+end)
+
+test("1.2: add, remove and list name the page when there are several", function(wow)
+  local ns = boot(wow)
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar add bow")
+  wow.slash("/emotebar add /bow")
+  eq(last(wow), "/bow is on page 2 already, as button 1.")
+  wow.slash("/emotebar remove 3")
+  eq(last(wow), "There is no button 3 on page 2. It has 1.")
+  wow.slash("/emotebar remove dance")
+  eq(last(wow), "/dance is not on page 2.", "remove works on the page on show")
+  wow.slash("/emotebar remove fly")
+  eq(last(wow), "fly is not an emote of the game.")
+  wow.slash("/emotebar page new")
+  local chat = #wow.chat
+  wow.slash("/emotebar list")
+  eq(#wow.chat, chat + 3, "one line per page")
+  eq(wow.chat[chat + 1], PREFIX .. "Page 1: 1 /wave, 2 /hello, 3 /thank, 4 /cheer, 5 /dance, 6 /laugh.")
+  eq(wow.chat[chat + 2], PREFIX .. "Page 2: 1 /bow.")
+  eq(wow.chat[chat + 3], PREFIX .. "Page 3 is empty.")
+  wow.slash("/emotebar page 1")
+  wow.slash("/emotebar remove 2")
+  eq(last(wow), "/hello removed.")
+  eq(pageText(ns, 1), "WAVE,THANK,CHEER,DANCE,LAUGH")
+  eq(pageText(ns, 2), "BOW")
+  ns.Buttons()[2]:Click()
+  eq(game.performed[1].emote, "THANK")
+  EmoteBarFrame.scripts.OnEnter(EmoteBarFrame)
+  eq(wow.tooltip.lines[2], "Drag to move. /emotebar lock locks it.", "no add hint on a page with emotes")
+  wow.slash("/emotebar page 3")
+  EmoteBarFrame.scripts.OnEnter(EmoteBarFrame)
+  eq(wow.tooltip.lines[2], "Add an emote with /emotebar add wave.", "the empty page asks for an emote")
+  local b = ns.Buttons()[1]
+  b.scripts.OnEnter(b)
+  eq(wow.tooltip.lines[1], "Emote Bar", "a hidden button of another page shows no tooltip")
+end)
+
+test("1.2: pages and the page on show come back at the next login", function(wow)
+  local ns = boot(wow)
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar add bow")
+  wow.slash("/emotebar add hug")
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar page 2")
+  ns = relog(wow, ns)
+  eq(#ns.pages, 3)
+  eq(pageText(ns, 1), "WAVE,HELLO,THANK,CHEER,DANCE,LAUGH")
+  eq(pageText(ns, 2), "BOW,HUG")
+  eq(pageText(ns, 3), "", "an empty page is kept")
+  eq(ns.db.page, 2)
+  eq(labels(ns), "bow,hug")
+  eq(ns.Pager():GetText(), "2/3")
+  eq(ns.pages[1], EmoteBarDB.emotes)
+  eq(ns.pages[2], EmoteBarDB.morePages[1], "changes go straight into the saved tables")
+  wow.slash("/emotebar remove hug")
+  eq(table.concat(EmoteBarDB.morePages[1], ","), "BOW")
+end)
+
+test("1.2: what 1.0 and 1.1 read stays a plain list; their changes to it are kept by 1.2", function(wow)
+  local ns = boot(wow)
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar add bow")
+  local saved = copy(EmoteBarDB)
+  eq(table.concat(saved.emotes, ","), "WAVE,HELLO,THANK,CHEER,DANCE,LAUGH", "1.1 finds its bar as page 1")
+  eq(saved.version, 1)
+  -- a player goes back to 1.1 for a while: it changes db.emotes and leaves morePages and page alone
+  saved.emotes = { "DANCE", "WAVE" }
+  ns.eventFrame.events, ns.eventFrame.scripts = {}, {}
+  EmoteBarDB = nil
+  ns = boot(wow, { saved = saved })
+  eq(pageText(ns, 1), "DANCE,WAVE")
+  eq(pageText(ns, 2), "BOW")
+  eq(ns.db.page, 2)
+end)
+
+test("1.2: broken saved pages are repaired, never more than five", function(wow)
+  local ns = boot(wow, { saved = { emotes = { "WAVE" }, morePages = { "BOW", { "bow", "BOW", "GONE", 7 }, {}, { "HUG" }, { "LAUGH" }, { "DANCE" }, { "CHEER" } }, page = 9 } })
+  eq(#ns.pages, 5, "page 1 and four more")
+  eq(pageText(ns, 2), "BOW", "cleaned like the list of 1.0")
+  eq(pageText(ns, 3), "")
+  eq(pageText(ns, 5), "LAUGH")
+  eq(ns.db.page, 1, "a page that is not there shows page 1")
+  eq(#EmoteBarDB.morePages, 4, "the repaired pages are saved")
+  ns = relog(wow, ns)
+  eq(#ns.pages, 5)
+  -- no saved list: the defaults on page 1; a broken page number and morePages that is no list
+  for _, bad in ipairs({ "2", 1.5, -1, 0, {} }) do
+    ns.eventFrame.events, ns.eventFrame.scripts = {}, {}
+    EmoteBarDB = nil
+    ns = boot(wow, { saved = { morePages = { { "BOW" } }, page = bad } })
+    eq(pageText(ns, 1), "WAVE,HELLO,THANK,CHEER,DANCE,LAUGH")
+    eq(ns.db.page, 1, "page " .. tostring(bad))
+  end
+  ns.eventFrame.events, ns.eventFrame.scripts = {}, {}
+  EmoteBarDB = nil
+  ns = boot(wow, { saved = { emotes = { "BOW" }, morePages = "HUG", page = 2 } })
+  eq(#ns.pages, 1)
+  eq(ns.db.page, 1)
+  eq(type(EmoteBarDB.morePages), "table")
+  eq(ns.Pager(), nil)
+end)
+
+test("1.2: core: page numbers, stepping round, new and deleted pages", function(wow)
+  local ns = boot(wow)
+  eq(ns.ClampPage(2, 3), 2)
+  eq(ns.ClampPage(4, 3), 1)
+  eq(ns.ClampPage(0, 3), 1)
+  eq(ns.ClampPage(1.5, 3), 1)
+  eq(ns.ClampPage("2", 3), 1)
+  eq(ns.ClampPage(nil, 3), 1)
+  eq(ns.StepPage(1, 3), 2)
+  eq(ns.StepPage(3, 3, 1), 1)
+  eq(ns.StepPage(1, 3, -1), 3)
+  eq(ns.StepPage(1, 1, 1), 1)
+  eq(ns.StepPage(1, 0, 1), 1)
+  local pages = { { "WAVE" } }
+  eq(ns.DeletePage(pages, 1), "last")
+  eq(select(2, ns.NewPage(pages)), 2)
+  eq(ns.MostOnAPage(pages), 1)
+  eq(ns.MostOnAPage({ {}, { "A", "B" }, { "C" } }), 2)
+  eq(ns.DeletePage(pages, 3), "number")
+  eq(ns.DeletePage(pages, 0), "number")
+  eq(ns.DeletePage(pages, "1"), "number")
+  eq(ns.DeletePage(pages, 1), "deleted")
+  eq(#pages, 1)
+  eq(#pages[1], 0, "page 2 moved up")
+  for _ = 1, 4 do ns.NewPage(pages) end
+  eq(ns.NewPage(pages), "full")
+  eq(#pages, 5)
+  local db = {}
+  ns.StorePages(db, { { "A" }, { "B" }, { "C" } })
+  eq(table.concat(db.emotes, ","), "A")
+  eq(#db.morePages, 2)
+  eq(#ns.CleanPages(nil, nil, ns.Index()), 1)
+end)
+
+test("1.2: paging works in combat: the bar uses no secure frames", function(wow)
+  local ns = boot(wow)
+  InCombatLockdown = function() return true end
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar add bow")
+  ns.Pager():Click()
+  eq(labels(ns), "wave,hello,thank,cheer,dance,laugh")
+  ns.Buttons()[6]:Click()
+  eq(game.performed[1].emote, "LAUGH")
+  ns.Pager():Click()
+  ns.Buttons()[1]:Click()
+  eq(game.performed[2].emote, "BOW")
+  for _, f in ipairs(wow.frames) do
+    eq(tostring(f.template or ""):find("Secure", 1, true), nil, "no secure template")
+  end
+end)
+
+test("1.2: German client: pages, the page button and every page answer in German", function(wow)
+  local ns = german(wow)
+  wow.slash("/emotebar page")
+  eq(last(wow), "Es gibt nur eine Seite. /emotebar page new beginnt eine zweite.")
+  wow.slash("/emotebar page delete")
+  eq(last(wow), "Die einzige Seite lässt sich nicht löschen.")
+  EmoteBarFrame.scripts.OnEnter(EmoteBarFrame)
+  eq(wow.tooltip.lines[3], "/emotebar page new beginnt eine weitere Seite mit Emotes.")
+  wow.slash("/emotebar page new")
+  eq(last(wow), "Seite 2 begonnen. Füge mit /emotebar add <Emote> Emotes hinzu.")
+  wow.slash("/emotebar add verbeugen")
+  eq(last(wow), "/verbeugen als Schaltfläche 1 auf Seite 2 hinzugefügt.")
+  wow.slash("/emotebar add bow")
+  eq(last(wow), "/verbeugen ist schon auf Seite 2, als Schaltfläche 1.")
+  wow.slash("/emotebar remove 4")
+  eq(last(wow), "Es gibt keine Schaltfläche 4 auf Seite 2. Sie hat 1.")
+  wow.slash("/emotebar remove winken")
+  eq(last(wow), "/winken ist nicht auf Seite 2.")
+  wow.slash("/emotebar page 7")
+  eq(last(wow), "Es gibt keine Seite 7. Die Leiste hat 2.")
+  wow.slash("/emotebar page")
+  eq(last(wow), "Seite 1 von 2.")
+  local p = ns.Pager()
+  p.scripts.OnEnter(p)
+  eq(wow.tooltip.lines[1], "Seite 1 von 2")
+  eq(wow.tooltip.lines[2], "Klicken für die nächste Seite, Rechtsklick für die vorige Seite.")
+  wow.slash("/emotebar page new")
+  local chat = #wow.chat
+  wow.slash("/emotebar list")
+  eq(wow.chat[chat + 1], PREFIX .. "Seite 1: 1 /winken, 2 /hallo, 3 /danken, 4 /jubeln, 5 /tanzen, 6 /lachen.")
+  eq(wow.chat[chat + 2], PREFIX .. "Seite 2: 1 /verbeugen.")
+  eq(wow.chat[chat + 3], PREFIX .. "Seite 3 ist leer.")
+  for _ = 1, 2 do wow.slash("/emotebar page new") end
+  wow.slash("/emotebar page new")
+  eq(last(wow), "Die Leiste hat schon 5 Seiten, mehr gehen nicht.")
+  for _, e in ipairs({ "zustimmen", "verbeugen", "tschüss", "jubeln", "tanzen", "hallo", "lachen", "danken", "winken" }) do
+    wow.slash("/emotebar add " .. e)
+  end
+  EMOTE3_TOKEN, EMOTE3_CMD1 = "ANGRY", "/wütend"
+  EMOTE4_TOKEN, EMOTE4_CMD1 = "APOLOGIZE", "/entschuldigen"
+  EMOTE5_TOKEN, EMOTE5_CMD1 = "APPLAUD", "/applaudieren"
+  EMOTE57_TOKEN, EMOTE57_CMD1 = "HUG", "/umarmen"
+  ns.index = nil
+  for _, e in ipairs({ "wütend", "entschuldigen", "applaudieren" }) do wow.slash("/emotebar add " .. e) end
+  eq(#ns.Page(), 12)
+  wow.slash("/emotebar add umarmen")
+  eq(last(wow), "Seite 5 ist mit 12 Emotes voll. Entferne eins mit /emotebar remove <Emote oder Nummer> oder beginne eine Seite mit /emotebar page new.")
+  wow.slash("/emotebar page 2")
+  wow.slash("/emotebar page delete")
+  eq(last(wow), "Seite 2 ist nicht leer. /emotebar page delete confirm löscht sie samt ihren Emotes.")
+  wow.slash("/emotebar page delete confirm")
+  eq(last(wow), "Seite 2 gelöscht, jetzt ist Seite 1 von 4 zu sehen.")
+  for _, line in ipairs(wow.chat) do
+    eq(line:find("|", #PREFIX + 1, true), nil, "no | in: " .. line)
+  end
+end)
+
+test("1.2: help lists the page commands before the others, in both languages", function(wow)
+  local ns = boot(wow)
+  wow.slash("/emotebar help")
+  eq(wow.chat[#wow.chat - 1], PREFIX .. "/emotebar page shows the next page, /emotebar page <number> shows that page, /emotebar page new starts a page (up to 5), /emotebar page delete deletes the page on show.")
+  assert(last(wow):find("/emotebar add <emote> adds a button", 1, true), "the help of 1.1 follows")
+  wow.slash("/emotebar seite")
+  assert(wow.chat[#wow.chat - 1]:find("/emotebar page new", 1, true), "a German command word is no command word")
+  ns.eventFrame.events, ns.eventFrame.scripts = {}, {}
+  EmoteBarDB = nil
+  ns = german(wow)
+  wow.slash("/eb page neu")
+  eq(wow.chat[#wow.chat - 1], PREFIX .. "/emotebar page zeigt die nächste Seite, /emotebar page <Nummer> zeigt diese Seite, /emotebar page new beginnt eine Seite (bis zu 5), /emotebar page delete löscht die gezeigte Seite.")
+  eq(#ns.pages, 1, "page words stay English")
+end)
+
+test("1.2: addon defines only its own globals, also with pages", function(wow, installed, before)
+  local ns = boot(wow)
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar add bow")
+  wow.slash("/emotebar page")
+  wow.slash("/emotebar page 2")
+  wow.slash("/emotebar list")
+  ns.Pager():Click()
+  ns.Pager().scripts.OnEnter(ns.Pager())
+  wow.slash("/emotebar page delete confirm")
+  local allowed = { EmoteBarDB = true, EmoteBarFrame = true, SLASH_EMOTEBAR1 = true, SLASH_EMOTEBAR2 = true,
+    C_ChatInfo = true, MAXEMOTEINDEX = true }
+  for k in pairs(_G) do
+    local fake = type(k) == "string" and k:match("^EMOTE%d+_[A-Z]+%d*$")
+    if not before[k] and not installed[k] and not allowed[k] and not fake then error("unexpected global " .. tostring(k)) end
+  end
 end)
