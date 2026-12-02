@@ -68,15 +68,17 @@
           "story": "It swims through the glass floor of the arena as if it were water, and its grin is made of crystal shards."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Mod_Glow_Pack_V1_1_Complete.mcpack",
+      "status": "published",
       "note": "The gates of the glass arena open and three new champions step into the rainbow light: an amber knight, a ruby dragon and a shark that bites through crystal.",
       "media": [
         "media/v1.1-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 9973051,
+      "publishedAt": "2026-12-02T17:10:55.556Z",
+      "forged": true,
+      "changelog": "## V1.1 — The Glass Arena\n\n3 new skins join the pack: PRISM KNIGHT, RUBY DRAGON and SHARD SHARK.\n\nThe gates of the glass arena open and three new champions step into the rainbow light: an amber knight, a ruby dragon and a shark that bites through crystal.\n\nNew skins:\n- **PRISM KNIGHT** — His great helm was cut from a single amber prism, and the sword on his shield glows brighter with every duel he wins.\n- **RUBY DRAGON** — A young dragon hatched inside a ruby, it still breathes red glass fire and leaves claw marks on every wall of the arena.\n- **SHARD SHARK** — It swims through the glass floor of the arena as if it were water, and its grin is made of crystal shards.\n\nThis download contains all 6 skins of the pack, so new players get everything in one file.\n\n![V1.1 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/glass-pvp/media/v1.1-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -160,5 +162,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo: a single blocky Minecraft-style figure, AE2 DRONE, with a black-framed cube head showing concentric pale squares around a glowing cyan core, pale glass body with a cyan eye-panel on the chest, every edge outlined in black and burning with shifting rainbow neon (red, orange, yellow, green, cyan, blue, magenta), dramatic glow and light bloom, deep dark navy background, no text.",
-  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style figures side by side made of glowing pale glass with thick black outlines and rainbow neon edges. Left: AE2 DRONE, black cube head with concentric squares and a cyan core, cyan panel on chest. Center: BOTANIA MANA, purple visor and mouth on its head, magenta-pink flower glowing on a pale blue-white chest. Right: SLIME GLOW, square green eyes, bright lime-green blob glowing on its chest. Background: a dark shattered-glass PvP arena with floating prismatic shards and rainbow light beams. Title \"GLASS PVP\" in big stylised glowing glass letters with rainbow edges at the top."
+  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style figures side by side made of glowing pale glass with thick black outlines and rainbow neon edges. Left: AE2 DRONE, black cube head with concentric squares and a cyan core, cyan panel on chest. Center: BOTANIA MANA, purple visor and mouth on its head, magenta-pink flower glowing on a pale blue-white chest. Right: SLIME GLOW, square green eyes, bright lime-green blob glowing on its chest. Background: a dark shattered-glass PvP arena with floating prismatic shards and rainbow light beams. Title \"GLASS PVP\" in big stylised glowing glass letters with rainbow edges at the top.",
+  "collection": "media/collection.png"
 }

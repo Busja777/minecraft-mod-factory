@@ -368,11 +368,17 @@
     "cfName": "GLASS PVP",
     "projectId": 1516459,
     "status": "published",
-    "version": "1.0",
-    "lastPublishedAt": "2026-04-17T09:25:09.643Z",
-    "nextUpdateDue": "2026-05-12T07:38:00.065Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.1",
+    "lastPublishedAt": "2026-12-02T17:10:55.557Z",
+    "nextUpdateDue": "2026-12-26T14:38:14.108Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 9973051,
+        "version": "1.1",
+        "uploadedAt": "2026-12-02T17:10:55.557Z"
+      }
+    ],
     "game": "bedrock"
   },
   {
