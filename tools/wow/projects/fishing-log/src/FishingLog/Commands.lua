@@ -3,6 +3,7 @@ local L = ns.L
 
 -- Chat commands. Everything is printed to the chat window; there is no window of its own yet.
 -- 1.2: /fl fish lists all-time catches per kind, the session summary names the most caught kinds.
+-- 1.3: /fl records lists the records; a new record is announced once per session in the chat window.
 
 local GREY = "|cff9d9d9d"
 
@@ -77,6 +78,51 @@ function ns.FishLines()
   return lines
 end
 
+-- 1.3: records -----------------------------------------------------------------------------------------
+
+function ns.Announce(record)
+  local text
+  if record.kind == "rate" then
+    if record.zone then
+      text = string.format(L["New record in %s: %d catches per hour (was %d)."], ns.ZoneLabel(record.zone), record.value, record.old)
+    else
+      text = string.format(L["New record: %d catches per hour (was %d)."], record.value, record.old)
+    end
+  elseif record.zone then
+    text = string.format(L["New record in %s: %d catches in one session (was %d)."], ns.ZoneLabel(record.zone), record.value, record.old)
+  else
+    text = string.format(L["New record: %d catches in one session (was %d)."], record.value, record.old)
+  end
+  print(text)
+end
+
+local function rateOrDash(rate)
+  return ns.RateText(rate > 0 and rate or nil)
+end
+
+function ns.RecordLines()
+  local r = ns.db.records
+  if r.catches == 0 then
+    return { L["No records yet. Fishing Log keeps your records since version 1.3."] }
+  end
+  local lines = {
+    L["Your records (all characters on this account):"],
+    string.format(L["  Catches per hour: %s"], rateOrDash(r.rate)),
+    string.format(L["  Catches in one session: %d"], r.catches),
+  }
+  local zones = ns.SortedRecordZones(r)
+  if #zones > 0 then
+    lines[#lines + 1] = L["Best per zone:"]
+    for _, z in ipairs(zones) do
+      lines[#lines + 1] = string.format(L["  %s: %s per hour, %d in one session"], ns.ZoneLabel(z.zone), rateOrDash(z.rate), z.catches)
+    end
+  end
+  if r.rate == 0 then
+    lines[#lines + 1] = GREY .. L["Catches per hour count as a record after five catches and 15 minutes in one session."] .. "|r"
+  end
+  return lines
+end
+
 SLASH_FISHINGLOG1 = "/fishinglog"
 SLASH_FISHINGLOG2 = "/fl"
 SlashCmdList.FISHINGLOG = function(msg)
@@ -92,8 +138,10 @@ SlashCmdList.FISHINGLOG = function(msg)
     lines = ns.ZoneLines()
   elseif cmd == "fish" then
     lines = ns.FishLines()
+  elseif cmd == "records" then
+    lines = ns.RecordLines()
   else
-    lines = { L["/fl shows this session, /fl zones lists all catches per zone, /fl fish lists them per kind, /fl reset starts a new session."] }
+    lines = { L["/fl shows this session, /fl zones lists all catches per zone, /fl fish lists them per kind, /fl records shows your records, /fl reset starts a new session."] }
   end
   for _, line in ipairs(lines) do print(line) end
 end

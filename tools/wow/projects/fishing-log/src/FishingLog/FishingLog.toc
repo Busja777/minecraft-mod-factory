@@ -1,6 +1,6 @@
 ## Interface: 120105, 120107
 ## Title: Fishing Log
-## Notes: Counts your fishing catches per zone and per kind, and your catches per hour.
+## Notes: Counts your fishing catches per zone and per kind, your catches per hour and your records.
 ## Version: @version@
 ## SavedVariables: FishingLogDB
 ## IconTexture: Interface\Icons\Trade_Fishing

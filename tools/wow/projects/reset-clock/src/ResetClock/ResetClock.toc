@@ -1,6 +1,6 @@
 ## Interface: 120105, 120107
 ## Title: Reset Clock
-## Notes: Counts down to the daily and weekly reset and runs a simple timer.
+## Notes: Counts down to the daily and weekly reset, runs timers and reminds you on chosen weekdays.
 ## Version: @version@
 ## SavedVariables: ResetClockDB
 ## IconTexture: Interface\Icons\INV_Misc_PocketWatch_01

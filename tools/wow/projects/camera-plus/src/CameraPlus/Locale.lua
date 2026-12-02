@@ -50,6 +50,10 @@ T.deDE = {
   ["Slot %d is empty again."] = "Platz %d ist wieder leer.",
   ["This game version cannot save camera positions."] = "Diese Spielversion kann keine Kamerapositionen speichern.",
   ["This game version cannot load camera positions."] = "Diese Spielversion kann keine Kamerapositionen laden.",
+  -- key bindings (Optionen > Tastaturbelegung > AddOns)
+  ["Maximum camera distance on or off"] = "Maximale Kameraentfernung an oder aus",
+  ["Load camera position %d"] = "Kameraposition %d laden",
+  ["Save camera position %d"] = "Kameraposition %d speichern",
   -- help
   ["/cplus far zooms out up to the game's limit (or /cplus far 2.2), /cplus off restores your old distance, /cplus save 1 saves the camera in slot 1 to 3, /cplus 1 brings it back, /cplus forget 1 empties a slot."] =
     "/cplus far zoomt bis zur Grenze des Spiels heraus (oder /cplus far 2.2), /cplus off stellt deine alte Entfernung wieder her, /cplus save 1 speichert die Kamera auf Platz 1 bis 3, /cplus 1 holt sie zurück, /cplus forget 1 leert einen Platz.",

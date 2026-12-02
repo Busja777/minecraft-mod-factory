@@ -4,10 +4,17 @@ local _, ns = ...
 --
 -- ids = { [fileID] = true | "label" }: the sound files the player wants muted, shared by all
 --       characters of the account. A label is the player's own reminder of what the file is.
+-- 1.2: lists = { [name] = { ids = { same as above }, on = true | false } }: the player's own named
+--       lists beside the main list (ids), each switched on or off by itself. The field is new and
+--       optional: saved data of 1.0 and 1.1 has none and is read unchanged; ids stays the main list.
 
 ns.MAX_ID = 2147483647 -- file IDs are positive 32-bit numbers
 ns.MAX_LABEL = 60      -- characters of a label
 ns.PER_LINE = 8        -- file IDs per chat line in /quiet list
+ns.MAX_LISTS = 20      -- named lists beside the main list
+ns.MAX_NAME = 20       -- characters of a list name
+-- Words after /quiet list that are commands, so no list can be called that.
+ns.RESERVED = { new = true, delete = true }
 
 -- Sound categories the game itself can switch off (settings saved by the game, not by the addon).
 -- key is the word after /quiet; name is the option's name in chat.
@@ -169,4 +176,67 @@ function ns.Join(ids)
   local parts = {}
   for i, id in ipairs(ids) do parts[i] = tostring(id) end
   return table.concat(parts, ", ")
+end
+
+-- 1.2: named lists ------------------------------------------------------------------------------------
+
+-- A list name as it is stored: one word, lower case, starting with a letter (a-z), then letters,
+-- digits, - or _, at most MAX_NAME characters, not a reserved word. nil when the text is no list name.
+function ns.ListName(text)
+  if type(text) ~= "string" then return nil end
+  local s = text:lower()
+  if #s > ns.MAX_NAME or not s:match("^%a[%w_%-]*$") or ns.RESERVED[s] then return nil end
+  return s
+end
+
+-- Names of the named lists in alphabetical order.
+function ns.ListNames(lists)
+  local out = {}
+  for name in pairs(lists) do out[#out + 1] = name end
+  table.sort(out)
+  return out
+end
+
+-- Starts an empty named list, switched on. Returns the list, or nil and "name", "exists" or "full".
+function ns.NewList(lists, text)
+  local name = ns.ListName(text)
+  if not name then return nil, "name" end
+  if lists[name] then return nil, "exists" end
+  if ns.Count(lists) >= ns.MAX_LISTS then return nil, "full" end
+  local list = { ids = {}, on = true }
+  lists[name] = list
+  return list, name
+end
+
+-- Keeps only valid named lists of saved data: valid names (lower case), valid file IDs, on unless
+-- saved as false, at most MAX_LISTS of them (alphabetically first). Missing or damaged data gives {}.
+function ns.CleanLists(saved)
+  local clean = {}
+  if type(saved) ~= "table" then return clean end
+  local keys = {}
+  for key, value in pairs(saved) do
+    if type(key) == "string" and type(value) == "table" then keys[#keys + 1] = key end
+  end
+  table.sort(keys)
+  for _, key in ipairs(keys) do
+    local name = ns.ListName(key)
+    if name and not clean[name] and ns.Count(clean) < ns.MAX_LISTS then
+      clean[name] = { ids = ns.CleanList(saved[key].ids), on = saved[key].on ~= false }
+    end
+  end
+  return clean
+end
+
+-- The set of file IDs that should be muted now: nothing while everything is switched off, otherwise
+-- the main list and every named list that is on. A file on several lists counts once.
+function ns.Wanted(db)
+  local wanted = {}
+  if not db.enabled then return wanted end
+  for id in pairs(db.ids) do wanted[id] = true end
+  for _, list in pairs(db.lists or {}) do
+    if list.on then
+      for id in pairs(list.ids) do wanted[id] = true end
+    end
+  end
+  return wanted
 end

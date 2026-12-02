@@ -72,10 +72,61 @@ function ns.CheckTimers(offline)
   return #done
 end
 
+-- 1.3: weekday reminders ------------------------------------------------------------------------------
+
+-- The computer's clock as weekday, minute and day: the same clock as time() and the timers.
+-- nil when the game's date() is missing or fails.
+function ns.LocalMoment()
+  if type(date) ~= "function" then return nil end
+  local ok, t = pcall(date, "*t", ns.Now())
+  if not ok then return nil end
+  return ns.Moment(t)
+end
+
+function ns.Reminders()
+  return ns.db and ns.db.reminders or {}
+end
+
+function ns.ReminderSound()
+  return not (ns.db and ns.db.settings.reminderSound == false)
+end
+
+-- Returns the new reminder, or nil and why ("day", "time" or "full").
+function ns.AddReminderFromText(text)
+  local parsed, why = ns.ParseReminderArgs(text)
+  if not parsed then return nil, why end
+  local r = ns.NewReminder(parsed, ns.LocalMoment())
+  if not ns.AddReminder(ns.db.reminders, r) then return nil, "full" end
+  return r
+end
+
+function ns.RemoveReminders(what)
+  local places, why = ns.PickReminders(ns.db.reminders, what)
+  if not places then return nil, why end
+  return ns.RemoveTimers(ns.db.reminders, places) -- removes any list's places the same way
+end
+
+-- atLogin: the reminders of today are told once at login, in chat only, without sound; a reminder
+-- whose time has already passed says "earlier today". Returns how many reminders fired.
+function ns.CheckReminders(atLogin)
+  if not ns.db then return 0 end
+  local moment = ns.LocalMoment()
+  local fired = ns.TakeDue(ns.db.reminders, moment)
+  for _, r in ipairs(fired) do
+    ns.Print(ns.ReminderText(r, atLogin and r.at ~= nil and moment.minute > r.at))
+  end
+  if #fired > 0 and not atLogin and ns.ReminderSound() and PlaySound and SOUNDKIT then
+    local sound = SOUNDKIT.ALARM_CLOCK_WARNING_3 or SOUNDKIT.RAID_WARNING
+    if sound then pcall(PlaySound, sound, "Master") end
+  end
+  return #fired
+end
+
 local function onLogin()
   ResetClockDB = ns.MigrateDB(ResetClockDB, ns.Now())
   ns.db = ResetClockDB
   ns.CheckTimers(true)
+  ns.CheckReminders(true)
   if ns.WindowAtLogin then ns.WindowAtLogin() end
 end
 
@@ -94,5 +145,6 @@ frame:SetScript("OnUpdate", function(_, dt)
   elapsed = 0
   if not ns.db then return end
   ns.CheckTimers(false)
+  ns.CheckReminders(false)
   if ns.Refresh then ns.Refresh() end
 end)

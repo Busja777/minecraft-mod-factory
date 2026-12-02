@@ -169,9 +169,9 @@
       "art": "RF",
       "was": "Fänge je Zone, Fische pro Stunde",
       "updates": [
-        "Bestwerte",
         "Sitzungsfenster",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Fangzeiten nach Tageszeit"
       ]
     },
     {
@@ -229,9 +229,9 @@
       "art": "RF",
       "was": "Countdown bis Tages- und Wochenreset, Timer",
       "updates": [
-        "Wochentags-Erinnerung",
         "Server-/Ortszeit",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Erinnerungen im Fenster"
       ]
     },
     {
@@ -277,9 +277,9 @@
       "art": "RF",
       "was": "Makros sichern, als Text ex- und importieren",
       "updates": [
-        "Sets",
         "Rückgängig",
-        "Teilen-Code"
+        "Teilen-Code",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
@@ -289,9 +289,9 @@
       "art": "RF",
       "was": "Maximale Kameraentfernung, gespeicherte Positionen",
       "updates": [
-        "Tasten",
         "Sichtfeld",
-        "Kamera je Situation"
+        "Kamera je Situation",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
@@ -301,9 +301,9 @@
       "art": "RF",
       "was": "Schaltet nervige Geräusche stumm",
       "updates": [
-        "mehr Listen",
         "Profile",
-        "Listen teilen"
+        "Listen teilen",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
@@ -361,9 +361,9 @@
       "art": "RF",
       "was": "Leiste mit Lieblings-Emotes",
       "updates": [
-        "mehrere Seiten",
         "eigene Texte",
-        "Zufalls-Emote"
+        "Zufalls-Emote",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {

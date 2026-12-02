@@ -48,7 +48,10 @@ test("addon defines only its own globals", function(wow, installed, before)
   wow.slash("/cplus save 1")
   wow.slash("/cplus")
   local allowed = { CameraPlusDB = true, SLASH_CAMERAPLUS1 = true, SLASH_CAMERAPLUS2 = true,
-    C_CVar = true, InCombatLockdown = true, SaveView = true, SetView = true } -- the last four come from the test
+    C_CVar = true, InCombatLockdown = true, SaveView = true, SetView = true, -- these four come from the test
+    BINDING_HEADER_CAMERAPLUS = true, BINDING_NAME_CAMERAPLUS_TOGGLE = true, -- 1.2: names for Bindings.xml
+    BINDING_NAME_CAMERAPLUS_LOAD1 = true, BINDING_NAME_CAMERAPLUS_LOAD2 = true, BINDING_NAME_CAMERAPLUS_LOAD3 = true,
+    BINDING_NAME_CAMERAPLUS_SAVE1 = true, BINDING_NAME_CAMERAPLUS_SAVE2 = true, BINDING_NAME_CAMERAPLUS_SAVE3 = true }
   for k in pairs(_G) do
     if not before[k] and not installed[k] and not allowed[k] then error("unexpected global " .. tostring(k)) end
   end
@@ -423,7 +426,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     eq(select(2, key:gsub("/cplus", "")), select(2, text:gsub("/cplus", "")), "the commands stay: " .. key)
     eq(text:find("|", 1, true), nil, "no | in a German text: " .. key)
   end
-  eq(n, 24, "every text on screen has its German one")
+  eq(n, 27, "every text on screen has its German one")
 end)
 
 test("an English client keeps the English texts", function(wow)
@@ -434,4 +437,194 @@ test("an English client keeps the English texts", function(wow)
   eq(lastChat(wow), GP .. "Maximum camera distance is on (factor 2.6). Scroll out to use it.")
   wow.slash("/cplus save 1")
   eq(lastChat(wow), GP .. "Camera position 1 saved. /cplus 1 brings it back.")
+end)
+
+-- 1.2: key bindings ------------------------------------------------------------------------------------
+
+-- Bindings.xml as the game reads it: { { name =, header =, category =, body = }, ... } in file order.
+local function bindings()
+  local f = assert(io.open(ADDON_DIR .. "/Bindings.xml", "r"), "Bindings.xml is missing")
+  local xml = f:read("*a")
+  f:close()
+  local list = {}
+  for attrs, body in xml:gmatch("<Binding%s+([^>]-)>(.-)</Binding>") do
+    list[#list + 1] = { name = attrs:match('name="([^"]+)"'), header = attrs:match('header="([^"]+)"'),
+      category = attrs:match('category="([^"]+)"'), runOnUp = attrs:match('runOnUp="([^"]+)"'), body = body }
+  end
+  return list, xml
+end
+
+-- Presses a key the way the game does: runs the body of the binding (on key down only).
+local function press(name)
+  for _, b in ipairs(bindings()) do
+    if b.name == name then
+      local chunk = assert(loadstring(b.body, name))
+      return chunk("down")
+    end
+  end
+  error("no binding " .. name)
+end
+
+local KEYS = { "CAMERAPLUS_TOGGLE", "CAMERAPLUS_LOAD1", "CAMERAPLUS_LOAD2", "CAMERAPLUS_LOAD3",
+  "CAMERAPLUS_SAVE1", "CAMERAPLUS_SAVE2", "CAMERAPLUS_SAVE3" }
+
+test("Bindings.xml: seven bindings under one Camera Plus header in the AddOns group, each with a name", function(wow)
+  boot(wow)
+  local list, xml = bindings()
+  eq(xml:match("^%s*<Bindings>") ~= nil, true, "the root element is <Bindings>")
+  eq(xml:match("</Bindings>%s*$") ~= nil, true)
+  eq(#list, #KEYS)
+  local headers = 0
+  for i, b in ipairs(list) do
+    eq(b.name, KEYS[i], "order in the key bindings window")
+    eq(b.category, "ADDONS", b.name)
+    eq(b.runOnUp, nil, "runs once per key press: " .. b.name)
+    eq(type(_G["BINDING_NAME_" .. b.name]), "string", "shown name for " .. b.name)
+    eq(assert(loadstring(b.body)) ~= nil, true)
+    eq(b.body:find("SlashCmdList.CAMERAPLUS(", 1, true) ~= nil, true, "a key does what its command does")
+    if b.header then
+      headers = headers + 1
+      eq(type(_G["BINDING_HEADER_" .. b.header]), "string")
+    end
+  end
+  eq(list[1].header, "CAMERAPLUS", "the header sits on the first binding")
+  eq(headers, 1)
+  eq(BINDING_HEADER_CAMERAPLUS, "Camera Plus")
+  eq(BINDING_NAME_CAMERAPLUS_TOGGLE, "Maximum camera distance on or off")
+  eq(BINDING_NAME_CAMERAPLUS_LOAD2, "Load camera position 2")
+  eq(BINDING_NAME_CAMERAPLUS_SAVE3, "Save camera position 3")
+end)
+
+test("toggle key: switches on with the chosen factor, then back to the old distance", function(wow)
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.5" } })
+  press("CAMERAPLUS_TOGGLE")
+  eq(cvar(), 2.6, "the game's limit by default")
+  eq(CameraPlusDB.on, true)
+  eq(CameraPlusDB.previous, "1.5")
+  eq(lastChat(wow), GP .. "Maximum camera distance is on (factor 2.6). Scroll out to use it.")
+  press("CAMERAPLUS_TOGGLE")
+  eq(cvar(), 1.5)
+  eq(CameraPlusDB.on, false)
+  eq(lastChat(wow), GP .. "Maximum camera distance is off. The game's value 1.5 is back.")
+  wow.slash("/cplus far 2.2")
+  wow.slash("/cplus off")
+  press("CAMERAPLUS_TOGGLE")
+  eq(cvar(), 2.2, "the factor picked last with /cplus far")
+  eq(CameraPlusDB.factor, 2.2)
+end)
+
+test("/cplus toggle does the same as the key", function(wow)
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.8" } })
+  wow.slash("/cplus toggle")
+  eq(cvar(), 2.6)
+  wow.slash("/cplus TOGGLE")
+  eq(cvar(), 1.8)
+  eq(CameraPlusDB.on, false)
+  eq(#game.sets, 2)
+end)
+
+test("toggle key in combat waits for the end of the fight; twice in one fight changes nothing", function(wow)
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.4" } })
+  game.combat = true
+  press("CAMERAPLUS_TOGGLE")
+  eq(cvar(), 1.4, "nothing written in combat")
+  eq(lastChat(wow), GP .. "You are in combat. The camera changes when combat ends.")
+  eq(CameraPlusDB.on, true)
+  press("CAMERAPLUS_TOGGLE")
+  eq(CameraPlusDB.on, false)
+  press("CAMERAPLUS_TOGGLE")
+  eq(CameraPlusDB.previous, "1.4", "the waiting restore is the real old value")
+  press("CAMERAPLUS_TOGGLE")
+  game.combat = false
+  wow.fire("PLAYER_REGEN_ENABLED")
+  eq(cvar(), 1.4)
+  eq(#game.sets, 0, "the CVar already had that value")
+  game.combat = true
+  press("CAMERAPLUS_TOGGLE")
+  game.combat = false
+  wow.fire("PLAYER_REGEN_ENABLED")
+  eq(cvar(), 2.6)
+  eq(lastChat(wow), GP .. "Combat is over, the camera change is done.")
+end)
+
+test("save and load keys use slots 1 to 3 (the game's views 2 to 4)", function(wow)
+  local ns = boot(wow)
+  press("CAMERAPLUS_LOAD1")
+  eq(#game.loaded, 0, "an empty slot is not loaded")
+  eq(lastChat(wow), GP .. "Slot 1 is empty. Save the current camera with /cplus save 1 first.")
+  press("CAMERAPLUS_SAVE1")
+  press("CAMERAPLUS_SAVE2")
+  press("CAMERAPLUS_SAVE3")
+  eq(table.concat(game.saved, ","), "2,3,4")
+  eq(lastChat(wow), GP .. "Camera position 3 saved. /cplus 3 brings it back.")
+  local said = #wow.chat
+  press("CAMERAPLUS_LOAD3")
+  press("CAMERAPLUS_LOAD1")
+  press("CAMERAPLUS_LOAD2")
+  eq(table.concat(game.loaded, ","), "4,2,3")
+  eq(#wow.chat, said, "loading a position is quiet, as with /cplus 1")
+  eq(CameraPlusDB.views["Yubi-Silvermoon"][2], true)
+end)
+
+test("keys before the login and on clients without SaveView or SetView do no harm", function(wow)
+  client()
+  local ns = wow.load(ADDON_DIR, ADDON_NAME)
+  for _, key in ipairs(KEYS) do press(key) end
+  eq(cvar(), 1.9)
+  eq(#game.saved + #game.loaded + #game.sets, 0)
+  eq(#wow.chat, 0)
+  wow.fire("PLAYER_LOGIN")
+  SaveView, SetView = nil, nil
+  press("CAMERAPLUS_SAVE2")
+  eq(lastChat(wow), GP .. "This game version cannot save camera positions.")
+  ns.SavedSlots()[2] = true
+  press("CAMERAPLUS_LOAD2")
+  eq(lastChat(wow), GP .. "This game version cannot load camera positions.")
+end)
+
+test("saved settings from 1.0 and 1.1 are kept as they are and work with the keys", function(wow)
+  local old = { version = 1, on = true, factor = 2.3, previous = "1.7",
+    views = { ["Yubi-Silvermoon"] = { [1] = true, [3] = true }, ["Brakk-Silvermoon"] = { [2] = true } } }
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.9" } }, old)
+  eq(CameraPlusDB, old, "the same table, nothing rebuilt")
+  eq(cvar(), 2.3, "reapplied on login as before")
+  local keys = {}
+  for k in pairs(CameraPlusDB) do keys[#keys + 1] = k end
+  table.sort(keys)
+  eq(table.concat(keys, ","), "factor,on,previous,version,views", "no new saved fields in 1.2")
+  eq(CameraPlusDB.version, 1)
+  press("CAMERAPLUS_LOAD3")
+  eq(game.loaded[1], 4, "a slot saved with 1.0 loads by key")
+  press("CAMERAPLUS_LOAD2")
+  eq(#game.loaded, 1, "another character's slot stays theirs")
+  press("CAMERAPLUS_TOGGLE")
+  eq(cvar(), 1.7, "the old distance from before 1.2 comes back")
+  press("CAMERAPLUS_TOGGLE")
+  eq(cvar(), 2.3, "and the factor from before 1.2 is used again")
+  eq(CameraPlusDB.views["Brakk-Silvermoon"][2], true)
+end)
+
+test("German client: key binding names in German, the keys answer in German", function(wow)
+  wow.locale = "deDE"
+  boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.5" } })
+  eq(BINDING_HEADER_CAMERAPLUS, "Camera Plus")
+  eq(BINDING_NAME_CAMERAPLUS_TOGGLE, "Maximale Kameraentfernung an oder aus")
+  eq(BINDING_NAME_CAMERAPLUS_LOAD1, "Kameraposition 1 laden")
+  eq(BINDING_NAME_CAMERAPLUS_SAVE3, "Kameraposition 3 speichern")
+  press("CAMERAPLUS_TOGGLE")
+  eq(lastChat(wow), GP .. "Die maximale Kameraentfernung ist an (Faktor 2.6). Scrolle heraus, um sie zu nutzen.")
+  press("CAMERAPLUS_SAVE2")
+  eq(lastChat(wow), GP .. "Kameraposition 2 gespeichert. /cplus 2 holt sie zurück.")
+  press("CAMERAPLUS_TOGGLE")
+  eq(lastChat(wow), GP .. "Die maximale Kameraentfernung ist aus. Der Wert des Spiels, 1.5, gilt wieder.")
+end)
+
+test("English client: key binding names in English for every slot", function(wow)
+  wow.locale = "enUS"
+  boot(wow)
+  for slot = 1, 3 do
+    eq(_G["BINDING_NAME_CAMERAPLUS_LOAD" .. slot], "Load camera position " .. slot)
+    eq(_G["BINDING_NAME_CAMERAPLUS_SAVE" .. slot], "Save camera position " .. slot)
+  end
+  eq(_G.BINDING_NAME_CAMERAPLUS_LOAD4, nil, "no key for a slot that does not exist")
 end)

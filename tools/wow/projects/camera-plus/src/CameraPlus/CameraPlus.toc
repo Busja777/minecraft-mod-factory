@@ -9,3 +9,4 @@ Locale.lua
 Core.lua
 Camera.lua
 Commands.lua
+Keys.lua

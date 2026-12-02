@@ -239,6 +239,9 @@ function ns.Report(plan)
   else
     lines[#lines + 1] = string.format(L["Created %d macros."], made)
   end
+  if plan.replaced and #plan.replaced > 0 then
+    lines[#lines + 1] = string.format(L["Changed to the set's text and icon: %s."], nameList(plan.replaced))
+  end
   if #plan.same > 0 then
     lines[#lines + 1] = string.format(L["Already there: %s."], nameList(plan.same))
   end
@@ -264,4 +267,90 @@ function ns.CopyList(list, scope)
     out[#out + 1] = { scope = scope or m.scope, name = m.name, icon = m.icon, body = m.body }
   end
   return out
+end
+
+-- ── named sets (1.2) ──────────────────────────────────────────────────────────────────────────
+--
+-- db.sets = { { name = "raid", at = t, by = "Name-Realm", macros = { macro, ... } }, ... } in the order
+-- they were first saved. Names are compared without regard to capitals and keep the capitals they were
+-- typed with. A set is only replaced or deleted with the word confirm; loading a set creates its
+-- missing macros like a restore and changes an existing macro only with confirm (see ns.Create).
+
+ns.MAX_SETS = 20
+ns.MAX_SET_NAME = 20
+ns.CONFIRM = "confirm"
+
+-- The position of a set (any capitals), or nil.
+function ns.FindSet(sets, name)
+  if type(name) ~= "string" or type(sets) ~= "table" then return nil end
+  name = name:lower()
+  for i, s in ipairs(sets) do
+    if s.name:lower() == name then return i end
+  end
+  return nil
+end
+
+-- Whether a set name can be used: one word of 1 to MAX_SET_NAME characters, no | or \, not "confirm".
+function ns.GoodSetName(name)
+  if type(name) ~= "string" or name == "" or ns.Length(name) > ns.MAX_SET_NAME then return false end
+  if name:find("[%s|\\]") or name:lower() == ns.CONFIRM then return false end
+  return true
+end
+
+-- Makes db.sets usable from whatever was saved: 1.0 and 1.1 have no sets, broken entries and names
+-- given twice are dropped, broken macros inside a set stay (a load names them as not valid).
+function ns.CleanSets(sets)
+  local out = {}
+  if type(sets) ~= "table" then return out end
+  for _, s in ipairs(sets) do
+    if type(s) == "table" and ns.GoodSetName(s.name) and type(s.macros) == "table" and not ns.FindSet(out, s.name) then
+      local macros = {}
+      for _, m in ipairs(s.macros) do
+        if type(m) == "table" then macros[#macros + 1] = m end
+      end
+      if #macros > 0 then
+        out[#out + 1] = { name = s.name, at = type(s.at) == "number" and s.at or nil,
+          by = type(s.by) == "string" and s.by or nil, macros = macros }
+      end
+    end
+  end
+  return out
+end
+
+-- Saves macros as a set. → "saved", "replaced", "bad" (name), "empty" (no macros), "full" (MAX_SETS),
+-- or "exists" (a set of this name and no confirm); the set (as saved, or the existing one) comes second.
+function ns.SaveSet(sets, name, macros, at, by, confirm)
+  if not ns.GoodSetName(name) then return "bad" end
+  if type(macros) ~= "table" or #macros == 0 then return "empty" end
+  local i = ns.FindSet(sets, name)
+  if i and not confirm then return "exists", sets[i] end
+  if not i and #sets >= ns.MAX_SETS then return "full" end
+  local set = { name = i and sets[i].name or name, at = at, by = by, macros = ns.CopyList(macros) }
+  if i then
+    sets[i] = set
+    return "replaced", set
+  end
+  sets[#sets + 1] = set
+  return "saved", set
+end
+
+-- Deletes a set, only with confirm. Never touches a macro of the game.
+-- → "deleted", "unknown" or "confirm"; the set comes second.
+function ns.DeleteSet(sets, name, confirm)
+  local i = ns.FindSet(sets, name)
+  if not i then return "unknown" end
+  local set = sets[i]
+  if not confirm then return "confirm", set end
+  table.remove(sets, i)
+  return "deleted", set
+end
+
+-- "raid confirm" → "raid", true. "raid" → "raid", false. "" → nil. More words → nil, false, "extra".
+function ns.SplitName(text)
+  local words = {}
+  for w in (type(text) == "string" and text or ""):gmatch("%S+") do words[#words + 1] = w end
+  if #words == 0 then return nil, false end
+  local confirm = #words == 2 and words[2]:lower() == ns.CONFIRM
+  if #words > 2 or (#words == 2 and not confirm) then return nil, false, "extra" end
+  return words[1], confirm
 end

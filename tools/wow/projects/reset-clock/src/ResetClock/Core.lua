@@ -7,6 +7,7 @@ ns.MIN_TIMER = 1          -- seconds
 ns.MAX_TIMER = 24 * 3600  -- a timer runs at most one day
 ns.MAX_LABEL = 40         -- characters of a timer's label
 ns.MAX_TIMERS = 5         -- 1.2: timers that can run at the same time
+ns.MAX_REMINDERS = 10     -- 1.3: weekday reminders that can be set
 
 local UNIT = { h = 3600, m = 60, s = 1 }
 
@@ -122,7 +123,7 @@ local function cleanTimer(t, now)
   return { endsAt = t.endsAt, seconds = seconds, label = label }
 end
 
--- Brings saved data of 1.0, 1.1 and 1.2 to the 1.2 shape. The single timer of 1.0/1.1
+-- Brings saved data of 1.0, 1.1, 1.2 and 1.3 to the 1.3 shape. The single timer of 1.0/1.1
 -- (db.timer) moves into the list db.timers; nothing usable is thrown away, broken entries are.
 function ns.MigrateDB(db, now)
   if type(db) ~= "table" then db = {} end
@@ -136,6 +137,9 @@ function ns.MigrateDB(db, now)
   ns.SortTimers(list)
   while #list > ns.MAX_TIMERS do table.remove(list) end -- keeps the ones that run out first
   db.timers = list
+  db.reminders = ns.CleanReminders(db.reminders)
+  -- 1.3 only adds db.reminders and settings.reminderSound; the shape of 1.2 stays, so does its
+  -- number, and 1.2 still reads data saved by 1.3.
   db.version = 2
   return db
 end
@@ -267,4 +271,260 @@ function ns.InvalidText(why)
   if why == "short" then return L["A timer needs at least one second."] end
   if why == "long" then return L["A timer can run at most 24 hours."] end
   return L["Give the time like 10m, 1h30m, 90s or 15 (minutes), for example /resetclock timer 10m tea."]
+end
+
+-- 1.3: weekday reminders ------------------------------------------------------------------------------
+-- A reminder is { day = weekday, at = minutes after midnight or nil, label = text or nil,
+-- done = the day it last fired as YYYYMMDD }. Weekdays are numbered like the game's date("*t").wday:
+-- 1 = Sunday, 2 = Monday ... 7 = Saturday. Everything runs on the computer's own clock, the same
+-- clock as the timers (time() and date()), not on the realm's time.
+
+local DAY_WORDS = {
+  sun = 1, sunday = 1, mon = 2, monday = 2, tue = 3, tues = 3, tuesday = 3, wed = 4, wednesday = 4,
+  thu = 5, thur = 5, thurs = 5, thursday = 5, fri = 6, friday = 6, sat = 7, saturday = 7,
+  -- German, as players write them: Mo, Di, Mi, Do, Fr, Sa, So and the full names.
+  so = 1, sonntag = 1, mo = 2, montag = 2, di = 3, dienstag = 3, mi = 4, mittwoch = 4,
+  ["do"] = 5, donnerstag = 5, fr = 6, freitag = 6, sa = 7, samstag = 7, sonnabend = 7,
+}
+
+local DAY_NAMES = { L["Sunday"], L["Monday"], L["Tuesday"], L["Wednesday"], L["Thursday"], L["Friday"], L["Saturday"] }
+
+-- The order reminders are listed in: Monday first, Sunday last.
+local function weekOrder(day) return (day + 5) % 7 end
+
+function ns.ParseWeekday(word)
+  return DAY_WORDS[tostring(word or ""):lower():gsub("[%.,]$", "")]
+end
+
+function ns.DayName(day)
+  return DAY_NAMES[day]
+end
+
+-- "20:00", "8:30", "20.00" or a plain hour "20". Returns minutes after midnight; nil when the word
+-- is no time at all (it is then part of the label); false when it looks like a time but is none.
+function ns.ParseClock(word)
+  word = tostring(word or "")
+  local h, m = word:match("^(%d%d?)[:%.](%d%d)$")
+  if not h then h = word:match("^(%d%d?)$") m = "0" end
+  if not h then
+    if word:match("^%d+[:%.]%d*$") or word:match("^%d+$") then return false end
+    return nil
+  end
+  h, m = tonumber(h), tonumber(m)
+  if h > 23 or m > 59 then return false end
+  return h * 60 + m
+end
+
+function ns.ClockText(at)
+  return string.format("%d:%02d", math.floor(at / 60), at % 60)
+end
+
+-- "Wednesday 20:00" or "Wednesday".
+function ns.WhenText(r)
+  if r.at then return ns.DayName(r.day) .. " " .. ns.ClockText(r.at) end
+  return ns.DayName(r.day)
+end
+
+-- "wed 20:00 raid" -> { day = 4, at = 1200, label = "raid" }. The time and the label are optional.
+-- Returns nil and the reason ("day" or "time") when the input is not usable.
+function ns.ParseReminderArgs(text)
+  local words = {}
+  for w in tostring(text or ""):gmatch("%S+") do words[#words + 1] = w end
+  local day = ns.ParseWeekday(words[1])
+  if not day then return nil, "day" end
+  local at, first = ns.ParseClock(words[2]), 2
+  if at == false then return nil, "time" end
+  if at then first = 3 end
+  return { day = day, at = at, label = ns.CleanLabel(table.concat(words, " ", first)) }
+end
+
+-- The moment a check runs, from the game's date("*t") table: weekday, minutes after midnight and
+-- the day as YYYYMMDD. nil when the table is not usable.
+function ns.Moment(t)
+  if type(t) ~= "table" or type(t.wday) ~= "number" or type(t.hour) ~= "number" or type(t.min) ~= "number"
+    or type(t.year) ~= "number" or type(t.month) ~= "number" or type(t.day) ~= "number" then
+    return nil
+  end
+  return { wday = t.wday, minute = t.hour * 60 + t.min, sec = t.sec or 0, key = t.year * 10000 + t.month * 100 + t.day }
+end
+
+-- A reminder due now: on its weekday, not yet fired today, and its time (if any) has come.
+local function due(r, moment)
+  return r.day == moment.wday and r.done ~= moment.key and (r.at == nil or moment.minute >= r.at)
+end
+
+-- A new reminder for today whose time has already come (or that has no time) counts as done for
+-- today: setting it never fires it at once, it waits for its weekday next week.
+function ns.NewReminder(parsed, moment)
+  local r = { day = parsed.day, at = parsed.at, label = parsed.label }
+  if moment and due(r, moment) then r.done = moment.key end
+  return r
+end
+
+local function earlier(a, b)
+  if a.day ~= b.day then return weekOrder(a.day) < weekOrder(b.day) end
+  if (a.at or -1) ~= (b.at or -1) then return (a.at or -1) < (b.at or -1) end
+  return (a.label or "") < (b.label or "")
+end
+
+function ns.SortReminders(list)
+  table.sort(list, earlier)
+  return list
+end
+
+-- Adds a reminder in week order. Returns false when MAX_REMINDERS are already set.
+function ns.AddReminder(list, r)
+  if #list >= ns.MAX_REMINDERS then return false end
+  list[#list + 1] = r
+  ns.SortReminders(list)
+  return true
+end
+
+local function whole(n, low, high)
+  return type(n) == "number" and n == n and n == math.floor(n) and n >= low and n <= high
+end
+
+-- Saved reminders made safe: broken ones are dropped, at most MAX_REMINDERS kept in week order.
+function ns.CleanReminders(saved)
+  local list = {}
+  if type(saved) ~= "table" then return list end
+  for _, r in ipairs(saved) do
+    if type(r) == "table" and whole(r.day, 1, 7) then
+      list[#list + 1] = {
+        day = r.day,
+        at = whole(r.at, 0, 1439) and r.at or nil,
+        label = type(r.label) == "string" and ns.CleanLabel(r.label) or nil,
+        done = whole(r.done, 0, 99991231) and r.done or nil,
+      }
+    end
+  end
+  ns.SortReminders(list)
+  while #list > ns.MAX_REMINDERS do table.remove(list) end
+  return list
+end
+
+-- The reminders due at this moment, marked as done for today, so each fires once a day.
+function ns.TakeDue(list, moment)
+  local fired = {}
+  if not moment then return fired end
+  for _, r in ipairs(list) do
+    if due(r, moment) then
+      r.done = moment.key
+      fired[#fired + 1] = r
+    end
+  end
+  return fired
+end
+
+-- Seconds until the reminder fires next (a reminder without a time fires as its day begins).
+-- 0 when it is due now. Counted in whole days and minutes on the clock.
+function ns.ReminderSeconds(r, moment)
+  if due(r, moment) then return 0 end
+  local days = (r.day - moment.wday) % 7
+  local start = r.at or 0
+  if days == 0 and (r.done == moment.key or start <= moment.minute) then days = 7 end
+  return (days * 1440 + start - moment.minute) * 60 - moment.sec
+end
+
+-- The reminder that fires next, or nil.
+function ns.NextReminder(list, moment)
+  local best, bestIn
+  for _, r in ipairs(list) do
+    local left = ns.ReminderSeconds(r, moment)
+    if not best or left < bestIn then best, bestIn = r, left end
+  end
+  return best, bestIn
+end
+
+-- What "/resetclock remind remove <what>" means: "" (the only reminder), "all", a number from the
+-- list or a label (any case; every reminder with that label). Returns the places, or nil and why:
+-- "none", "which", "number" or "label".
+function ns.PickReminders(list, what)
+  what = tostring(what or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if #list == 0 then return nil, "none" end
+  if what == "" then
+    if #list == 1 then return { 1 } end
+    return nil, "which"
+  end
+  if what:lower() == "all" then
+    local all = {}
+    for i = 1, #list do all[i] = i end
+    return all
+  end
+  if what:match("^%d+$") then
+    local n = tonumber(what)
+    if list[n] then return { n } end
+    return nil, "number"
+  end
+  local wanted = ns.CleanLabel(what)
+  wanted = wanted and wanted:lower()
+  local places = {}
+  for i, r in ipairs(list) do
+    if r.label and r.label:lower() == wanted then places[#places + 1] = i end
+  end
+  if #places > 0 then return places end
+  return nil, "label"
+end
+
+-- The note in chat. late: the player logged in after the reminder's time that day.
+function ns.ReminderText(r, late)
+  local when = ns.WhenText(r)
+  if r.label then
+    if late then return string.format(L["Reminder: %s (%s, earlier today)."], r.label, when) end
+    return string.format(L["Reminder: %s (%s)."], r.label, when)
+  end
+  if late then return string.format(L["Reminder for %s (earlier today)."], when) end
+  return string.format(L["Reminder for %s."], when)
+end
+
+-- One numbered line per reminder, with the time until it fires next.
+function ns.ReminderLines(list, moment)
+  if #list == 0 then return { L["No reminder set. /resetclock remind wed 20:00 raid sets one."] } end
+  local lines = {}
+  for i, r in ipairs(list) do
+    local text = ns.WhenText(r)
+    if r.label then text = string.format(L["%s: %s"], text, r.label) end
+    if moment then text = string.format(L["%s (next in %s)"], text, ns.FormatDuration(ns.ReminderSeconds(r, moment))) end
+    lines[i] = string.format(L["%d. %s"], i, text)
+  end
+  return lines
+end
+
+function ns.NextReminderText(list, moment)
+  local r, left = ns.NextReminder(list, moment)
+  if not r then return nil end
+  local text = ns.WhenText(r)
+  if r.label then text = string.format(L["%s: %s"], text, r.label) end
+  return string.format(L["Next reminder: %s (in %s)."], text, ns.FormatDuration(left))
+end
+
+function ns.ReminderSetText(r)
+  if r.label then return string.format(L["Reminder \"%s\" set for every %s."], r.label, ns.WhenText(r)) end
+  return string.format(L["Reminder set for every %s."], ns.WhenText(r))
+end
+
+function ns.ReminderInvalidText(why)
+  if why == "time" then return L["Give the time from 0:00 to 23:59, for example 20:00 or 8:30."] end
+  return L["Start with a weekday, for example /resetclock remind wed 20:00 raid or /resetclock remind fri reset."]
+end
+
+function ns.RemindersFullText()
+  return string.format(L["At most %d reminders can be set. /resetclock remind remove takes one off."], ns.MAX_REMINDERS)
+end
+
+function ns.RemovedText(gone)
+  if #gone == 1 then
+    local r = gone[1]
+    return r.label and string.format(L["Reminder \"%s\" removed."], r.label) or L["Reminder removed."]
+  end
+  return string.format(L["%d reminders removed."], #gone)
+end
+
+function ns.PickReminderText(why, list, what)
+  if why == "none" then return L["No reminder is set."] end
+  if why == "which" then
+    return string.format(L["%d reminders are set: /resetclock remind remove 1 to %d removes one, /resetclock remind remove all removes all."], #list, #list)
+  end
+  if why == "number" then return string.format(L["There is no reminder %s. /resetclock remind lists them."], what) end
+  return string.format(L["No reminder is called \"%s\". /resetclock remind lists them."], ns.CleanLabel(what) or "")
 end

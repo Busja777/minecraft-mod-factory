@@ -47,6 +47,11 @@ local function onLoot()
   ns.AddCatch(ns.session, ns.db.zones, zone, ns.CountItems(slots), GetTime())
   ns.AddFish(ns.session.fish, slots)
   ns.AddFish(ns.db.fish, slots)
+  -- 1.3: records, announced in the player's own chat window
+  local news = ns.CheckRecords(ns.db.records, ns.session, zone, GetTime())
+  if ns.Announce then
+    for _, record in ipairs(news) do ns.Announce(record) end
+  end
 end
 
 function ns.NewSessionNow()
@@ -56,9 +61,10 @@ end
 local function onLogin()
   FishingLogDB = FishingLogDB or {}
   local db = FishingLogDB
-  db.version = 2 -- 1.2 adds fish; zones from 1.0/1.1 stay as they are
+  db.version = 3 -- 1.2 adds fish, 1.3 records; zones from 1.0/1.1 and fish from 1.2 stay as they are
   db.zones = db.zones or {}
   db.fish = ns.CleanFish(db.fish)
+  db.records = ns.CleanRecords(db.records)
   ns.db = db
   ns.NewSessionNow()
 end

@@ -11,9 +11,11 @@ local _, ns = ...
 -- German client names them: Emote/Emotes (EMOTE "Emote"), sperren/entsperren (LOCK "Sperren",
 -- UNLOCK_FRAME "Fenster entsperren"), Ziel (TARGET), Leiste (BINDING_HEADER_ACTIONBAR "Aktionsleiste"),
 -- Schaltfläche (button), Chatbefehl (chat command), einblenden/ausblenden (show/hide).
+-- 1.2: Seite (page, PAGE "Seite"), Rechtsklick (right-click), löschen (DELETE "Löschen").
 -- Slash commands and their words stay English: players type them as they are (/emotebar add,
 -- /emotebar remove, /emotebar list, /emotebar lock, /eb); only the hints in angle brackets are German
--- (<Emote>, <Emote oder Nummer>). The emote in the examples is the German client's own command (winken).
+-- (<Emote>, <Emote oder Nummer>, <Nummer>). The page words stay English too: /emotebar page new,
+-- /emotebar page delete confirm. The emote in the examples is the German client's own command (winken).
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -54,6 +56,29 @@ T.deDE = {
   -- help
   ["/emotebar shows or hides the bar, /emotebar add <emote> adds a button (for example /emotebar add wave), /emotebar remove <emote or number> removes one, /emotebar list lists them, /emotebar lock locks or unlocks the bar. Short form: /eb."] =
     "/emotebar blendet die Leiste ein oder aus, /emotebar add <Emote> fügt eine Schaltfläche hinzu (zum Beispiel /emotebar add winken), /emotebar remove <Emote oder Nummer> entfernt eine, /emotebar list zeigt alle, /emotebar lock sperrt oder entsperrt die Leiste. Kurzform: /eb.",
+  -- 1.2: pages
+  ["/emotebar page shows the next page, /emotebar page <number> shows that page, /emotebar page new starts a page (up to %d), /emotebar page delete deletes the page on show."] =
+    "/emotebar page zeigt die nächste Seite, /emotebar page <Nummer> zeigt diese Seite, /emotebar page new beginnt eine Seite (bis zu %d), /emotebar page delete löscht die gezeigte Seite.",
+  ["/emotebar page new starts another page of emotes."] = "/emotebar page new beginnt eine weitere Seite mit Emotes.",
+  ["Page %d of %d"] = "Seite %d von %d",
+  ["Click for the next page, right-click for the page before."] = "Klicken für die nächste Seite, Rechtsklick für die vorige Seite.",
+  ["Page %d is full with %d emotes. Remove one with /emotebar remove <emote or number> or start a page with /emotebar page new."] =
+    "Seite %d ist mit %d Emotes voll. Entferne eins mit /emotebar remove <Emote oder Nummer> oder beginne eine Seite mit /emotebar page new.",
+  ["%s is on page %d already, as button %d."] = "%s ist schon auf Seite %d, als Schaltfläche %d.",
+  ["%s added as button %d on page %d."] = "%s als Schaltfläche %d auf Seite %d hinzugefügt.",
+  ["There is no button %d on page %d. It has %d."] = "Es gibt keine Schaltfläche %d auf Seite %d. Sie hat %d.",
+  ["%s is not on page %d."] = "%s ist nicht auf Seite %d.",
+  ["Page %d is empty."] = "Seite %d ist leer.",
+  ["Page %d: %s."] = "Seite %d: %s.",
+  ["Page %d of %d."] = "Seite %d von %d.",
+  ["There is only one page. /emotebar page new starts a second one."] = "Es gibt nur eine Seite. /emotebar page new beginnt eine zweite.",
+  ["There is no page %d. The bar has %d."] = "Es gibt keine Seite %d. Die Leiste hat %d.",
+  ["The bar has %d pages already, the most it holds."] = "Die Leiste hat schon %d Seiten, mehr gehen nicht.",
+  ["Page %d started. Add emotes to it with /emotebar add <emote>."] = "Seite %d begonnen. Füge mit /emotebar add <Emote> Emotes hinzu.",
+  ["The only page cannot be deleted."] = "Die einzige Seite lässt sich nicht löschen.",
+  ["Page %d is not empty. /emotebar page delete confirm deletes it with its emotes."] =
+    "Seite %d ist nicht leer. /emotebar page delete confirm löscht sie samt ihren Emotes.",
+  ["Page %d deleted, now on page %d of %d."] = "Seite %d gelöscht, jetzt ist Seite %d von %d zu sehen.",
 }
 
 local own = GetLocale and T[GetLocale()]

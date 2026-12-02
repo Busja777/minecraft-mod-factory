@@ -1,0 +1,23 @@
+<Bindings>
+  <Binding name="CAMERAPLUS_TOGGLE" header="CAMERAPLUS" category="ADDONS">
+    SlashCmdList.CAMERAPLUS("toggle")
+  </Binding>
+  <Binding name="CAMERAPLUS_LOAD1" category="ADDONS">
+    SlashCmdList.CAMERAPLUS("1")
+  </Binding>
+  <Binding name="CAMERAPLUS_LOAD2" category="ADDONS">
+    SlashCmdList.CAMERAPLUS("2")
+  </Binding>
+  <Binding name="CAMERAPLUS_LOAD3" category="ADDONS">
+    SlashCmdList.CAMERAPLUS("3")
+  </Binding>
+  <Binding name="CAMERAPLUS_SAVE1" category="ADDONS">
+    SlashCmdList.CAMERAPLUS("save 1")
+  </Binding>
+  <Binding name="CAMERAPLUS_SAVE2" category="ADDONS">
+    SlashCmdList.CAMERAPLUS("save 2")
+  </Binding>
+  <Binding name="CAMERAPLUS_SAVE3" category="ADDONS">
+    SlashCmdList.CAMERAPLUS("save 3")
+  </Binding>
+</Bindings>

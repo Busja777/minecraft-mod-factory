@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- /cplus far, /cplus off, /cplus save 1, /cplus 1, /cplus forget 1 and the status with help.
+-- /cplus far, /cplus off, /cplus toggle, /cplus save 1, /cplus 1, /cplus forget 1 and the status with help.
 
 local function status()
   local db = ns.db
@@ -43,6 +43,8 @@ SlashCmdList.CAMERAPLUS = function(msg)
     far(rest)
   elseif cmd == "off" then
     ns.Disable()
+  elseif cmd == "toggle" then
+    ns.Toggle()
   elseif cmd == "save" then
     ns.SaveSlot(rest)
   elseif cmd == "view" or cmd == "load" then
