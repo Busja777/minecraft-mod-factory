@@ -89,6 +89,17 @@ function ns.Disable()
   report(result, string.format(L["Maximum camera distance is off. The game's value %s is back."], ns.FormatFactor(ns.ToNumber(value))))
 end
 
+-- One key for both (1.2): switches on with the factor chosen last (2.6 unless /cplus far 2.2 picked
+-- another), or switches off and puts back the old distance.
+function ns.Toggle()
+  local db = ns.db
+  if db.on then
+    ns.Disable()
+  else
+    ns.Enable(db.factor)
+  end
+end
+
 -- Keeps the CVar at the saved factor (login, after loading screens). Quiet.
 local function reapply()
   local db = ns.db

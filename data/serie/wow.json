@@ -289,9 +289,9 @@
       "art": "RF",
       "was": "Maximale Kameraentfernung, gespeicherte Positionen",
       "updates": [
-        "Tasten",
         "Sichtfeld",
-        "Kamera je Situation"
+        "Kamera je Situation",
+        "Feinschliff nach Kommentaren"
       ]
     },
     {
