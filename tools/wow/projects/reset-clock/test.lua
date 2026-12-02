@@ -429,7 +429,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     n = n + 1
     eq(placeholders(text), placeholders(key), key)
   end
-  eq(n, 30, "every text on screen has its German one (24 in 1.1, 1 dropped and 7 new for several timers in 1.2)")
+  eq(n, 60, "every text on screen has its German one (24 in 1.1, 1 dropped and 7 new in 1.2, 30 new for the reminders in 1.3)")
 end)
 
 test("an English client keeps the English texts", function(wow)
@@ -713,4 +713,360 @@ test("1.2 German client: several timers in German, the word all stays English", 
   eq(last(wow), P .. "Es laufen höchstens 5 Timer gleichzeitig. /resetclock cancel beendet einen.")
   pass(wow, ns, 60)
   eq(game.warnings[1], "Timer ist abgelaufen!")
+end)
+
+-- 1.3: weekday reminders -------------------------------------------------------------------------------
+-- The stand-in client starts on Friday, 20 November 2026, 18:00 on the computer's clock.
+
+local function clockAt(wow, day, hour, min, sec)
+  wow.now = os.time({ year = 2026, month = 11, day = day, hour = hour, min = min or 0, sec = sec or 0 })
+end
+
+-- /reload or a new login: the addon loads again and the game hands back the saved variables.
+local function relog(wow)
+  local saved = ResetClockDB
+  local ns = wow.load(ADDON_DIR, ADDON_NAME)
+  ResetClockDB = saved
+  wow.fire("PLAYER_LOGIN")
+  return ns
+end
+
+test("1.3 logic: weekdays in English and German, times, and the reminder arguments", function(wow)
+  local ns = boot(wow)
+  eq(ns.ParseWeekday("wed"), 4) eq(ns.ParseWeekday("Wednesday"), 4) eq(ns.ParseWeekday("MI"), 4)
+  eq(ns.ParseWeekday("Mittwoch"), 4) eq(ns.ParseWeekday("do"), 5) eq(ns.ParseWeekday("thurs"), 5)
+  eq(ns.ParseWeekday("So"), 1) eq(ns.ParseWeekday("sat."), 7) eq(ns.ParseWeekday("sonnabend"), 7)
+  eq(ns.ParseWeekday("raid"), nil) eq(ns.ParseWeekday(nil), nil)
+  eq(ns.ParseClock("20:00"), 1200) eq(ns.ParseClock("8:30"), 510) eq(ns.ParseClock("20.15"), 1215)
+  eq(ns.ParseClock("20"), 1200, "a plain hour") eq(ns.ParseClock("0:00"), 0) eq(ns.ParseClock("23:59"), 1439)
+  eq(ns.ParseClock("24:00"), false) eq(ns.ParseClock("20:60"), false) eq(ns.ParseClock("100"), false)
+  eq(ns.ParseClock("8:3"), false) eq(ns.ParseClock("raid"), nil) eq(ns.ParseClock(nil), nil)
+  eq(ns.ClockText(510), "8:30") eq(ns.ClockText(0), "0:00")
+  local r = ns.ParseReminderArgs("wed 20:00 raid night")
+  eq(r.day, 4) eq(r.at, 1200) eq(r.label, "raid night")
+  r = ns.ParseReminderArgs("Fr Reset")
+  eq(r.day, 6) eq(r.at, nil) eq(r.label, "Reset")
+  r = ns.ParseReminderArgs("sun")
+  eq(r.day, 1) eq(r.at, nil) eq(r.label, nil)
+  local none, why = ns.ParseReminderArgs("raid wed")
+  eq(none, nil) eq(why, "day")
+  none, why = ns.ParseReminderArgs("wed 25:00 raid")
+  eq(none, nil) eq(why, "time")
+  none, why = ns.ParseReminderArgs("")
+  eq(why, "day")
+end)
+
+test("1.3 logic: due once a day, never again the same day, again a week later", function(wow)
+  local ns = boot(wow)
+  local wed = { year = 2026, month = 11, day = 25, wday = 4, hour = 19, min = 59, sec = 0 }
+  local list = { { day = 4, at = 1200, label = "raid" } }
+  eq(#ns.TakeDue(list, ns.Moment(wed)), 0, "not yet")
+  wed.min = nil
+  eq(ns.Moment(wed), nil, "a broken date table")
+  wed.hour, wed.min = 20, 0
+  eq(#ns.TakeDue(list, ns.Moment(wed)), 1)
+  eq(list[1].done, 20261125)
+  wed.hour = 23
+  eq(#ns.TakeDue(list, ns.Moment(wed)), 0, "once a day")
+  local next = { year = 2026, month = 12, day = 2, wday = 4, hour = 21, min = 0 }
+  eq(#ns.TakeDue(list, ns.Moment(next)), 1, "the next Wednesday")
+  eq(list[1].done, 20261202)
+  eq(#ns.TakeDue(list, nil), 0, "no clock, nothing fires")
+end)
+
+test("1.3 logic: time until the next reminder wraps around the week", function(wow)
+  local ns = boot(wow)
+  local sat = ns.Moment({ year = 2026, month = 11, day = 21, wday = 7, hour = 23, min = 0, sec = 0 })
+  eq(ns.ReminderSeconds({ day = 1 }, sat), 3600, "Sunday begins in an hour")
+  eq(ns.ReminderSeconds({ day = 6, at = 1020 }, sat), (6 * 24 - 6) * 3600, "Friday 17:00 is 5 days 18 hours ahead")
+  eq(ns.ReminderSeconds({ day = 7, at = 1320 }, sat), 0, "Saturday 22:00 has passed but was not told yet: due")
+  eq(ns.ReminderSeconds({ day = 7, at = 1320, done = 20261121 }, sat), 7 * 86400 - 3600, "told today: next week")
+  eq(ns.ReminderSeconds({ day = 7, at = 1380 }, sat), 0, "due right now")
+  eq(ns.ReminderSeconds({ day = 7, at = 1380, done = 20261121 }, sat), 7 * 86400, "already fired today")
+  local r, left = ns.NextReminder({ { day = 6, at = 1020 }, { day = 1, label = "x" } }, sat)
+  eq(r.label, "x") eq(left, 3600)
+  eq(ns.NextReminder({}, sat), nil)
+end)
+
+test("1.3: reminders are set, listed in week order with the time to go, and shown by /resetclock", function(wow)
+  boot(wow) -- Friday 18:00
+  wow.slash("/resetclock remind")
+  eq(last(wow), P .. "No reminder set. /resetclock remind wed 20:00 raid sets one.")
+  wow.slash("/resetclock remind wed 20:00 raid")
+  eq(last(wow), P .. "Reminder \"raid\" set for every Wednesday 20:00.")
+  wow.slash("/resetclock remind mon")
+  eq(last(wow), P .. "Reminder set for every Monday.")
+  wow.slash("/resetclock remind fri 17:00 reset")
+  wow.slash("/resetclock remind Friday 19:00")
+  eq(#game.sounds, 0)
+  local n = #wow.chat
+  wow.slash("/resetclock remind")
+  eq(#wow.chat, n + 4)
+  eq(wow.chat[n + 1], P .. "1. Monday (next in 2d 6h)")
+  eq(wow.chat[n + 2], P .. "2. Wednesday 20:00: raid (next in 5d 2h)")
+  eq(wow.chat[n + 3], P .. "3. Friday 17:00: reset (next in 6d 23h)", "17:00 has passed today: next week")
+  eq(wow.chat[n + 4], P .. "4. Friday 19:00 (next in 1h 0m)")
+  eq(ResetClockDB.reminders[2].day, 4)
+  eq(ResetClockDB.reminders[2].at, 1200)
+  eq(ResetClockDB.reminders[2].label, "raid")
+  n = #wow.chat
+  wow.slash("/resetclock")
+  eq(#wow.chat, n + 3)
+  eq(last(wow), P .. "Next reminder: Friday 19:00 (in 1h 0m).")
+end)
+
+test("1.3: a reminder fires when its time comes, once, with a sound and without a raid warning", function(wow)
+  local ns = boot(wow)
+  SOUNDKIT.ALARM_CLOCK_WARNING_3 = 12889
+  wow.slash("/resetclock remind fri 18:01 raid")
+  pass(wow, ns, 59)
+  eq(last(wow), P .. "Reminder \"raid\" set for every Friday 18:01.")
+  pass(wow, ns, 1)
+  eq(last(wow), P .. "Reminder: raid (Friday 18:01).")
+  eq(#game.sounds, 1)
+  eq(game.sounds[1][1], 12889)
+  eq(#game.warnings, 0, "a note in chat only")
+  local n = #wow.chat
+  pass(wow, ns, 120)
+  eq(#wow.chat, n, "only once")
+  relog(wow)
+  eq(#wow.chat, n, "a /reload the same day does not repeat it")
+  eq(#game.sounds, 1)
+end)
+
+test("1.3: a reminder set for today never fires at once; one later today does", function(wow)
+  local ns = boot(wow) -- Friday 18:00
+  wow.slash("/resetclock remind fri")
+  wow.slash("/resetclock remind fri 17:00 early")
+  wow.slash("/resetclock remind fri 18:00 now")
+  wow.slash("/resetclock remind fri 18:02 soon")
+  local n = #wow.chat
+  pass(wow, ns, 119)
+  eq(#wow.chat, n)
+  pass(wow, ns, 1)
+  eq(#wow.chat, n + 1)
+  eq(last(wow), P .. "Reminder: soon (Friday 18:02).")
+  eq(game.sounds[1][1], 8959, "without the alarm sound the raid warning sound is used")
+end)
+
+test("1.3: a day reminder at login, a timed one later, a missed one says earlier today", function(wow)
+  ResetClockDB = { version = 2, settings = {}, timers = {}, reminders = {
+    { day = 4, label = "Vault" }, { day = 4, at = 1200, label = "raid" }, { day = 4, at = 600 }, { day = 5, label = "Thursday" },
+  } }
+  clockAt(wow, 25, 19, 59) -- Wednesday
+  local ns = boot(wow)
+  eq(#wow.chat, 2)
+  eq(wow.chat[1], P .. "Reminder: Vault (Wednesday).")
+  eq(wow.chat[2], P .. "Reminder for Wednesday 10:00 (earlier today).")
+  eq(#game.sounds, 0, "no sound at login")
+  pass(wow, ns, 60)
+  eq(#wow.chat, 3)
+  eq(last(wow), P .. "Reminder: raid (Wednesday 20:00).")
+  eq(#game.sounds, 1)
+end)
+
+test("1.3: the week wraps from Saturday to Sunday, and a missed day is not told the next day", function(wow)
+  clockAt(wow, 21, 23, 59, 58) -- Saturday
+  ResetClockDB = { reminders = { { day = 1, label = "Weekly prep" }, { day = 7, at = 1200, label = "missed" } } }
+  local ns = boot(wow)
+  eq(#wow.chat, 1)
+  eq(last(wow), P .. "Reminder: missed (Saturday 20:00, earlier today).")
+  pass(wow, ns, 1)
+  eq(#wow.chat, 1)
+  pass(wow, ns, 1) -- midnight
+  eq(#wow.chat, 2)
+  eq(last(wow), P .. "Reminder: Weekly prep (Sunday).")
+  eq(ResetClockDB.reminders[2].done, 20261122, "Sunday comes last in the week")
+  clockAt(wow, 23, 12) -- Monday: Saturday's reminder is not told late
+  local n = #wow.chat
+  relog(wow)
+  eq(#wow.chat, n)
+end)
+
+test("1.3: remove by number, by label (every one with it) or all, and what it says when unclear", function(wow)
+  boot(wow)
+  wow.slash("/resetclock remind remove")
+  eq(last(wow), P .. "No reminder is set.")
+  wow.slash("/resetclock remind wed 20:00 Raid")
+  wow.slash("/resetclock remind remove")
+  eq(last(wow), P .. "Reminder \"Raid\" removed.", "the only one")
+  wow.slash("/resetclock remind wed 20:00 Raid")
+  wow.slash("/resetclock remind thu 20:00 raid")
+  wow.slash("/resetclock remind mon")
+  wow.slash("/resetclock remind sun reset")
+  wow.slash("/resetclock remind remove")
+  eq(last(wow), P .. "4 reminders are set: /resetclock remind remove 1 to 4 removes one, /resetclock remind remove all removes all.")
+  wow.slash("/resetclock remind remove 5")
+  eq(last(wow), P .. "There is no reminder 5. /resetclock remind lists them.")
+  wow.slash("/resetclock remind remove tea")
+  eq(last(wow), P .. "No reminder is called \"tea\". /resetclock remind lists them.")
+  wow.slash("/resetclock remind remove RAID")
+  eq(last(wow), P .. "2 reminders removed.")
+  eq(#ResetClockDB.reminders, 2)
+  wow.slash("/resetclock remind remove 1")
+  eq(last(wow), P .. "Reminder removed.")
+  eq(ResetClockDB.reminders[1].label, "reset")
+  wow.slash("/resetclock remind fri")
+  wow.slash("/resetclock remind remove all")
+  eq(last(wow), P .. "2 reminders removed.")
+  eq(#ResetClockDB.reminders, 0)
+end)
+
+test("1.3: at most ten reminders, wrong input explains itself and sets nothing", function(wow)
+  boot(wow)
+  wow.slash("/resetclock remind raid wed")
+  eq(last(wow), P .. "Start with a weekday, for example /resetclock remind wed 20:00 raid or /resetclock remind fri reset.")
+  wow.slash("/resetclock remind wed 25:00 raid")
+  eq(last(wow), P .. "Give the time from 0:00 to 23:59, for example 20:00 or 8:30.")
+  eq(#ResetClockDB.reminders, 0)
+  for i = 1, 10 do wow.slash("/resetclock remind mon " .. i .. ":00") end
+  eq(#ResetClockDB.reminders, 10)
+  wow.slash("/resetclock remind tue")
+  eq(last(wow), P .. "At most 10 reminders can be set. /resetclock remind remove takes one off.")
+  eq(#ResetClockDB.reminders, 10)
+  wow.slash("/resetclock remind wed 20:00 |cffff0000Red|r")
+  eq(#ResetClockDB.reminders, 10)
+end)
+
+test("1.3: the reminder sound can be turned off and on, and stays so after /reload", function(wow)
+  local ns = boot(wow)
+  wow.slash("/resetclock remind sound off")
+  eq(last(wow), P .. "Reminder sound off.")
+  eq(ResetClockDB.settings.reminderSound, false)
+  wow.slash("/resetclock remind fri 18:01 tea")
+  ns = relog(wow)
+  pass(wow, ns, 60)
+  eq(last(wow), P .. "Reminder: tea (Friday 18:01).")
+  eq(#game.sounds, 0)
+  wow.slash("/resetclock remind sound")
+  eq(last(wow), P .. "Reminder sound on.", "without on or off it switches")
+  wow.slash("/resetclock remind sound on")
+  eq(ResetClockDB.settings.reminderSound, true)
+  wow.slash("/resetclock timer 5s")
+  pass(wow, ns, 5)
+  eq(#game.sounds, 1, "the timers keep their sound either way")
+end)
+
+test("1.3: without the game's date() reminders stay quiet and nothing breaks", function(wow)
+  local ns = boot(wow)
+  wow.slash("/resetclock remind fri 18:01 raid")
+  date = nil
+  pass(wow, ns, 120)
+  eq(last(wow), P .. "Reminder \"raid\" set for every Friday 18:01.")
+  wow.slash("/resetclock remind")
+  eq(last(wow), P .. "1. Friday 18:01: raid", "listed without the time to go")
+  local n = #wow.chat
+  wow.slash("/resetclock")
+  eq(#wow.chat, n + 2)
+  date = function() error("broken") end
+  pass(wow, ns, 2)
+  wow.slash("/resetclock remind sat")
+  eq(#ResetClockDB.reminders, 2)
+end)
+
+test("1.3 saved data: 1.0 to 1.2 get an empty reminder list, everything else stays", function(wow)
+  local ns = boot(wow)
+  local now = wow.now
+  local db = ns.MigrateDB({ version = 1, settings = { shown = true }, timer = { endsAt = now + 300, seconds = 600, label = "Tea" } }, now)
+  eq(#db.reminders, 0) eq(#db.timers, 1) eq(db.settings.shown, true)
+  eq(db.version, 2, "1.3 adds a field, 1.2 still reads it")
+  db = ns.MigrateDB({ version = 2, settings = {}, timers = { { endsAt = now + 60, seconds = 60 } } }, now)
+  eq(#db.reminders, 0) eq(#db.timers, 1)
+  db = ns.MigrateDB({ reminders = "junk" }, now)
+  eq(#db.reminders, 0)
+  db = ns.MigrateDB({ reminders = {
+    { day = 4, at = 1200, label = "raid", done = 20261118 },
+    { day = 8 }, { day = 2.5 }, "junk", { at = 60 },
+    { day = 2, at = 1440, label = "|cffff0000Red|r" }, -- a time out of range is dropped, the day kept
+    { day = 1, at = 0 / 0, label = 7, done = "today" },
+  } }, now)
+  eq(#db.reminders, 3)
+  eq(db.reminders[1].day, 2, "Monday first")
+  eq(db.reminders[1].at, nil)
+  eq(db.reminders[1].label, "cffff0000Redr")
+  eq(db.reminders[2].label, "raid") eq(db.reminders[2].done, 20261118)
+  eq(db.reminders[3].day, 1) eq(db.reminders[3].label, nil) eq(db.reminders[3].done, nil)
+  local many = {}
+  for i = 1, 12 do many[i] = { day = 7, at = i * 60 } end
+  db = ns.MigrateDB({ reminders = many }, now)
+  eq(#db.reminders, 10)
+  eq(db.reminders[10].at, 600, "the latest in the week are cut")
+  db = ns.MigrateDB(db, now)
+  eq(#db.reminders, 10, "running it again changes nothing")
+end)
+
+test("1.3: a 1.2 player keeps timers and window; reminders survive /reload", function(wow)
+  ResetClockDB = { version = 2, settings = { shown = true }, timers = { { endsAt = wow.now + 600, seconds = 900, label = "Mount" } } }
+  local ns = boot(wow)
+  eq(#wow.chat, 0)
+  eq(ResetClockFrame:IsShown(), true)
+  wow.slash("/resetclock remind sat 9:30 dailies")
+  ns = relog(wow)
+  eq(ns.Timer().label, "Mount")
+  eq(#ns.Reminders(), 1)
+  eq(ns.Reminders()[1].at, 570)
+  eq(ResetClockFrame.lines[3].left:GetText(), "Mount", "the window has no reminder rows")
+end)
+
+test("1.3: the help names the reminders, the timer help stays last", function(wow)
+  boot(wow)
+  wow.slash("/resetclock help")
+  eq(wow.chat[1], P .. "/resetclock remind wed 20:00 raid sets a reminder for a weekday (time and label are optional, up to 10), /resetclock remind lists them, /resetclock remind remove 2 removes one, /resetclock remind sound off mutes them.")
+  eq(has(last(wow), "/resetclock timer 10m tea starts a timer"), true)
+end)
+
+test("1.3 German client: weekdays in German, German weekday words accepted, command words stay English", function(wow)
+  local ns = german(wow) -- Freitag 18:00
+  wow.slash("/resetclock remind")
+  eq(last(wow), P .. "Keine Erinnerung gesetzt. /resetclock remind mi 20:00 Raid setzt eine.")
+  wow.slash("/resetclock remind mi 20:00 Raid")
+  eq(last(wow), P .. "Erinnerung „Raid“ gesetzt für jeden Mittwoch 20:00.")
+  wow.slash("/resetclock remind Sonntag")
+  eq(last(wow), P .. "Erinnerung gesetzt für jeden Sonntag.")
+  wow.slash("/resetclock remind fr 18:01 Tee")
+  local n = #wow.chat
+  wow.slash("/resetclock remind")
+  eq(wow.chat[n + 1], P .. "1. Mittwoch 20:00: Raid (nächste in 5d 2h)")
+  eq(wow.chat[n + 2], P .. "2. Freitag 18:01: Tee (nächste in 1m 0s)")
+  eq(wow.chat[n + 3], P .. "3. Sonntag (nächste in 1d 6h)")
+  wow.slash("/resetclock")
+  eq(last(wow), P .. "Nächste Erinnerung: Freitag 18:01: Tee (in 1m 0s).")
+  pass(wow, ns, 60)
+  eq(last(wow), P .. "Erinnerung: Tee (Freitag 18:01).")
+  wow.slash("/resetclock remind entfernen 1")
+  eq(last(wow), P .. "Beginne mit einem Wochentag, zum Beispiel /resetclock remind mi 20:00 Raid oder /resetclock remind fr Reset.")
+  wow.slash("/resetclock remind remove")
+  eq(last(wow), P .. "Es sind 3 Erinnerungen gesetzt: /resetclock remind remove 1 bis 3 entfernt eine, /resetclock remind remove all entfernt alle.")
+  wow.slash("/resetclock remind remove Raid")
+  eq(last(wow), P .. "Erinnerung „Raid“ entfernt.")
+  wow.slash("/resetclock remind sound off")
+  eq(last(wow), P .. "Ton für Erinnerungen aus.")
+  wow.slash("/resetclock remind mi 24:00")
+  eq(last(wow), P .. "Gib die Uhrzeit von 0:00 bis 23:59 an, zum Beispiel 20:00 oder 8:30.")
+end)
+
+test("1.3 German client: the note at login, and the window stays the same", function(wow)
+  wow.locale = "deDE"
+  clockAt(wow, 25, 21) -- Mittwoch
+  ResetClockDB = { version = 2, settings = {}, timers = {}, reminders = { { day = 4, at = 1200, label = "Raid" }, { day = 4 } } }
+  boot(wow)
+  eq(wow.chat[1], P .. "Erinnerung für Mittwoch.")
+  eq(wow.chat[2], P .. "Erinnerung: Raid (Mittwoch 20:00, heute schon fällig).")
+  wow.slash("/resetclock window")
+  eq(ResetClockFrame.lines[3].left:GetText(), "Timer")
+  eq(ResetClockFrame.lines[4].left:IsShown(), false)
+end)
+
+test("1.3 adds no globals", function(wow, installed, before)
+  local ns = boot(wow)
+  wow.slash("/resetclock remind fri 18:01 raid")
+  wow.slash("/resetclock remind")
+  wow.slash("/resetclock remind sound off")
+  pass(wow, ns, 61)
+  wow.slash("/resetclock remind remove all")
+  local allowed = { ResetClockDB = true, ResetClockFrame = true, SLASH_RESETCLOCK1 = true }
+  for _, name in ipairs(STAND_IN) do installed[name] = true end
+  for k in pairs(_G) do
+    if not before[k] and not installed[k] and not allowed[k] then error("unexpected global " .. tostring(k)) end
+  end
 end)

@@ -229,9 +229,9 @@
       "art": "RF",
       "was": "Countdown bis Tages- und Wochenreset, Timer",
       "updates": [
-        "Wochentags-Erinnerung",
         "Server-/Ortszeit",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Erinnerungen im Fenster"
       ]
     },
     {
