@@ -28,9 +28,17 @@ function ns.BuildMenu(_, root)
     if hint and hint.SetEnabled then hint:SetEnabled(false) end
     return
   end
-  for _, entry in ipairs(list) do
+  local favs, recent, rest = ns.ArrangeMenu(list, ns.db and ns.db.recent)
+  local function add(entry)
     root:CreateButton(ns.Label(entry, me.realmKey, me.faction), function() ns.Fill(entry) end)
   end
+  for _, entry in ipairs(favs) do add(entry) end
+  if #recent > 0 then
+    root:CreateTitle(L["Recent"])
+    for _, entry in ipairs(recent) do add(entry) end
+    if #rest > 0 and root.CreateDivider then root:CreateDivider() end
+  end
+  for _, entry in ipairs(rest) do add(entry) end
 end
 
 -- Without the game's menu system the characters are listed in chat instead.
@@ -49,6 +57,7 @@ local function onEnter(self)
   GameTooltip:AddLine(L["Twink Post"])
   GameTooltip:AddLine(L["Click to pick one of your characters as the recipient."], 1, 1, 1)
   GameTooltip:AddLine(L["Favourites come first. Mark one with /twinkpost fav Name."], 1, 1, 1, true)
+  GameTooltip:AddLine(L["Then come the characters you mailed last."], 1, 1, 1, true)
   GameTooltip:Show()
 end
 
@@ -74,4 +83,33 @@ function ns.AttachButton()
   button = b
   ns.button = b
   return b
+end
+
+-- Recently mailed (since 1.3). The game's Send button calls SendMail(recipient, subject, body); a
+-- hook after it (hooksecurefunc, so the send itself stays the game's own) only notes the recipient.
+-- It counts once the game reports the letter as sent (MAIL_SEND_SUCCESS); MAIL_FAILED drops it.
+local pending
+
+function ns.NotePending(recipient)
+  local text = ns.PlainText(recipient)
+  if not text then pending = nil return end
+  pending = { text = text, realmKey = ns.Me().realmKey }
+end
+
+function ns.MailSent()
+  local p = pending
+  pending = nil
+  if not p or not ns.db then return nil end
+  local key = ns.ResolveRecipient(ns.db.chars, p.text, p.realmKey)
+  if not key or key == ns.me then return nil end
+  ns.NoteRecent(ns.db.recent, key)
+  return key
+end
+
+function ns.MailFailed()
+  pending = nil
+end
+
+if type(SendMail) == "function" and type(hooksecurefunc) == "function" then
+  pcall(hooksecurefunc, "SendMail", function(recipient) ns.NotePending(recipient) end)
 end

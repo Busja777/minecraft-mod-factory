@@ -31,6 +31,12 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.3",
+      "file": "TwinkPost-1.3.zip",
+      "changelog": "## Twink Post 1.3\n\n- **Recently mailed**: the menu next to the recipient box now has a \"Recent\" section with the last five of your characters you sent a letter to, the most recent first. It comes right after your favourites, and the rest of your characters follow as before.\n- A letter only counts once the game reports it as sent. A letter that fails is not noted, and every character appears only once in the menu: a favourite stays with the favourites.\n- Only your own characters are noted. Letters to other players are not remembered, so no other names are stored.\n- `/twinkpost recent` lists the characters you mailed last, `/tp recent clear` empties the list. Forgetting a character also removes it from the list.\n- The list is saved for the whole account, so every character sees the same one. A recent character on a connected realm is still filled in as Name-Realm.\n- As before, a click only fills in the recipient box. Nothing is sent until you press Send yourself.\n- Your saved characters and favourites from 1.0 to 1.2 are kept. All new texts are in German as well.",
+      "status": "due"
     }
   ]
 }
