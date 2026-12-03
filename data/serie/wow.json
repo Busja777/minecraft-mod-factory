@@ -373,9 +373,9 @@
       "art": "F",
       "was": "Sammelt /roll-Würfe, zeigt den Gewinner (Retail nur außerhalb von Instanzen)",
       "updates": [
-        "Stechen",
         "Ansage im Gruppenchat",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Würfelrunden-Verlauf"
       ]
     },
     {

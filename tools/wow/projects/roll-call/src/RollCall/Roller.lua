@@ -37,6 +37,8 @@ function ns.Report(round)
   end
   ns.Print(ns.ResultText(round))
   if round.unreadable > 0 then ns.Print(L["Some lines could not be read here, rolls may be missing."]) end
+  local tied = ns.TieNames(round)
+  if tied then ns.Print(string.format(L["/rollcall tiebreak lets only %s roll again."], table.concat(tied, ", "))) end
 end
 
 -- Ends the running round and prints the winner.
@@ -69,12 +71,12 @@ local function onUpdate()
   end
 end
 
--- Starts a round of the given seconds; with low and high (1.2) only rolls of that range can win.
--- false when one is already running.
-function ns.Start(seconds, low, high)
+-- Starts a round of the given seconds; with low and high (1.2) only rolls of that range can win,
+-- with only (1.3, a list of names) only those players can win. false when one is already running.
+function ns.Start(seconds, low, high, only)
   if ns.Running() then return false end
   rollPattern = rollPattern or ns.RollPattern()
-  ns.round = ns.NewRound(GetTime(), seconds, low, high)
+  ns.round = ns.NewRound(GetTime(), seconds, low, high, only)
   shownLeft = nil
   frame:RegisterEvent("CHAT_MSG_SYSTEM")
   frame:SetScript("OnUpdate", onUpdate)
