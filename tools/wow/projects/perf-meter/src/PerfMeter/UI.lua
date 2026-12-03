@@ -137,6 +137,18 @@ local function lagCommand(rest)
   print(ns.LagStatus(ns.db))
 end
 
+-- "/perfmeter top", "/perfmeter top 5" (1.3): the heaviest addons in the player's own chat.
+local function topCommand(rest)
+  local n = ns.ParseTop(rest)
+  if not n then
+    print(string.format(L["/perfmeter top takes a number from %d to %d, for example /perfmeter top 5."], ns.TOP_MIN, ns.TOP_MAX))
+    return
+  end
+  local now, inCombat = GetTime(), ns.InCombat()
+  if ns.ShouldScan(ns.lastScan, now, inCombat) then ns.ScanMemory(now) end
+  for _, line in ipairs(ns.TopLines(ns.scan, n, now, inCombat)) do print(line) end
+end
+
 SLASH_PERFMETER1 = "/perfmeter"
 SLASH_PERFMETER2 = "/pm"
 SlashCmdList.PERFMETER = function(msg)
@@ -145,6 +157,8 @@ SlashCmdList.PERFMETER = function(msg)
   local word, rest = cmd:match("^(%S+)%s*(.*)$")
   if word == "lag" then
     lagCommand(rest)
+  elseif word == "top" then
+    topCommand(rest)
   elseif cmd == "" then
     ns.SetShown(not ns.IsShown())
   elseif cmd == "show" then
@@ -161,6 +175,7 @@ SlashCmdList.PERFMETER = function(msg)
     ns.ResetPosition()
     print(L["The meter is back at the top of the screen."])
   else
+    print(L["/perfmeter top lists the 10 addons using the most memory in your chat, /perfmeter top 5 only five."])
     print(L["/perfmeter lag 300 warns you in chat at 300 ms latency or more, /perfmeter lag off turns the warning off."])
     print(L["/perfmeter shows or hides the meter, /perfmeter lock or unlock fixes or frees it, /perfmeter reset puts it back at the top."])
   end

@@ -385,9 +385,9 @@
       "art": "RF",
       "was": "FPS, Latenz, Speicher der Addons",
       "updates": [
-        "Top-Liste",
         "Verlaufskurve",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Grenze für Speicher-Warnung"
       ]
     },
     {

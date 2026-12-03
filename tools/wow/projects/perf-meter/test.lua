@@ -389,7 +389,7 @@ local function placeholders(text)
 end
 
 -- Every command in a text with its words: "/perfmeter lock, /perfmeter reset, /pm".
-local WORDS = { show = true, hide = true, lock = true, unlock = true, reset = true, lag = true }
+local WORDS = { show = true, hide = true, lock = true, unlock = true, reset = true, lag = true, top = true }
 local function commands(text)
   local out = {}
   for cmd, rest in text:gmatch("(/p[em]%a*)([^,%.%(%)]*)") do
@@ -460,7 +460,7 @@ test("German texts keep every placeholder and command of the English text, in or
     eq(commands(text), commands(key), "the commands stay: " .. key)
     eq(text:find("|", 1, true), nil, "no | in a German text: " .. key)
   end
-  eq(n, 16, "every text on screen has its German one (10 in 1.1, 6 more for the lag warning in 1.2)")
+  eq(n, 21, "every text on screen has its German one (10 in 1.1, 6 for the lag warning in 1.2, 5 for the top list in 1.3)")
   eq(commands("/perfmeter lock or unlock fixes it, /perfmeter reset puts it back. Short form: /pm."), "/perfmeter lock, /perfmeter reset, /pm")
 end)
 
@@ -757,4 +757,217 @@ test("German client: the lag warning and its commands in German", function(wow)
   eq(plain(lastChat(wow)), "Perf Meter: Die Lag-Warnung braucht eine Zahl von 100 bis 2000 ms, zum Beispiel /perfmeter lag 300.")
   wow.slash("/pm help")
   eq(plain(wow.chat[#wow.chat - 1]), "Perf Meter: /perfmeter lag 300 warnt dich im Chat ab 300 ms Latenz, /perfmeter lag off schaltet die Warnung aus.")
+end)
+
+-- 1.3: top list in chat --------------------------------------------------------------------------------
+
+-- The chat lines from the last "/pm top" on, without the "Perf Meter: " prefix and colours.
+local function chatFrom(wow, from)
+  local out = {}
+  for i = from, #wow.chat do out[#out + 1] = (plain(wow.chat[i]):gsub("^Perf Meter: ", "")) end
+  return out
+end
+
+test("top command words: default 10, numbers 1 to 30, everything else is bad", function(wow)
+  local ns = boot(wow)
+  eq(ns.ParseTop(""), 10)
+  eq(ns.ParseTop(nil), 10)
+  eq(ns.ParseTop("  5 "), 5)
+  eq(ns.ParseTop("1"), 1)
+  eq(ns.ParseTop("30"), 30)
+  eq(ns.ParseTop("0"), nil)
+  eq(ns.ParseTop("31"), nil)
+  eq(ns.ParseTop("-3"), nil)
+  eq(ns.ParseTop("2.5"), nil)
+  eq(ns.ParseTop("five"), nil)
+  eq(ns.ParseTop("5 6"), nil)
+end)
+
+test("top lines: place, name, memory and share, then the total", function(wow)
+  local ns = boot(wow)
+  local scan = { total = 2048 + 1024 + 1, at = 100,
+    entries = { { name = "Small", kb = 1 }, { name = "Big", kb = 2048 }, { name = "Mid", kb = 1024 } } }
+  local lines = ns.TopLines(scan, 10, 103.4, false)
+  eq(#lines, 5)
+  eq(lines[1], "Addons using the most memory (3 of 3), measured 3 s ago:")
+  eq(lines[2], "1. Big: 2.0 MB (67%)")
+  eq(lines[3], "2. Mid: 1.0 MB (33%)")
+  eq(lines[4], "3. Small: 1 KB (<1%)", "a tiny share is never shown as 0%")
+  eq(lines[5], "All 3 addons together: 3.0 MB.")
+  lines = ns.TopLines(scan, 1, 100, false)
+  eq(#lines, 3)
+  eq(lines[1], "Addons using the most memory (1 of 3), measured 0 s ago:")
+  eq(ns.Share(0, 0), nil)
+  eq(ns.TopLine(1, { name = "Zero", kb = 0 }, 0), "1. Zero: 0 KB", "no share when the total is 0")
+end)
+
+test("top lines: no scan yet, nothing measured, in combat", function(wow)
+  local ns = boot(wow)
+  eq(ns.TopLines(nil, 10, 5, true)[1], "Addon memory is measured outside of combat.")
+  eq(ns.TopLines(nil, 10, 5, false)[1], "No addon memory could be measured.")
+  eq(ns.TopLines({ total = 0, entries = {}, at = 1 }, 10, 5, false)[1], "No addon memory could be measured.")
+  local lines = ns.TopLines({ total = 10, entries = { { name = "A", kb = 10 } }, at = 1 }, 10, 5, true)
+  eq(lines[#lines], "Memory is not measured during combat.", "an old list in combat says why it is not new")
+end)
+
+test("/pm top: the ten heaviest addons in the player's own chat, sorted, with the total", function(wow)
+  local ns = boot(wow)
+  local list = {}
+  for i = 1, 12 do list[i] = { "Addon" .. string.format("%02d", i), i * 1024 } end
+  addons(list)
+  run(wow, 15) -- the next regular scan sees the twelve addons
+  local updates = pc.updates
+  local from = #wow.chat + 1
+  noPublicChat()
+  wow.slash("/pm top")
+  local lines = chatFrom(wow, from)
+  eq(#lines, 12, "header, ten addons, total")
+  eq(lines[1], "Addons using the most memory (10 of 12), measured 0 s ago:")
+  eq(lines[2], "1. Addon12: 12.0 MB (15%)")
+  eq(lines[11], "10. Addon03: 3.0 MB (4%)")
+  eq(lines[12], "All 12 addons together: 78.0 MB.")
+  eq(pc.updates, updates, "a scan of this second is reused, not repeated")
+end)
+
+test("/pm top 3 and /perfmeter top 30: the asked number, never more than there are", function(wow)
+  local ns = boot(wow)
+  local from = #wow.chat + 1
+  wow.slash("/perfmeter TOP 3")
+  local lines = chatFrom(wow, from)
+  eq(#lines, 5)
+  eq(lines[1], "Addons using the most memory (3 of 4), measured 0 s ago:")
+  eq(lines[2], "1. WeakAuras: 80.0 MB (57%)")
+  eq(lines[3], "2. Details: 40.0 MB (29%)")
+  eq(lines[4], "3. BigWigs: 20.0 MB (14%)")
+  from = #wow.chat + 1
+  wow.slash("/pm top 30")
+  lines = chatFrom(wow, from)
+  eq(#lines, 6, "four addons are all there are")
+  eq(lines[5], "4. PerfMeter: 120 KB (<1%)")
+  eq(lines[6], "All 4 addons together: 140.1 MB.")
+end)
+
+test("/pm top with a bad number: a hint, no list, no scan", function(wow)
+  local ns = boot(wow)
+  run(wow, 20)
+  local updates, from = pc.updates, #wow.chat + 1
+  for _, cmd in ipairs({ "/pm top 0", "/pm top 31", "/pm top many" }) do
+    wow.slash(cmd)
+    eq(plain(lastChat(wow)), "Perf Meter: /perfmeter top takes a number from 1 to 30, for example /perfmeter top 5.", cmd)
+  end
+  eq(#wow.chat - from + 1, 3, "one line each")
+  eq(pc.updates, updates)
+end)
+
+test("/pm top: the expensive scan is throttled and never runs in combat", function(wow)
+  local ns = boot(wow)
+  local after = pc.updates
+  run(wow, 3)
+  wow.slash("/pm top")
+  eq(pc.updates, after, "3 s after a scan: the last scan is listed")
+  eq(plain(wow.chat[#wow.chat - 5]), "Perf Meter: Addons using the most memory (4 of 4), measured 3 s ago:")
+  for _ = 1, 20 do wow.slash("/pm top") end
+  eq(pc.updates, after, "typing it often costs nothing")
+  wow.slash("/pm hide")
+  wow.clock = wow.clock + 20
+  wow.slash("/pm top")
+  eq(pc.updates, after + 1, "hidden meter, old scan: the command measures once")
+  eq(ns.IsShown(), false, "and the meter stays hidden")
+  pc.combat = true
+  wow.clock = wow.clock + 60
+  pc.addons[2].kb = 1 -- would change the list if it were measured
+  wow.slash("/pm top")
+  eq(pc.updates, after + 1, "no scan in combat")
+  eq(plain(lastChat(wow)), "Perf Meter: Memory is not measured during combat.")
+  eq(plain(wow.chat[#wow.chat - 5]), "Perf Meter: 1. WeakAuras: 80.0 MB (57%)", "the last list before combat")
+end)
+
+test("/pm top in combat before any scan, and on a client without the memory functions", function(wow)
+  model()
+  addons({ { "Details", 4096 } })
+  pc.combat = true
+  wow.load(ADDON_DIR, ADDON_NAME)
+  wow.fire("PLAYER_LOGIN")
+  wow.slash("/pm top")
+  eq(plain(lastChat(wow)), "Perf Meter: Addon memory is measured outside of combat.")
+  eq(pc.updates, 0)
+  local ns = boot(wow)
+  UpdateAddOnMemoryUsage = nil
+  ns.scan, ns.lastScan = nil, nil
+  wow.slash("/pm top")
+  eq(plain(lastChat(wow)), "Perf Meter: No addon memory could be measured.")
+end)
+
+test("/pm top skips secret names and values like the meter does", function(wow)
+  model()
+  addons({ { "Visible", 2048 }, { "SecretName", 4096 }, { "Hidden", { secret = true } } })
+  local info = C_AddOns.GetAddOnInfo
+  C_AddOns.GetAddOnInfo = function(index)
+    local name, title, notes, ok, reason, security = info(index)
+    if name == "SecretName" then name = { secret = true } end
+    return name, title, notes, ok, reason, security
+  end
+  wow.load(ADDON_DIR, ADDON_NAME)
+  wow.fire("PLAYER_LOGIN")
+  local from = #wow.chat + 1
+  wow.slash("/pm top")
+  local lines = chatFrom(wow, from)
+  eq(lines[1], "Addons using the most memory (1 of 1), measured 0 s ago:")
+  eq(lines[2], "1. Visible: 2.0 MB (100%)")
+end)
+
+test("/pm top before login does nothing", function(wow)
+  model()
+  wow.load(ADDON_DIR, ADDON_NAME)
+  wow.slash("/pm top 5")
+  eq(#wow.chat, 0)
+end)
+
+test("help: the top line comes first, then the lines of 1.2 and 1.0", function(wow)
+  local ns = boot(wow)
+  wow.slash("/pm help")
+  eq(plain(wow.chat[#wow.chat - 2]), "Perf Meter: /perfmeter top lists the 10 addons using the most memory in your chat, /perfmeter top 5 only five.")
+  eq(plain(wow.chat[#wow.chat - 1]), "Perf Meter: /perfmeter lag 300 warns you in chat at 300 ms latency or more, /perfmeter lag off turns the warning off.")
+end)
+
+test("1.2 saved variables: everything kept; the tooltip still lists five addons as before", function(wow)
+  local saved = { point = { "BOTTOMLEFT", "BOTTOMLEFT", 300, 40 }, locked = true, hidden = false, lagLimit = 400, lagOff = true }
+  local ns = boot(wow, saved)
+  local f = PerfMeterFrame
+  eq(f.point[1], "BOTTOMLEFT")
+  eq(PerfMeterDB.locked, true)
+  eq(PerfMeterDB.lagLimit, 400)
+  eq(PerfMeterDB.lagOff, true)
+  wow.slash("/pm top 2")
+  eq(PerfMeterDB.lagLimit, 400, "the top list saves nothing")
+  local keys = {}
+  for k in pairs(PerfMeterDB) do keys[#keys + 1] = k end
+  table.sort(keys)
+  eq(table.concat(keys, ","), "hidden,lagLimit,lagOff,locked,point")
+  local list = {}
+  for i = 1, 8 do list[i] = { "A" .. i, i * 100 } end
+  addons(list)
+  wow.clock = wow.clock + 20
+  run(wow, 1)
+  f.scripts.OnEnter(f)
+  eq(#wow.tooltip.lines, 11, "title, two game lines, gap, total, five of the eight addons, scan time")
+  eq(plain(wow.tooltip.lines[6]), "(800 KB) A8")
+end)
+
+test("German client: the top list and its hints in German", function(wow)
+  local ns = boot(wow, nil, "deDE")
+  local from = #wow.chat + 1
+  wow.slash("/pm top 2")
+  local lines = chatFrom(wow, from)
+  eq(lines[1], "Addons mit dem meisten Speicher (2 von 4), gemessen vor 0 s:")
+  eq(lines[2], "1. WeakAuras: 80.0 MB (57%)")
+  eq(lines[4], "Alle 4 Addons zusammen: 140.1 MB.")
+  wow.slash("/pm top 99")
+  eq(plain(lastChat(wow)), "Perf Meter: /perfmeter top braucht eine Zahl von 1 bis 30, zum Beispiel /perfmeter top 5.")
+  wow.slash("/pm help")
+  eq(plain(wow.chat[#wow.chat - 2]), "Perf Meter: /perfmeter top zeigt dir im Chat die 10 Addons mit dem meisten Speicher, /perfmeter top 5 nur fünf.")
+  UpdateAddOnMemoryUsage = nil
+  ns.scan, ns.lastScan = nil, nil
+  wow.slash("/pm top")
+  eq(plain(lastChat(wow)), "Perf Meter: Der Speicher der Addons konnte nicht gemessen werden.")
 end)

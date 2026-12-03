@@ -264,3 +264,57 @@ function ns.LagStatus(db)
   if db.lagOff then return ns.L["The lag warning is off. /perfmeter lag on turns it back on."] end
   return string.format(ns.L["The lag warning is on, at %d ms or more."], db.lagLimit)
 end
+
+-- 1.3: top list in chat ---------------------------------------------------------------------------------
+-- "/perfmeter top" writes the TOP_DEFAULT addons that use the most memory to the player's own chat,
+-- "/perfmeter top 5" any number from TOP_MIN to TOP_MAX. Each line: place, name, memory and share of the total;
+-- then the total. The list comes from the last memory scan; a new scan runs first only when ns.ShouldScan
+-- allows it (never in combat, at most every SCAN_INTERVAL seconds), so typing the command often costs nothing.
+-- The tooltip keeps its five addons of 1.0.
+
+ns.TOP_DEFAULT = 10
+ns.TOP_MIN, ns.TOP_MAX = 1, 30
+
+-- The words after "/perfmeter top": "" or a number. Returns the count, or nil when it is no number in
+-- TOP_MIN..TOP_MAX.
+function ns.ParseTop(text)
+  text = (type(text) == "string" and text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if text == "" then return ns.TOP_DEFAULT end
+  local value = text:match("^%d+$") and tonumber(text)
+  if not value or value < ns.TOP_MIN or value > ns.TOP_MAX then return nil end
+  return value
+end
+
+-- The share of part in total as text: "56%", "<1%" for a tiny but real share, nil when total is 0.
+function ns.Share(part, total)
+  if total <= 0 then return nil end
+  local pct = part / total * 100
+  if pct > 0 and pct < 0.5 then return "<1%" end
+  return string.format("%d%%", ns.Round(pct))
+end
+
+-- "1. WeakAuras: 80.0 MB (56%)"
+function ns.TopLine(place, entry, total)
+  local share = ns.Share(entry.kb, total)
+  return string.format("%d. %s: %s", place, entry.name, ns.FormatMemory(entry.kb)) .. (share and (" (" .. share .. ")") or "")
+end
+
+-- Every chat line of "/perfmeter top n". scan: { total, entries, at } or nil before the first scan.
+function ns.TopLines(scan, n, now, inCombat)
+  local lines = {}
+  if not scan and inCombat then
+    lines[1] = ns.L["Addon memory is measured outside of combat."]
+    return lines
+  end
+  if not scan or #scan.entries == 0 then
+    lines[1] = ns.L["No addon memory could be measured."]
+    return lines
+  end
+  local top = ns.Top(scan.entries, n)
+  local ago = (now and scan.at) and math.max(0, ns.Round(now - scan.at)) or 0
+  lines[1] = string.format(ns.L["Addons using the most memory (%d of %d), measured %d s ago:"], #top, #scan.entries, ago)
+  for i, e in ipairs(top) do lines[#lines + 1] = ns.TopLine(i, e, scan.total) end
+  lines[#lines + 1] = string.format(ns.L["All %d addons together: %s."], #scan.entries, ns.FormatMemory(scan.total))
+  if inCombat then lines[#lines + 1] = ns.L["Memory is not measured during combat."] end
+  return lines
+end
