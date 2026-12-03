@@ -12,7 +12,8 @@ local _, ns = ...
 -- Numbers keep the decimal point in every language (1.5, 1,250.5): the calculator reads "1,5" as no
 -- number, so the German texts say so.
 -- Slash commands stay English: players type them as they are (/calc, /chatcalc, /calc help,
--- /calc history, /calc clear), and so does the word ans for the last result.
+-- /calc history, /calc clear), and so does the word ans for the last result. 1.3: the words of, stacks
+-- (stack) and in are typed in English as well; the German help says so.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -55,6 +56,29 @@ T.deDE = {
     "Noch keine Ergebnisse. Hier stehen deine letzten %d Ergebnisse, und %s in einer Rechnung ist das letzte davon.",
   ["Your last results, newest at the bottom (%s is the newest):"] = "Deine letzten Ergebnisse, das neueste steht unten (%s ist das neueste):",
   ["History cleared."] = "Verlauf gelöscht.",
+  -- 1.3: percentages and stacks (the words of, stacks and in stay English, like ans)
+  ["/calc 200%s + 15%% adds 15%%, /calc 200%s - 5%% takes 5%% off, /calc 15%% of 2000%s is the share. /calc 5 stacks of 20 counts the items, /calc 437 in stacks of 20 splits them into full stacks and the rest."] =
+    "/calc 200%s + 15%% schlägt 15%% auf, /calc 200%s - 5%% zieht 5%% ab, /calc 15%% of 2000%s ist der Anteil. /calc 5 stacks of 20 zählt die Gegenstände, /calc 437 in stacks of 20 teilt sie in volle Stapel und den Rest. Die Wörter of, stacks und in schreibst du englisch.",
+  ["Put the percentage after the amount, like 200%s + 15%% or 200%s - 5%%."] =
+    "Schreib den Prozentsatz hinter den Betrag, zum Beispiel 200%s + 15%% oder 200%s - 5%%.",
+  ["Percentages work with + - * / and \"of\", like 15%% of 200."] = "Prozente gehen mit + - * / und „of“, zum Beispiel 15%% of 200.",
+  ["Only a plain number can be a percentage, like 15%%."] = "Nur eine einfache Zahl kann ein Prozentsatz sein, zum Beispiel 15%%.",
+  ["\"of\" needs a percentage or stacks in front of it, like 15%% of 2000%s or 5 stacks of 20."] =
+    "Vor „of“ gehört ein Prozentsatz oder stacks, zum Beispiel 15%% of 2000%s oder 5 stacks of 20.",
+  ["Write \"stacks of\" and the size of one stack, like 5 stacks of 20."] =
+    "Schreib „stacks of“ und wie viel in einen Stapel passt, zum Beispiel 5 stacks of 20.",
+  ["Write \"in stacks of\" and the size of one stack, like 437 in stacks of 20."] =
+    "Schreib „in stacks of“ und wie viel in einen Stapel passt, zum Beispiel 437 in stacks of 20.",
+  ["\"in stacks of\" comes once, at the end of the sum, like 437 in stacks of 20."] =
+    "„in stacks of“ steht einmal am Ende der Rechnung, zum Beispiel 437 in stacks of 20.",
+  ["Stacks count whole items, not gold or percentages: write 5 stacks of 20 or 437 in stacks of 20."] =
+    "Stapel zählen ganze Gegenstände, kein Gold und keine Prozente: Schreib 5 stacks of 20 oder 437 in stacks of 20.",
+  ["A stack holds a whole number of items, at least 1, like stacks of 20."] =
+    "In einen Stapel passt eine ganze Zahl von Gegenständen, mindestens 1, zum Beispiel stacks of 20.",
+  ["%s stack"] = "%s Stapel",
+  ["%s stacks"] = "%s Stapel",
+  ["%s and %s (%s items)"] = "%s und %s (%s Stück)",
+  ["%s (%s items)"] = "%s (%s Stück)",
 }
 
 local own = GetLocale and T[GetLocale()]
