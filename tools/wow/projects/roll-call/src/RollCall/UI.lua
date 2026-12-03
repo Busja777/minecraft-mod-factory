@@ -31,7 +31,7 @@ function ns.WindowRows(round)
     local r = rows[i]
     out[i] = {
       rank = r.rank and (r.rank .. ".") or "-",
-      name = r.name,
+      name = r.outside and (GREY .. r.name .. "|r") or r.name, -- 1.3: not in the tie-break
       roll = tostring(r.roll),
       range = (r.odd and ORANGE or GREY) .. ns.RangeText(r) .. "|r",
       mark = r.tie and (YELLOW .. L["tie"] .. "|r") or "",
@@ -48,6 +48,8 @@ function ns.Notes(round)
   local notes = {}
   if not round then return notes end
   if round.unreadable > 0 then notes[#notes + 1] = RED .. L["Some lines could not be read here, rolls may be missing."] .. "|r" end
+  local tieNote = ns.TieBreakNote(round)
+  if tieNote then notes[#notes + 1] = YELLOW .. tieNote .. "|r" end
   local rangeNote = ns.RangeNote(round)
   if rangeNote then notes[#notes + 1] = ORANGE .. rangeNote .. "|r" end
   if round.repeats > 0 then notes[#notes + 1] = GREY .. string.format(L["Only the first roll counts: %d more ignored."], round.repeats) .. "|r" end
@@ -152,6 +154,7 @@ function ns.ShowWindow()
 end
 
 local function help()
+  ns.Print(L["After a tie, /rollcall tiebreak 20 lets only the tied players roll again for 20 seconds."])
   ns.Print(L["/rollcall start 30 1-100 counts only rolls of 1-100, /rollcall range 1-100 keeps that for every roll call, /rollcall range off counts every range again."])
   ns.Print(L["/rollcall start 30 collects rolls for 30 seconds (5 to 120), /rollcall stop ends it early, /rollcall shows the last result."])
 end
@@ -210,6 +213,37 @@ SlashCmdList.ROLLCALL = function(msg)
       else
         ns.db.range = { low = low, high = high }
         ns.Print(string.format(L["From the next roll call on, only rolls of %s count (%s). /rollcall range off counts every range again."], ns.RangeText(ns.db.range), ns.RollCommand(low, high)))
+      end
+    end
+  elseif cmd == "tiebreak" then
+    -- 1.3: a new roll call in which only the players tied for first place of the last one can win
+    local seconds, changed, low, high = ns.StartArgs(rest)
+    local tied = not ns.Running() and ns.TieNames(ns.round)
+    if not seconds and changed == "range" then
+      ns.Print(L["The range must look like 1-100: whole numbers from 0 to 1000000, the first lower than the second."])
+    elseif not seconds then
+      help()
+    elseif ns.Running() then
+      ns.Print(L["A roll call is already running. /rollcall stop ends it."])
+      ns.ShowWindow()
+    elseif not ns.round then
+      ns.Print(L["No roll call yet. Type /rollcall start to begin one."])
+    elseif not tied then
+      ns.Print(L["The last roll call did not end in a tie, there is nothing to break."])
+    else
+      -- the range: the one typed, else the one of the tied roll call, else the kept one (as /rollcall start)
+      local last, range = ns.round, ns.db.range
+      if not low and last.strict then low, high = last.low, last.high end
+      if not low and range then low, high = range.low, range.high end
+      ns.Start(seconds, low, high, tied)
+      local names = table.concat(tied, ", ")
+      if changed then
+        ns.Print(string.format(L["Tie-break started for %d seconds (between 5 and 120). Only %s can win."], seconds, names))
+      else
+        ns.Print(string.format(L["Tie-break started for %d seconds. Only %s can win."], seconds, names))
+      end
+      if low then
+        ns.Print(string.format(L["Only rolls of %s count in this roll call (%s)."], ns.RangeText(ns.round), ns.RollCommand(low, high)))
       end
     end
   elseif cmd == "stop" then

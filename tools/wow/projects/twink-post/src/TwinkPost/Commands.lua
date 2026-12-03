@@ -2,7 +2,8 @@ local _, ns = ...
 local L = ns.L
 
 -- /twinkpost lists the characters Twink Post knows, /twinkpost forget removes one,
--- /twinkpost fav and unfav mark and unmark favourites (since 1.2).
+-- /twinkpost fav and unfav mark and unmark favourites (since 1.2), /twinkpost recent lists or clears
+-- the characters mailed last (since 1.3).
 
 function ns.Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cffffd100" .. L["Twink Post"] .. ":|r " .. msg)
@@ -30,6 +31,7 @@ local function list()
     if entry.key == ns.me then text = text .. " " .. L["(this character)"] end
     line(text)
   end
+  ns.Print(L["/twinkpost recent lists the characters you mailed last, /twinkpost recent clear clears the list. They come right after the favourites in the menu at the mailbox."])
   ns.Print(L["/twinkpost fav Name marks or unmarks a favourite, /twinkpost unfav Name unmarks one. Favourites come first in the menu at the mailbox."])
 end
 
@@ -41,12 +43,19 @@ function ns.PrintCandidates()
     ns.Print(L["No other character known here yet. Log in once with each of your characters."])
     return
   end
-  for _, entry in ipairs(candidates) do line(ns.Label(entry, me.realmKey, me.faction)) end
+  local favs, recent, rest = ns.ArrangeMenu(candidates, ns.db.recent)
+  for _, entry in ipairs(favs) do line(ns.Label(entry, me.realmKey, me.faction)) end
+  if #recent > 0 then
+    line("|cffffd100" .. L["Recent"] .. "|r")
+    for _, entry in ipairs(recent) do line(ns.Label(entry, me.realmKey, me.faction)) end
+  end
+  for _, entry in ipairs(rest) do line(ns.Label(entry, me.realmKey, me.faction)) end
 end
 
 local function forget(wanted)
   local result, key = ns.Forget(ns.db.chars, wanted, ns.me)
   if result == "forgotten" then
+    ns.db.recent = ns.CleanRecent(ns.db.recent, ns.db.chars)
     ns.Print(string.format(L["%s forgotten."], key))
   elseif result == "self" then
     ns.Print(L["You cannot forget the character you are playing."])
@@ -84,6 +93,21 @@ local function favorite(wanted, on)
   end
 end
 
+-- Without a word the characters mailed last, most recent first; "clear" empties the list.
+local function recent(word)
+  word = word:lower()
+  if word == "clear" then
+    ns.db.recent = {}
+    ns.Print(L["The list of recent recipients is cleared."])
+  elseif word ~= "" then
+    help()
+  elseif #ns.db.recent == 0 then
+    ns.Print(L["You have not mailed any of your characters yet."])
+  else
+    ns.Print(string.format(L["Recently mailed: %s"], table.concat(ns.db.recent, ", ")))
+  end
+end
+
 local FAV = { fav = true, favorite = true, favourite = true }
 
 SLASH_TWINKPOST1 = "/twinkpost"
@@ -102,6 +126,8 @@ SlashCmdList.TWINKPOST = function(msg)
     favorite(rest, nil)
   elseif cmd == "unfav" and rest ~= "" then
     favorite(rest, false)
+  elseif cmd == "recent" then
+    recent(rest)
   else
     help()
   end

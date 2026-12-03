@@ -81,6 +81,7 @@ function ns.PrepareDB(db)
       if c.favorite ~= true then c.favorite = nil end -- since 1.2; 1.1 data has none
     end
   end
+  db.recent = ns.CleanRecent(db.recent, db.chars) -- since 1.3; 1.2 data has none
   return db
 end
 
@@ -248,4 +249,81 @@ function ns.Favorites(chars)
   end
   table.sort(list)
   return list
+end
+
+-- Recently mailed (since 1.3): the keys of the own characters the player sent mail to, most recent
+-- first, in db.recent. Shared by the whole account. Only the player's own characters are kept: the
+-- menu can only offer characters it knows (realm, faction, class), and names of other players are
+-- not stored.
+ns.RECENT_KEEP = 10 -- saved
+ns.RECENT_SHOW = 5  -- shown in the menu
+
+-- A clean list: only keys of saved characters, each once, at most RECENT_KEEP, order kept.
+function ns.CleanRecent(recent, chars)
+  local list, seen = {}, {}
+  if type(recent) ~= "table" or type(chars) ~= "table" then return list end
+  for _, key in ipairs(recent) do
+    if type(key) == "string" and not seen[key] and type(chars[key]) == "table" then
+      seen[key] = true
+      list[#list + 1] = key
+      if #list >= ns.RECENT_KEEP then break end
+    end
+  end
+  return list
+end
+
+-- The saved character a recipient box text means, as the game reads it when sending: "Name" is on
+-- the sender's realm, "Name-Realm" on that realm (with or without spaces). Case does not matter.
+-- Returns the key, or nil when it is none of the player's characters.
+function ns.ResolveRecipient(chars, text, myRealmKey)
+  text = ns.PlainText(text)
+  if not text or type(chars) ~= "table" then return nil end
+  text = text:gsub("^%s+", ""):gsub("%s+$", "")
+  local name, realm = text:match("^([^%-]+)%-(.+)$")
+  if not name then name, realm = text, myRealmKey end
+  local realmKey = ns.RealmKey(realm)
+  if name == "" or not realmKey then return nil end
+  name, realmKey = name:lower(), realmKey:lower()
+  local found
+  for key, c in pairs(chars) do
+    if type(c) == "table" and type(c.name) == "string" and type(c.realmKey) == "string"
+      and c.name:lower() == name and c.realmKey:lower() == realmKey then
+      if not found or key < found then found = key end
+    end
+  end
+  return found
+end
+
+-- Puts a key at the front of the list (moved up when it is already in it), at most RECENT_KEEP.
+function ns.NoteRecent(recent, key)
+  if type(recent) ~= "table" or type(key) ~= "string" then return recent end
+  for i = #recent, 1, -1 do
+    if recent[i] == key then table.remove(recent, i) end
+  end
+  table.insert(recent, 1, key)
+  while #recent > ns.RECENT_KEEP do table.remove(recent) end
+  return recent
+end
+
+-- Splits the menu list into favourites, recently mailed (at most `show`, most recent first, not the
+-- favourites again) and the rest in the usual order. Every candidate appears exactly once.
+function ns.ArrangeMenu(candidates, recent, show)
+  local favs, recentList, rest = {}, {}, {}
+  local byKey = {}
+  for _, entry in ipairs(candidates or {}) do
+    if entry.favorite then favs[#favs + 1] = entry else byKey[entry.key] = entry end
+  end
+  local taken = {}
+  for _, key in ipairs(type(recent) == "table" and recent or {}) do
+    if #recentList >= (show or ns.RECENT_SHOW) then break end
+    local entry = byKey[key]
+    if entry and not taken[key] then
+      taken[key] = true
+      recentList[#recentList + 1] = entry
+    end
+  end
+  for _, entry in ipairs(candidates or {}) do
+    if not entry.favorite and not taken[entry.key] then rest[#rest + 1] = entry end
+  end
+  return favs, recentList, rest
 end

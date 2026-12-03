@@ -2,7 +2,7 @@ local _, ns = ...
 local L = ns.L
 
 -- /gt prints the session, reset starts a new one, hide and show switch the small display,
--- goal and goals set, list and remove goals.
+-- goal and goals set, list and remove goals, price and prices (1.3) set, list and remove own prices.
 
 local function goalsLine()
   local goals = ns.db and ns.db.goals or {}
@@ -22,6 +22,8 @@ function ns.Report(now)
     for i, item in ipairs(top) do parts[i] = ns.ItemText(item) end
     ns.Print(L["Most gathered:"] .. " " .. table.concat(parts, ", "))
   end
+  local value = ns.ValueLine(ns.Value(), ns.Elapsed(s, now))
+  if value then ns.Print(value) end
   local line = goalsLine()
   if line then ns.Print(line) end
 end
@@ -84,6 +86,60 @@ local function goalCommand(rest)
   ns.Refresh()
 end
 
+-- 1.3: own prices ---------------------------------------------------------------------------------
+
+local function priceHelp()
+  ns.Print(L["/gt price [item] 12g 50s sets your own price for one, /gt price [item] off removes it, /gt prices lists them, /gt prices clear removes all."])
+end
+
+local function listPrices()
+  local list = ns.PriceList(ns.db.prices)
+  if #list == 0 then
+    ns.Print(L["No own prices yet. Gather Tally uses vendor prices: what a merchant pays, not the auction house."])
+    return
+  end
+  ns.Print(L["Your prices (for one, they replace the vendor price):"])
+  for _, p in ipairs(list) do
+    ns.Print(string.format(L["%s: %s"], p.link or p.name, ns.Money(p.copper)))
+  end
+end
+
+local function priceCommand(rest)
+  local prices = ns.db.prices
+  local text, copper = ns.ParsePrice(rest)
+  if not text then return priceHelp() end
+  if not copper then
+    ns.Print(L["The price is gold, silver and copper, for example 12g 50s or 75s, or off."])
+    return
+  end
+  local itemID, name, link = ns.ResolveItem(text, ns.session, ns.db.goals, prices)
+  if not itemID then
+    ns.Print(L["Gather Tally does not know this item. Shift-click it into chat, or gather it once first."])
+    return
+  end
+  if copper == 0 then
+    local p = ns.RemovePrice(prices, itemID)
+    if p then
+      ns.Print(string.format(L["Your price for %s is removed, the vendor price counts again."], p.link or p.name))
+    else
+      ns.Print(L["You have no own price for this item."])
+    end
+    return
+  end
+  local old = prices[itemID]
+  local item = ns.session.items[itemID]
+  local kind = (old and old.kind) or (item and item.kind) or ns.ItemKind(itemID)
+  if not kind then
+    ns.Print(L["Only herbs and ores can have a price: Gather Tally counts nothing else."])
+    return
+  end
+  name = name or (item and item.name) or ns.ItemName(itemID)
+  link = link or (item and item.link)
+  local p = ns.SetPrice(prices, itemID, kind, name, link, copper)
+  ns.Print(string.format(L["Your price for %s: %s for one. It replaces the vendor price, on all your characters."],
+    p.link or p.name, ns.Money(copper)))
+end
+
 SLASH_GATHERTALLY1 = "/gathertally"
 SLASH_GATHERTALLY2 = "/gt"
 SlashCmdList.GATHERTALLY = function(msg)
@@ -94,7 +150,7 @@ SlashCmdList.GATHERTALLY = function(msg)
   local cmd = msg:lower()
   if cmd == "" then
     ns.Report()
-    ns.Print(L["/gt reset starts a new session, /gt hide and /gt show hide or show the display, /gt goal sets a goal."])
+    ns.Print(L["/gt reset starts a new session, /gt hide and /gt show hide or show the display, /gt goal sets a goal, /gt price sets your own price."])
   elseif cmd == "reset" then
     ns.Reset()
     ns.Print(L["New session started."])
@@ -116,7 +172,16 @@ SlashCmdList.GATHERTALLY = function(msg)
     ns.Print(string.format(L["All goals removed (%d)."], n))
   elseif word == "goal" then
     goalCommand(rest)
+  elseif cmd == "prices" or cmd == "price" then
+    listPrices()
+    if cmd == "price" then priceHelp() end
+  elseif cmd == "prices clear" then
+    local n = #ns.PriceList(ns.db.prices)
+    ns.db.prices = {}
+    ns.Print(string.format(L["All own prices removed (%d)."], n))
+  elseif word == "price" then
+    priceCommand(rest)
   else
-    ns.Print(L["/gt shows this session, /gt reset starts a new one, /gt hide and /gt show hide or show the display, /gt goal sets a goal."])
+    ns.Print(L["/gt shows this session, /gt reset starts a new one, /gt hide and /gt show hide or show the display, /gt goal sets a goal, /gt price sets your own price."])
   end
 end

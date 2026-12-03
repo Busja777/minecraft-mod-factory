@@ -242,3 +242,133 @@ function ns.MigrateNotes(chars)
     end
   end
 end
+
+-- 1.3: statistics per character -------------------------------------------------------------------
+-- Only what the diary already holds (zone, level, time of each death); nothing new is read or saved.
+-- /dd already lists all top zones and level brackets, so /dd stats picks the highlights instead:
+-- recent deaths, the most deadly zone and level bracket with their share, and the time span.
+
+ns.RECENT_DAYS = 7   -- "deaths in the last 7 days"
+ns.DAY = 86400       -- seconds per day
+ns.STATS_CHARS = 20  -- characters listed by /dd stats all, the rest are counted in one line
+
+-- The current time from the game; nil when it is missing or secret.
+function ns.CleanTime(value)
+  if value == nil or ns.IsSecret(value) or type(value) ~= "number" or value ~= value then return nil end
+  return value
+end
+
+-- Deaths in the last `days` days before `now`. Deaths without a time do not count; nil when `now`
+-- is not known.
+function ns.RecentCount(list, now, days)
+  now = ns.CleanTime(now)
+  if not now then return nil end
+  local from = now - (days or ns.RECENT_DAYS) * ns.DAY
+  local n = 0
+  for _, e in ipairs(list) do
+    if type(e) == "table" and type(e.t) == "number" and e.t > from then n = n + 1 end
+  end
+  return n
+end
+
+-- The level bracket with the most deaths, the lower one on a tie; nil when no death has a level.
+function ns.TopBracket(list)
+  local rows = ns.ByBracket(list)
+  local best = nil
+  for _, row in ipairs(rows) do
+    if not best or row.count > best.count then best = row end
+  end
+  return best
+end
+
+-- The oldest and newest time in the list (deaths without a time are skipped).
+function ns.TimeSpan(list)
+  local first, last = nil, nil
+  for _, e in ipairs(list) do
+    if type(e) == "table" and type(e.t) == "number" then
+      if not first or e.t < first then first = e.t end
+      if not last or e.t > last then last = e.t end
+    end
+  end
+  return first, last
+end
+
+-- Rounded share in percent.
+function ns.Percent(part, total)
+  if not total or total <= 0 then return 0 end
+  return math.floor(part * 100 / total + 0.5)
+end
+
+-- The lines of /dd stats for one character's deaths.
+function ns.StatsLines(list, now)
+  if #list == 0 then return { L["No deaths noted for this character yet."] } end
+  local total = #list
+  local lines = {}
+  local recent = ns.RecentCount(list, now)
+  if recent then
+    lines[1] = string.format(L["Deaths of this character: %d, %d of them in the last 7 days."], total, recent)
+  else
+    lines[1] = string.format(L["Deaths noted for this character: %d."], total)
+  end
+  local zone = ns.ByZone(list)[1]
+  lines[#lines + 1] = string.format(L["Most deadly zone: %s, %d of %d deaths (%d%%)."], zone.name, zone.count, total,
+    ns.Percent(zone.count, total))
+  local bracket = ns.TopBracket(list)
+  if bracket then
+    lines[#lines + 1] = string.format(L["Most deadly levels: %d-%d, %d of %d deaths (%d%%)."], bracket.from, bracket.to,
+      bracket.count, total, ns.Percent(bracket.count, total))
+  end
+  local first, last = ns.TimeSpan(list)
+  if first then
+    lines[#lines + 1] = string.format(L["Noted from %s to %s."], ns.WhenText(first), ns.WhenText(last))
+  end
+  return lines
+end
+
+-- One row per character of the account: key, deaths, recent deaths, most deadly zone. Most deaths
+-- first, then by name. Entries that are not a diary (edited by hand) are skipped.
+function ns.AccountRows(chars, now)
+  local rows = {}
+  for key, char in pairs(chars or {}) do
+    if type(key) == "string" and type(char) == "table" and type(char.deaths) == "table" then
+      local list = char.deaths
+      rows[#rows + 1] = { key = key, count = #list, recent = ns.RecentCount(list, now), zone = ns.ByZone(list)[1] }
+    end
+  end
+  table.sort(rows, function(a, b)
+    if a.count ~= b.count then return a.count > b.count end
+    return a.key < b.key
+  end)
+  return rows
+end
+
+function ns.AccountRowText(row)
+  if row.count == 0 then return string.format(L["%s: no deaths noted."], row.key) end
+  if row.recent then
+    return string.format(L["%s: %d deaths, %d in the last 7 days, most deadly zone %s (%d)."], row.key, row.count,
+      row.recent, row.zone.name, row.zone.count)
+  end
+  return string.format(L["%s: %d deaths, most deadly zone %s (%d)."], row.key, row.count, row.zone.name, row.zone.count)
+end
+
+-- The lines of /dd stats all.
+function ns.AccountLines(chars, now)
+  local rows = ns.AccountRows(chars, now)
+  local total, recent = 0, 0
+  for _, row in ipairs(rows) do
+    total = total + row.count
+    recent = recent + (row.recent or 0)
+  end
+  if total == 0 then return { L["No deaths noted on this account yet."] } end
+  local lines = {}
+  if ns.CleanTime(now) then
+    lines[1] = string.format(L["All characters: %d deaths, %d of them in the last 7 days."], total, recent)
+  else
+    lines[1] = string.format(L["All characters: %d deaths."], total)
+  end
+  for i = 1, math.min(#rows, ns.STATS_CHARS) do lines[#lines + 1] = ns.AccountRowText(rows[i]) end
+  if #rows > ns.STATS_CHARS then
+    lines[#lines + 1] = string.format(L["%d more characters."], #rows - ns.STATS_CHARS)
+  end
+  return lines
+end

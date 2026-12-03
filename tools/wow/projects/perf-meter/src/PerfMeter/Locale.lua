@@ -18,6 +18,7 @@ local _, ns = ...
 -- /perfmeter unlock, /perfmeter reset, /perfmeter lag 300, /perfmeter lag off, /pm).
 -- 1.2: "Lag" stays as it is (German players say Lag), Latenz as the German client names latency,
 -- Grenze for the player's limit.
+-- 1.3: the top list says Speicher like the tooltip lines of 1.1; "top" stays English as a command word.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -47,6 +48,15 @@ T.deDE = {
     "Die Lag-Warnung braucht eine Zahl von %d bis %d ms, zum Beispiel /perfmeter lag 300.",
   ["/perfmeter lag 300 warns you in chat at 300 ms latency or more, /perfmeter lag off turns the warning off."] =
     "/perfmeter lag 300 warnt dich im Chat ab 300 ms Latenz, /perfmeter lag off schaltet die Warnung aus.",
+  -- 1.3: top list in chat
+  ["Addons using the most memory (%d of %d), measured %d s ago:"] =
+    "Addons mit dem meisten Speicher (%d von %d), gemessen vor %d s:",
+  ["All %d addons together: %s."] = "Alle %d Addons zusammen: %s.",
+  ["No addon memory could be measured."] = "Der Speicher der Addons konnte nicht gemessen werden.",
+  ["/perfmeter top takes a number from %d to %d, for example /perfmeter top 5."] =
+    "/perfmeter top braucht eine Zahl von %d bis %d, zum Beispiel /perfmeter top 5.",
+  ["/perfmeter top lists the 10 addons using the most memory in your chat, /perfmeter top 5 only five."] =
+    "/perfmeter top zeigt dir im Chat die 10 Addons mit dem meisten Speicher, /perfmeter top 5 nur fünf.",
 }
 
 local own = GetLocale and T[GetLocale()]

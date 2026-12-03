@@ -28,6 +28,7 @@ local function world(wow, opts)
       CreateContextMenu = function(owner, generator)
         local root = { owner = owner, items = {} }
         function root:CreateTitle(text) self.items[#self.items + 1] = { title = text } end
+        function root:CreateDivider() self.items[#self.items + 1] = { divider = true } end
         function root:CreateButton(text, callback)
           local item = { text = text, callback = callback, enabled = true }
           function item:SetEnabled(v) self.enabled = v end
@@ -393,7 +394,7 @@ local function commands(text)
   for cmd, rest in text:gmatch("(/t%a*)([^,%.%(%)]*)") do
     if cmd == "/twinkpost" or cmd == "/tp" then
       local word = rest:match("^ (%a+)")
-      local known = word == "forget" or word == "list" or word == "fav" or word == "unfav"
+      local known = word == "forget" or word == "list" or word == "fav" or word == "unfav" or word == "recent"
       out[#out + 1] = known and (cmd .. " " .. word) or cmd
     end
   end
@@ -466,7 +467,7 @@ test("German texts keep every placeholder and command of the English text, in or
     eq(commands(text), commands(key), "the commands stay: " .. key)
     eq(text:find("|", 1, true), nil, "no | in a German text: " .. key)
   end
-  eq(n, 18, "every text on screen has its German one")
+  eq(n, 24, "every text on screen has its German one")
   eq(commands("/twinkpost lists, /twinkpost forget Name removes, /tp list."), "/twinkpost, /twinkpost forget, /tp list")
 end)
 
@@ -701,4 +702,236 @@ test("German client: favourites in German, names and commands unchanged", functi
   wow.slash("/twinkpost")
   eq(wow.chat[#wow.chat - 1], PREFIX .. "/twinkpost fav Name markiert einen Favoriten oder nimmt die Markierung zurück, /twinkpost unfav Name nimmt sie zurück. Favoriten stehen am Briefkasten ganz oben in der Auswahl.")
   eq(#w.sent, 0)
+end)
+
+-- 1.3: recently mailed ----------------------------------------------------------------------------------
+
+-- The game's Send button: SendMail with the text of the recipient box, then the server's answer.
+local function send(wow, recipient, ok)
+  SendMail(recipient, "Subject", "Body")
+  wow.fire(ok == false and "MAIL_FAILED" or "MAIL_SEND_SUCCESS")
+end
+
+-- The texts of a menu's items: buttons as they are, titles as [title], dividers as "--".
+local function menuTexts(root)
+  local out = {}
+  for i = 2, #root.items do
+    local item = root.items[i]
+    out[#out + 1] = item.title and ("[" .. item.title .. "]") or item.divider and "--" or item.text
+  end
+  return out
+end
+
+test("core: a recipient is resolved to one of the own characters as the game reads it", function(wow)
+  local ns = boot(wow)
+  local chars = account().chars
+  eq(ns.ResolveRecipient(chars, "Brakk", "Silvermoon"), "Brakk-Silvermoon", "a name alone is on the sender's realm")
+  eq(ns.ResolveRecipient(chars, "  bRAKK ", "silvermoon"), "Brakk-Silvermoon", "case and spaces do not matter")
+  eq(ns.ResolveRecipient(chars, "Ash-ArgentDawn", "Silvermoon"), "Ash-Argent Dawn")
+  eq(ns.ResolveRecipient(chars, "ash-Argent Dawn", "Silvermoon"), "Ash-Argent Dawn", "the realm with a space")
+  eq(ns.ResolveRecipient(chars, "Brakk", "ArgentDawn"), nil, "Brakk on Argent Dawn is somebody else")
+  eq(ns.ResolveRecipient(chars, "Brakk-Silvermoon", "ArgentDawn"), "Brakk-Silvermoon")
+  eq(ns.ResolveRecipient(chars, "Stranger", "Silvermoon"), nil, "another player is not kept")
+  eq(ns.ResolveRecipient(chars, "", "Silvermoon"), nil)
+  eq(ns.ResolveRecipient(chars, "-Silvermoon", "Silvermoon"), nil)
+  eq(ns.ResolveRecipient(chars, { secret = true }, "Silvermoon"), nil, "a secret text")
+  eq(ns.ResolveRecipient(nil, "Brakk", "Silvermoon"), nil)
+end)
+
+test("core: the recent list keeps the newest first, each once, at most ten", function(wow)
+  local ns = boot(wow)
+  local recent = {}
+  ns.NoteRecent(recent, "A")
+  ns.NoteRecent(recent, "B")
+  ns.NoteRecent(recent, "A")
+  eq(table.concat(recent, ","), "A,B", "mailing again moves it up")
+  for i = 1, 12 do ns.NoteRecent(recent, "K" .. i) end
+  eq(#recent, 10)
+  eq(recent[1], "K12")
+  eq(recent[10], "K3")
+  eq(ns.NoteRecent(nil, "A"), nil)
+  local chars = account().chars
+  eq(table.concat(ns.CleanRecent({ "Grok-Silvermoon", "Gone-Nowhere", 5, "Grok-Silvermoon", "Lumi-Silvermoon" }, chars), ","),
+    "Grok-Silvermoon,Lumi-Silvermoon", "unknown, broken and double keys are dropped")
+  eq(#ns.CleanRecent("nonsense", chars), 0)
+end)
+
+test("core: the menu order is favourites, recent, the rest, each character once", function(wow)
+  local ns = boot(wow)
+  local chars = account().chars
+  chars["Grok-Silvermoon"].favorite = true
+  local list = ns.Candidates(chars, "Yubi-Silvermoon", "Silvermoon", { "ArgentDawn" }, "Alliance")
+  local favs, recent, rest = ns.ArrangeMenu(list, { "Lumi-Silvermoon", "Far-Kazzak", "Grok-Silvermoon", "Ash-Argent Dawn" })
+  eq(names(favs), "Grok")
+  eq(names(recent), "Lumi,Ash-ArgentDawn", "Kazzak cannot get mail from here, Grok is a favourite already")
+  eq(names(rest), "Brakk")
+  local _, few = ns.ArrangeMenu(list, { "Lumi-Silvermoon", "Ash-Argent Dawn", "Brakk-Silvermoon" }, 2)
+  eq(names(few), "Lumi,Ash-ArgentDawn", "only the newest few")
+  local f2, r2, rest2 = ns.ArrangeMenu(list, nil)
+  eq(#f2 .. #r2 .. #rest2, "103", "without a recent list as in 1.2")
+end)
+
+test("a sent letter puts the character under Recent, a click only fills the box", function(wow)
+  local ns, w = boot(wow, { saved = account(), realms = { "ArgentDawn" } })
+  eq(names(ns.CurrentCandidates()), "Ash-ArgentDawn,Brakk,Lumi,Grok")
+  send(wow, "Lumi")
+  send(wow, "Ash-ArgentDawn")
+  eq(table.concat(TwinkPostDB.recent, ","), "Ash-Argent Dawn,Lumi-Silvermoon")
+  ns.button:Click()
+  local root = w.menus[#w.menus]
+  eq(table.concat(menuTexts(root), " / "),
+    "[Recent] / |cff3fc7ebAsh|r  |cff9d9d9dLevel 45, Argent Dawn|r / Lumi  |cff9d9d9dLevel 12|r / -- / |cffc69b6dBrakk|r  |cff9d9d9dLevel 70|r / Grok  |cff9d9d9dLevel 80, Horde|r")
+  root.items[3].callback()
+  eq(SendMailNameEditBox:GetText(), "Ash-ArgentDawn")
+  eq(#w.sent, 2, "only the two letters the player sent")
+end)
+
+test("a failed letter, a stranger and the player himself are not noted", function(wow)
+  local ns, w = boot(wow, { saved = account() })
+  send(wow, "Lumi", false)
+  eq(#TwinkPostDB.recent, 0, "MAIL_FAILED drops it")
+  wow.fire("MAIL_SEND_SUCCESS")
+  eq(#TwinkPostDB.recent, 0, "a success without a send notes nothing")
+  send(wow, "Stranger")
+  send(wow, "Yubi")
+  send(wow, { secret = true })
+  eq(#TwinkPostDB.recent, 0)
+  send(wow, "grok")
+  eq(TwinkPostDB.recent[1], "Grok-Silvermoon", "the key as the game wrote it")
+  ns.button:Click()
+  eq(w.menus[#w.menus].items[2].title, "Recent")
+end)
+
+test("favourites stay on top, Recent follows, and without others no divider", function(wow)
+  local ns, w = boot(wow, { saved = account() })
+  wow.slash("/tp fav Grok")
+  send(wow, "Grok")
+  send(wow, "Brakk")
+  send(wow, "Lumi")
+  ns.button:Click()
+  eq(table.concat(menuTexts(w.menus[#w.menus]), " / "),
+    STAR .. "Grok  |cff9d9d9dLevel 80, Horde|r / [Recent] / Lumi  |cff9d9d9dLevel 12|r / |cffc69b6dBrakk|r  |cff9d9d9dLevel 70|r",
+    "the favourite is not listed twice, most recent first")
+end)
+
+test("only the five most recent show in the menu, ten are kept", function(wow)
+  local saved = account()
+  for i = 1, 9 do saved.chars["Alt" .. i .. "-Silvermoon"] = char("Alt" .. i, "Silvermoon", "MAGE", 10 + i, "Alliance") end
+  local ns, w = boot(wow, { saved = saved })
+  for i = 1, 9 do send(wow, "Alt" .. i) end
+  send(wow, "Brakk")
+  send(wow, "Lumi")
+  eq(#TwinkPostDB.recent, 10)
+  eq(TwinkPostDB.recent[10], "Alt2-Silvermoon", "Alt1 dropped out")
+  ns.button:Click()
+  local texts = menuTexts(w.menus[#w.menus])
+  eq(texts[1], "[Recent]")
+  eq(texts[2], "Lumi  |cff9d9d9dLevel 12|r")
+  eq(texts[6], "|cff3fc7ebAlt7|r  |cff9d9d9dLevel 17|r")
+  eq(texts[7], "--")
+  eq(#texts, 7 + 7, "the other characters follow, each once")
+end)
+
+test("/tp recent lists and clears, forget removes from it", function(wow)
+  boot(wow, { saved = account() })
+  wow.slash("/tp recent")
+  eq(wow.chat[1], PREFIX .. "You have not mailed any of your characters yet.")
+  send(wow, "Lumi")
+  send(wow, "Grok")
+  wow.slash("/twinkpost recent")
+  eq(wow.chat[2], PREFIX .. "Recently mailed: Grok-Silvermoon, Lumi-Silvermoon")
+  wow.slash("/tp forget Grok")
+  wow.slash("/tp RECENT")
+  eq(wow.chat[4], PREFIX .. "Recently mailed: Lumi-Silvermoon")
+  wow.slash("/tp recent clear")
+  eq(wow.chat[5], PREFIX .. "The list of recent recipients is cleared.")
+  eq(#TwinkPostDB.recent, 0)
+  wow.slash("/tp recent")
+  eq(wow.chat[6], PREFIX .. "You have not mailed any of your characters yet.")
+  wow.slash("/tp recent nonsense")
+  eq(wow.chat[7]:find("/twinkpost lists", 1, true) ~= nil, true, "an unknown word shows the help")
+  wow.chat = {}
+  wow.slash("/twinkpost")
+  eq(wow.chat[#wow.chat - 2], PREFIX .. "/twinkpost recent lists the characters you mailed last, /twinkpost recent clear clears the list. They come right after the favourites in the menu at the mailbox.")
+end)
+
+test("the recent list is saved per account and survives a relog", function(wow)
+  local ns = boot(wow, { saved = account() })
+  send(wow, "Brakk")
+  send(wow, "Lumi")
+  local saved = copy(TwinkPostDB)
+  TwinkPostDB = nil
+  ns = boot(wow, { saved = saved, player = "Brakk", class = "WARRIOR" })
+  eq(table.concat(TwinkPostDB.recent, ","), "Lumi-Silvermoon,Brakk-Silvermoon", "kept through PrepareDB")
+  local _, recent = ns.ArrangeMenu(ns.CurrentCandidates(), TwinkPostDB.recent)
+  eq(names(recent), "Lumi", "Brakk does not mail himself")
+  send(wow, "Yubi")
+  eq(TwinkPostDB.recent[1], "Yubi-Silvermoon")
+end)
+
+test("1.2 saved data: no recent list, favourites and characters kept, broken lists cleaned", function(wow)
+  local saved = account()
+  saved.chars["Grok-Silvermoon"].favorite = true
+  local ns, w = boot(wow, { saved = saved })
+  eq(type(TwinkPostDB.recent), "table")
+  eq(#TwinkPostDB.recent, 0)
+  eq(TwinkPostDB.version, 1)
+  eq(TwinkPostDB.chars["Grok-Silvermoon"].favorite, true)
+  ns.button:Click()
+  eq(#w.lastMenu(), 3, "the 1.2 menu: no Recent title, no divider")
+  local db = ns.PrepareDB({ version = 1, chars = account().chars, recent = "broken" })
+  eq(#db.recent, 0)
+  db = ns.PrepareDB({ version = 1, chars = account().chars, recent = { "Lumi-Silvermoon", "Gone-Silvermoon" } })
+  eq(table.concat(db.recent, ","), "Lumi-Silvermoon")
+end)
+
+test("without the game's menu system the chat list shows Recent too", function(wow)
+  local ns = boot(wow, { saved = account(), menu = false })
+  send(wow, "Grok")
+  wow.chat = {}
+  ns.OpenMenu(ns.button)
+  eq(#wow.chat, 4)
+  eq(wow.chat[1], "  |cffffd100Recent|r")
+  eq(wow.chat[2], "  Grok  |cff9d9d9dLevel 80, Horde|r")
+  eq(wow.chat[3], "  |cffc69b6dBrakk|r  |cff9d9d9dLevel 70|r")
+end)
+
+test("the sending hook leaves SendMail to the game and works without it", function(wow)
+  local ns, w = boot(wow, { saved = account() })
+  eq(wow.hooks.SendMail, true, "a hook after the game's function, not a replacement")
+  SendMail("Lumi", "Hi", "")
+  eq(#w.sent, 1, "the game's SendMail still runs")
+  eq(w.sent[1][1], "Lumi")
+end)
+
+test("a client without SendMail still loads and notes nothing", function(wow)
+  world(wow)
+  SendMail = nil
+  TwinkPostDB = account()
+  local ns = wow.load(ADDON_DIR, ADDON_NAME)
+  wow.fire("PLAYER_LOGIN")
+  eq(wow.hooks.SendMail, nil, "nothing hooked")
+  wow.fire("MAIL_SEND_SUCCESS")
+  eq(#ns.db.recent, 0)
+  eq(#ns.CurrentCandidates(), 3, "the menu works as before")
+end)
+
+test("German client: Recent and its commands in German, names unchanged", function(wow)
+  local ns, w = german(wow, { saved = account() })
+  wow.slash("/tp recent")
+  eq(wow.chat[1], PREFIX .. "Du hast noch keinem deiner Charaktere Post geschickt.")
+  send(wow, "Lumi")
+  wow.slash("/tp recent")
+  eq(wow.chat[2], PREFIX .. "Zuletzt angeschrieben: Lumi-Silvermoon")
+  ns.button:Click()
+  local root = w.menus[#w.menus]
+  eq(root.items[2].title, "Zuletzt angeschrieben")
+  eq(root.items[3].text, "Lumi  |cff9d9d9dStufe 12|r")
+  ns.button.scripts.OnEnter(ns.button)
+  eq(wow.tooltip.lines[4], "Danach folgen die Charaktere, denen du zuletzt Post geschickt hast.")
+  wow.slash("/tp recent clear")
+  eq(wow.chat[3], PREFIX .. "Die Liste der zuletzt angeschriebenen Charaktere ist geleert.")
+  wow.chat = {}
+  wow.slash("/twinkpost")
+  eq(wow.chat[#wow.chat - 2], PREFIX .. "/twinkpost recent zeigt die Charaktere, denen du zuletzt Post geschickt hast, /twinkpost recent clear leert die Liste. Sie stehen am Briefkasten direkt nach den Favoriten in der Auswahl.")
 end)

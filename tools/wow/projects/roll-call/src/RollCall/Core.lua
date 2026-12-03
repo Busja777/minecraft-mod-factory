@@ -5,7 +5,8 @@ local _, ns = ...
 -- A round is one roll call:
 --   { started, ends, seconds, open, ended, rolls = { entry, ... }, seen = { [name] = true },
 --     repeats = number of later rolls of a player already listed, unreadable = number of secret lines,
---     strict, low, high = since 1.2: only rolls of exactly low-high can win (nil: every range can win) }
+--     strict, low, high = since 1.2: only rolls of exactly low-high can win (nil: every range can win),
+--     only = since 1.3: a tie-break, the list of tied names that can win (nil: everyone can win) }
 -- An entry is one player's first roll: { name, roll, low, high, n = arrival order }.
 
 ns.DEFAULT_SECONDS = 30
@@ -153,21 +154,58 @@ function ns.RollCommand(low, high)
   return "/roll " .. low .. " " .. high
 end
 
+-- A list of player names as it may come back from the saved variables (1.3): the names in order,
+-- without doubles and empty ones; nil when fewer than two are left (a tie needs two).
+function ns.CleanNames(list)
+  if type(list) ~= "table" then return nil end
+  local out, have = {}, {}
+  for _, name in ipairs(list) do
+    if type(name) == "string" and name ~= "" and not have[name] then
+      have[name] = true
+      out[#out + 1] = name
+    end
+  end
+  if #out < 2 then return nil end
+  return out
+end
+
 -- low and high (1.2) make the round strict: only rolls of exactly that range can win.
-function ns.NewRound(now, seconds, low, high)
+-- only (1.3) makes it a tie-break: only these names can win, every other roll is listed but does not count.
+function ns.NewRound(now, seconds, low, high, only)
   local round = {
     started = now, ends = now + seconds, seconds = seconds, open = true,
     rolls = {}, seen = {}, repeats = 0, unreadable = 0,
   }
   if low and high then round.strict, round.low, round.high = true, low, high end
+  round.only = ns.CleanNames(only)
   return round
 end
 
--- The saved variables as the addon finds them at login (1.0, 1.1 or 1.2) → the cleaned table and the
+-- Whether a player may win the round: everyone, or in a tie-break (1.3) only the tied players.
+function ns.InTieBreak(round, name)
+  if not round or not round.only then return true end
+  for _, n in ipairs(round.only) do
+    if n == name then return true end
+  end
+  return false
+end
+
+-- The names tied for first place in a finished round (1.3): the players a tie-break is for.
+-- nil while the round runs, without a tie, and without a round.
+function ns.TieNames(round)
+  if not round or round.open then return nil end
+  local top = ns.Winners(round)
+  if #top < 2 then return nil end
+  local names = {}
+  for _, r in ipairs(top) do names[#names + 1] = r.name end
+  return names
+end
+
+-- The saved variables as the addon finds them at login (1.0 to 1.3) → the cleaned table and the
 -- last finished round (nil when there is none or it was broken or still running).
 function ns.Migrate(saved)
   local db = type(saved) == "table" and saved or {}
-  db.version = 2
+  db.version = 2 -- 1.3 only adds last.only, which older saves simply lack
   db.range = ns.CleanRange(db.range) -- 1.2: the range for every roll call; nil before 1.2
   local last = db.last
   if type(last) ~= "table" or type(last.rolls) ~= "table" or last.open then
@@ -181,6 +219,7 @@ function ns.Migrate(saved)
     if r then last.strict, last.low, last.high = true, r.low, r.high else last.strict = nil end
   end
   if not last.strict then last.strict, last.low, last.high = nil, nil, nil end
+  last.only = ns.CleanNames(last.only) -- 1.3: a saved tie-break; nil before 1.3
   return db, last
 end
 
@@ -224,14 +263,17 @@ function ns.IsOdd(entry, round)
   return entry.low ~= low or entry.high ~= high
 end
 
--- Whether a roll can win: every roll, unless the round is strict and the roll is odd.
+-- Whether a roll can win: every roll, unless the round is strict and the roll is odd, or the round
+-- is a tie-break (1.3) and the player was not tied.
 function ns.Counts(entry, round)
+  if not ns.InTieBreak(round, entry.name) then return false end
   return not (round and round.strict) or not ns.IsOdd(entry, round)
 end
 
 -- The rolls, highest first; equal rolls keep the order they arrived in. Each row has rank (equal
 -- rolls share it: 1, 2, 2, 4), tie (another player rolled the same), odd (not the expected range)
--- and counts (can win). In a strict round the rolls that cannot win come last, without a rank.
+-- counts (can win) and outside (1.3: not one of the tied players of a tie-break). In a strict round or
+-- a tie-break the rolls that cannot win come last, without a rank.
 function ns.Standings(round)
   local list = {}
   if not round then return list end
@@ -255,6 +297,7 @@ function ns.Standings(round)
     rows[i] = {
       name = e.name, roll = e.roll, low = e.low, high = e.high, rank = rank,
       tie = x.counts and count[e.roll] > 1, odd = ns.IsOdd(e, round), counts = x.counts,
+      outside = not ns.InTieBreak(round, e.name),
     }
   end
   return rows
@@ -286,11 +329,27 @@ function ns.RangeNote(round)
   return nil
 end
 
+-- The note of a tie-break (1.3): who can win. nil for every other round.
+function ns.TieBreakNote(round)
+  if not round or not round.only then return nil end
+  return string.format(ns.L["Tie-break: only %s can win, other rolls do not count."], table.concat(round.only, ", "))
+end
+
 -- The result as one chat line.
 function ns.ResultText(round)
   local L = ns.L
   local top = ns.Winners(round)
+  local tiebreak = round and round.only
   if #top == 0 then
+    if tiebreak and #round.rolls > 0 then
+      -- a tied player rolled, but not in the range: the 1.2 text; otherwise none of them rolled
+      for _, e in ipairs(round.rolls) do
+        if ns.InTieBreak(round, e.name) and round.strict then
+          return string.format(L["No roll in the range %s was seen."], ns.RangeText(round))
+        end
+      end
+      return string.format(L["None of the tied players rolled: %s."], table.concat(round.only, ", "))
+    end
     if round and round.strict and #round.rolls > 0 then
       return string.format(L["No roll in the range %s was seen."], ns.RangeText(round))
     end
@@ -298,6 +357,12 @@ function ns.ResultText(round)
   end
   if #top == 1 then
     local w = top[1]
+    if tiebreak then
+      if ns.IsOdd(w, round) then
+        return string.format(L["Tie-break winner: %s with %d (%s, not 1-100)."], w.name, w.roll, ns.RangeText(w))
+      end
+      return string.format(L["Tie-break winner: %s with %d (%s)."], w.name, w.roll, ns.RangeText(w))
+    end
     if ns.IsOdd(w, round) then
       return string.format(L["Winner: %s with %d (%s, not 1-100)."], w.name, w.roll, ns.RangeText(w))
     end
@@ -305,5 +370,8 @@ function ns.ResultText(round)
   end
   local names = {}
   for _, r in ipairs(top) do names[#names + 1] = r.name end
+  if tiebreak then
+    return string.format(L["Tie again at %d: %s."], top[1].roll, table.concat(names, ", "))
+  end
   return string.format(L["Tie at %d: %s."], top[1].roll, table.concat(names, ", "))
 end

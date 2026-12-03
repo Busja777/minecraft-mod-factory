@@ -43,6 +43,14 @@ T.deDE = {
   ["%s is not a favourite."] = "%s ist kein Favorit.",
   ["Favourites: %s"] = "Favoriten: %s",
   ["No favourites yet."] = "Noch keine Favoriten.",
+  -- recently mailed (1.3)
+  ["Recent"] = "Zuletzt angeschrieben",
+  ["Then come the characters you mailed last."] = "Danach folgen die Charaktere, denen du zuletzt Post geschickt hast.",
+  ["Recently mailed: %s"] = "Zuletzt angeschrieben: %s",
+  ["You have not mailed any of your characters yet."] = "Du hast noch keinem deiner Charaktere Post geschickt.",
+  ["The list of recent recipients is cleared."] = "Die Liste der zuletzt angeschriebenen Charaktere ist geleert.",
+  ["/twinkpost recent lists the characters you mailed last, /twinkpost recent clear clears the list. They come right after the favourites in the menu at the mailbox."] =
+    "/twinkpost recent zeigt die Charaktere, denen du zuletzt Post geschickt hast, /twinkpost recent clear leert die Liste. Sie stehen am Briefkasten direkt nach den Favoriten in der Auswahl.",
   -- help
   ["/twinkpost lists your characters, /twinkpost forget Name or Name-Realm removes one. At a mailbox, the button next to the recipient box on the Send Mail tab fills in one of them."] =
     "/twinkpost zeigt deine Charaktere, /twinkpost forget Name oder Name-Realm entfernt einen. Am Briefkasten trägt die Schaltfläche neben dem Empfängerfeld beim Verschicken von Post einen davon ein.",

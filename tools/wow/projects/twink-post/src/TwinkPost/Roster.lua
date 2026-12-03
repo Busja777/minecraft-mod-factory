@@ -72,6 +72,10 @@ frame:SetScript("OnEvent", function(_, event, ...)
   elseif event == "MAIL_SHOW" then
     ns.RecordSelf()
     if ns.AttachButton then ns.AttachButton() end
+  elseif event == "MAIL_SEND_SUCCESS" then
+    if ns.MailSent then ns.MailSent() end
+  elseif event == "MAIL_FAILED" then
+    if ns.MailFailed then ns.MailFailed() end
   end
 end)
 
@@ -83,3 +87,5 @@ end
 listen("PLAYER_LOGIN")
 listen("PLAYER_LEVEL_UP")
 listen("MAIL_SHOW")
+listen("MAIL_SEND_SUCCESS")
+listen("MAIL_FAILED")

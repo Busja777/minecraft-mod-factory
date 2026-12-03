@@ -35,6 +35,24 @@ function ns.ItemName(itemID)
   return nil
 end
 
+-- 1.3: what a merchant pays for one of this item, in copper (11th value of the item info), or nil
+-- while the client does not know the item yet or it cannot be sold. Unknown items are skipped; asking
+-- makes the client load the item, so a later look usually has it.
+function ns.VendorPrice(itemID)
+  local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  if not fn or type(itemID) ~= "number" then return nil end
+  local ok, _, _, _, _, _, _, _, _, _, _, sellPrice = pcall(fn, itemID)
+  if not ok then return nil end
+  sellPrice = ns.Plain(sellPrice)
+  if type(sellPrice) ~= "number" or sellPrice <= 0 then return nil end
+  return sellPrice
+end
+
+-- The value of the session right now, from own prices and vendor prices.
+function ns.Value()
+  return ns.SessionValue(ns.session, ns.db and ns.db.prices, ns.VendorPrice)
+end
+
 -- Every herb and ore in the open loot window, as plain records.
 function ns.ReadLoot()
   local entries = {}
@@ -76,7 +94,7 @@ function ns.Reset()
 end
 
 local function onLogin()
-  GatherTallyDB = ns.Migrate(GatherTallyDB) -- 1.0 and 1.1 saved version 1 with settings only
+  GatherTallyDB = ns.Migrate(GatherTallyDB) -- 1.0/1.1 saved version 1 (settings), 1.2 version 2 (goals)
   local db = GatherTallyDB
   ns.db = db
   ns.settings = db.settings

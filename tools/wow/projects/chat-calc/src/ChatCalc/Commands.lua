@@ -10,6 +10,8 @@ end
 local function help()
   local sym = ns.CoinSymbols()
   ns.Print(string.format(L["/calc 12%s 50%s * 3 counts in gold, silver and copper, /calc (5 + 3) ^ 2 works with plain numbers. You can use + - * / %% ^ and parentheses."], sym.g, sym.s))
+  -- 1.3: percentages and stacks
+  ns.Print(string.format(L["/calc 200%s + 15%% adds 15%%, /calc 200%s - 5%% takes 5%% off, /calc 15%% of 2000%s is the share. /calc 5 stacks of 20 counts the items, /calc 437 in stacks of 20 splits them into full stacks and the rest."], sym.g, sym.g, sym.g))
 end
 
 -- 1.2: the saved history (ChatCalcDB, per account). The client fills ChatCalcDB before ADDON_LOADED.
