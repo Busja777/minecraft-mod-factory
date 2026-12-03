@@ -122,15 +122,17 @@
           "story": "She wears a veil of black lace for every rival she outlived, and her violet fire burns colder than grief."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Dark_Villains_PvP_V1_1_Complete.mcpack",
+      "status": "published",
       "note": "The villains of the pit crown their own rulers: a king of cinders, a horned tyrant and a widow in violet flame who mourns nobody.",
       "media": [
         "media/v1.1-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10018709,
+      "publishedAt": "2026-12-03T19:11:06.533Z",
+      "forged": true,
+      "changelog": "## V1.1 — The Infernal Court\n\n3 new skins join the pack: Cinder King, Horned Tyrant and Ash Widow.\n\nThe villains of the pit crown their own rulers: a king of cinders, a horned tyrant and a widow in violet flame who mourns nobody.\n\nNew skins:\n- **Cinder King** — He sits on a throne of cooling slag and wears a crown forged from the swords of every champion he burned.\n- **Horned Tyrant** — The pit grew him two black horns for every arena he conquered, and the molten grin never leaves his face.\n- **Ash Widow** — She wears a veil of black lace for every rival she outlived, and her violet fire burns colder than grief.\n\nThis download contains all 15 skins of the pack, so new players get everything in one file.\n\n![V1.1 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/dark-villains-pvp/media/v1.1-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -212,5 +214,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo: a single blocky Minecraft-style villain warrior, Grim Ravager, in coal-black dark brown armour with grey stone plates on the shoulders and fists, a cracked glowing violet-purple rune slashing across its face from the crown down past one eye, a glowing violet core on the chest and violet ember specks on arms and legs, dramatic purple glow and drifting embers, pitch-dark smoky background, NO text.",
-  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style villain warriors standing side by side, all in coal-black dark brown armour with grey stone plates on shoulders, fists and boots and a cracked glowing rune across the face; left Ember Reaver glowing bright orange, centre Grim Ravager glowing violet-purple, right Blood Harbinger glowing deep crimson red with a dark red tinted helm; glowing chest cores and ember specks matching each colour. Background: a vast underground furnace cavern with lava rivers, smoke and floating sparks under a dark navy sky. Big stylised molten-metal letters reading \"DARK VILLAINS PvP\" across the top."
+  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style villain warriors standing side by side, all in coal-black dark brown armour with grey stone plates on shoulders, fists and boots and a cracked glowing rune across the face; left Ember Reaver glowing bright orange, centre Grim Ravager glowing violet-purple, right Blood Harbinger glowing deep crimson red with a dark red tinted helm; glowing chest cores and ember specks matching each colour. Background: a vast underground furnace cavern with lava rivers, smoke and floating sparks under a dark navy sky. Big stylised molten-metal letters reading \"DARK VILLAINS PvP\" across the top.",
+  "collection": "media/collection.png"
 }
