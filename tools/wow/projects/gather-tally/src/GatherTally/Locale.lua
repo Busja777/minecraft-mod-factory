@@ -12,6 +12,9 @@ local _, ns = ...
 -- per hour. The "x4" after an item stays as it is: the German client writes stack counts the same way.
 -- 1.2: Ziel (goal), erreicht (reached), geschafft (done on the display). "[Gegenstand]" in the help
 -- stands for the shift-clicked item; "off" stays English because it is typed.
+-- 1.3: Wert (value), Händlerpreis (vendor price: the German client says Händler for merchants),
+-- dein Preis (your price), Auktionshaus. Money is shown with the client's coin icons; the plain
+-- fallback and the typed prices keep g, s and c, so what is shown is what can be typed.
 -- Slash commands and their words stay English: players type them as they are (/gt reset, /gt hide).
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
@@ -32,10 +35,10 @@ T.deDE = {
   ["The display is hidden. /gt show brings it back."] = "Die Anzeige ist ausgeblendet. /gt show holt sie zurück.",
   ["The display is shown while you have gathered something this session or have an open goal."] =
     "Die Anzeige erscheint, sobald du in dieser Sitzung etwas gesammelt oder ein offenes Ziel hast.",
-  ["/gt reset starts a new session, /gt hide and /gt show hide or show the display, /gt goal sets a goal."] =
-    "/gt reset startet eine neue Sitzung, /gt hide und /gt show blenden die Anzeige aus oder ein, /gt goal setzt ein Ziel.",
-  ["/gt shows this session, /gt reset starts a new one, /gt hide and /gt show hide or show the display, /gt goal sets a goal."] =
-    "/gt zeigt diese Sitzung, /gt reset startet eine neue, /gt hide und /gt show blenden die Anzeige aus oder ein, /gt goal setzt ein Ziel.",
+  ["/gt reset starts a new session, /gt hide and /gt show hide or show the display, /gt goal sets a goal, /gt price sets your own price."] =
+    "/gt reset startet eine neue Sitzung, /gt hide und /gt show blenden die Anzeige aus oder ein, /gt goal setzt ein Ziel, /gt price setzt deinen eigenen Preis.",
+  ["/gt shows this session, /gt reset starts a new one, /gt hide and /gt show hide or show the display, /gt goal sets a goal, /gt price sets your own price."] =
+    "/gt zeigt diese Sitzung, /gt reset startet eine neue, /gt hide und /gt show blenden die Anzeige aus oder ein, /gt goal setzt ein Ziel, /gt price setzt deinen eigenen Preis.",
   -- 1.2: goals
   ["Goals:"] = "Ziele:",
   ["%s %d/%d"] = "%s %d/%d", ["%d/%d"] = "%d/%d",
@@ -59,6 +62,34 @@ T.deDE = {
     "Noch keine Ziele. Tippe /gt goal, füg ein Kraut oder Erz per Shift-Klick in den Chat ein und häng die Menge an, zum Beispiel 200.",
   ["/gt goal [item] 200 sets a goal, /gt goal [item] off removes it, /gt goals lists them, /gt goals clear removes all."] =
     "/gt goal [Gegenstand] 200 setzt ein Ziel, /gt goal [Gegenstand] off entfernt es, /gt goals listet sie auf, /gt goals clear entfernt alle.",
+  -- 1.3: value in gold
+  ["%dg"] = "%dg", ["%ds"] = "%ds", ["%dc"] = "%dc",
+  ["Value: %s (%s per hour)"] = "Wert: %s (%s pro Stunde)",
+  ["Value: %s (per hour after 5 minutes)"] = "Wert: %s (pro Stunde nach 5 Minuten)",
+  ["vendor prices"] = "Händlerpreise",
+  ["your prices"] = "deine Preise",
+  ["vendor prices %s, your prices %s"] = "Händlerpreise %s, deine Preise %s",
+  ["%d without a price"] = "%d ohne Preis",
+  ["Value"] = "Wert", ["Per hour"] = "Pro Stunde", ["after 5 minutes"] = "nach 5 Minuten",
+  ["from vendor prices"] = "aus Händlerpreisen", ["from your prices"] = "aus deinen Preisen",
+  ["Vendor price: what a merchant pays, not the auction house."] =
+    "Händlerpreis: was ein Händler zahlt, nicht das Auktionshaus.",
+  ["%s: %s"] = "%s: %s",
+  ["Your prices (for one, they replace the vendor price):"] = "Deine Preise (für eins, sie ersetzen den Händlerpreis):",
+  ["No own prices yet. Gather Tally uses vendor prices: what a merchant pays, not the auction house."] =
+    "Noch keine eigenen Preise. Gather Tally nimmt Händlerpreise: was ein Händler zahlt, nicht das Auktionshaus.",
+  ["/gt price [item] 12g 50s sets your own price for one, /gt price [item] off removes it, /gt prices lists them, /gt prices clear removes all."] =
+    "/gt price [Gegenstand] 12g 50s setzt deinen eigenen Preis für eins, /gt price [Gegenstand] off entfernt ihn, /gt prices listet sie auf, /gt prices clear entfernt alle.",
+  ["The price is gold, silver and copper, for example 12g 50s or 75s, or off."] =
+    "Der Preis ist Gold, Silber und Kupfer, zum Beispiel 12g 50s oder 75s, oder off.",
+  ["Your price for %s is removed, the vendor price counts again."] =
+    "Dein Preis für %s ist entfernt, der Händlerpreis zählt wieder.",
+  ["You have no own price for this item."] = "Für diesen Gegenstand hast du keinen eigenen Preis.",
+  ["Only herbs and ores can have a price: Gather Tally counts nothing else."] =
+    "Nur Kräuter und Erze können einen Preis haben: Gather Tally zählt nichts anderes.",
+  ["Your price for %s: %s for one. It replaces the vendor price, on all your characters."] =
+    "Dein Preis für %s: %s für eins. Er ersetzt den Händlerpreis, auf all deinen Charakteren.",
+  ["All own prices removed (%d)."] = "Alle eigenen Preise entfernt (%d).",
 }
 
 local own = GetLocale and T[GetLocale()]

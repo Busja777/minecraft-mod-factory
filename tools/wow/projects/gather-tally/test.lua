@@ -9,6 +9,7 @@ local ITEMS = {
   [2589] = { "Linen Cloth", 7, 5 },
   [6948] = { "Hearthstone", 15, 0 },
 }
+local SELL = { [2447] = 4, [765] = 5, [2770] = 5 } -- vendor prices in copper (1.3)
 local SLOT_TYPE = { item = 1, coin = 2, currency = 3 }
 
 local function linkOf(id) return "|cffffffff|Hitem:" .. id .. "::::::::80:::::|h[" .. ITEMS[id][1] .. "]|h|r" end
@@ -40,6 +41,13 @@ local function world()
       if not it then return nil end
       local sub = w.secretSubclass and { secret = true } or it[3]
       return id, "Tradeskill", "Herb", "", 133939, it[2], sub
+    end,
+    -- 1.3: full item info only for items the client has loaded (w.info[id] = true); the 11th value is
+    -- the vendor price from SELL (nil: not for sale to merchants, which the client reports as 0).
+    GetItemInfo = function(id)
+      if not (w.info and w.info[id]) or not ITEMS[id] then return nil end
+      local sell = w.secretSell and { secret = true } or SELL[id] or 0
+      return ITEMS[id][1], linkOf(id), 1, 1, 1, "Tradeskill", "Herb", 1000, "", 133939, sell, ITEMS[id][2], ITEMS[id][3]
     end,
     -- 1.2: names the client knows already (w.cached[id] = true); nil for the rest, as for uncached items.
     GetItemNameByID = function(id)
@@ -299,7 +307,7 @@ test("a saved position and hidden setting are used after a reload", function(wow
   eq(point, "BOTTOMLEFT"); eq(rel, UIParent); eq(x, 100); eq(y, 200)
   loot(wow, w, { { id = 2447, qty = 1 } })
   eq(GatherTallyFrame:IsShown(), false)
-  eq(GatherTallyDB.version, 2, "1.2 saves version 2")
+  eq(GatherTallyDB.version, 3, "1.3 saves version 3")
 end)
 
 test("login starts a fresh session", function(wow)
@@ -352,7 +360,7 @@ test("German client: chat, help and the command answers in German, the command w
   local ns, w = boot(wow)
   wow.slash("/gt")
   eq(wow.chat[1], P .. "Kräuter: noch keine, Erze: noch keine.")
-  eq(wow.chat[2], P .. "/gt reset startet eine neue Sitzung, /gt hide und /gt show blenden die Anzeige aus oder ein, /gt goal setzt ein Ziel.")
+  eq(wow.chat[2], P .. "/gt reset startet eine neue Sitzung, /gt hide und /gt show blenden die Anzeige aus oder ein, /gt goal setzt ein Ziel, /gt price setzt deinen eigenen Preis.")
   loot(wow, w, { { id = 2447, qty = 4 }, { id = 2770, qty = 1 } })
   wow.slash("/gt")
   eq(wow.chat[3], P .. "Kräuter: 4 (pro Stunde nach 5 Minuten), Erze: 1 (pro Stunde nach 5 Minuten).")
@@ -367,7 +375,7 @@ test("German client: chat, help and the command answers in German, the command w
   wow.slash("/gt reset")
   eq(wow.chat[11], P .. "Neue Sitzung gestartet.")
   wow.slash("/gt ausblenden")
-  eq(wow.chat[12], P .. "/gt zeigt diese Sitzung, /gt reset startet eine neue, /gt hide und /gt show blenden die Anzeige aus oder ein, /gt goal setzt ein Ziel.",
+  eq(wow.chat[12], P .. "/gt zeigt diese Sitzung, /gt reset startet eine neue, /gt hide und /gt show blenden die Anzeige aus oder ein, /gt goal setzt ein Ziel, /gt price setzt deinen eigenen Preis.",
     "German command words are not commands")
   eq(GatherTallyDB.settings.hidden, false)
 end)
@@ -398,7 +406,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     n = n + 1
     eq(placeholders(text), placeholders(key), key)
   end
-  eq(n, 33, "every text on screen has its German one")
+  eq(n, 58, "every text on screen has its German one")
 end)
 
 test("an English client keeps the English texts", function(wow)
@@ -581,7 +589,7 @@ end)
 
 test("saved data of 1.1 is kept and gets an empty goal list", function(wow)
   local ns, w = boot(wow, { version = 1, settings = { point = { "LEFT", "LEFT", 10, 20 }, hidden = true } })
-  eq(GatherTallyDB.version, 2)
+  eq(GatherTallyDB.version, 3)
   eq(GatherTallyDB.settings.hidden, true)
   eq(GatherTallyDB.settings.point[3], 10)
   eq(type(GatherTallyDB.goals), "table"); eq(#GatherTallyDB.goals, 0)
@@ -605,7 +613,7 @@ test("broken goal records are left out, good ones are repaired", function(wow)
   eq(#db.goals, 2)
   eq(db.goals[1].reached, true, "done above target counts as reached")
   eq(db.goals[2].done, 0); eq(db.goals[2].kind, "herb"); eq(db.goals[2].name, "item:2770")
-  eq(ns.Migrate(nil).version, 2)
+  eq(ns.Migrate(nil).version, 3)
 end)
 
 test("/gt and the tooltip show the goals", function(wow)
@@ -675,4 +683,268 @@ test("German client: goals in German, the command words stay English", function(
   eq(found, true, "tooltip heading")
   wow.slash("/gt goals clear")
   eq(lastChat(wow), P .. "Alle Ziele entfernt (5).")
+end)
+
+-- 1.3: value in gold -----------------------------------------------------------------------------------
+
+local function allInfo(w) w.info = { [2447] = true, [765] = true, [2770] = true, [2589] = true } end
+
+test("prices are read as gold, silver and copper", function(wow)
+  local ns = boot(wow)
+  eq(ns.ParseMoney("12g 50s"), 125000)
+  eq(ns.ParseMoney("12G50S"), 125000, "no space, capitals")
+  eq(ns.ParseMoney("75s"), 7500)
+  eq(ns.ParseMoney("3s 20c"), 320)
+  eq(ns.ParseMoney("1c"), 1)
+  eq(ns.ParseMoney("99999g"), 999990000, "the highest gold")
+  eq(ns.ParseMoney("100000g"), nil, "too much")
+  eq(ns.ParseMoney("150s"), nil, "silver below 100")
+  eq(ns.ParseMoney("5g 5g"), nil, "a coin twice")
+  eq(ns.ParseMoney("0g"), nil, "nothing")
+  eq(ns.ParseMoney("12"), nil, "a bare number is not a price")
+  eq(ns.ParseMoney("12k"), nil)
+  eq(ns.ParseMoney("-5g"), nil)
+  eq(ns.ParseMoney(""), nil)
+  eq(ns.ParseMoney(nil), nil)
+end)
+
+test("the price command splits the item from the price", function(wow)
+  local ns = boot(wow)
+  local item, copper = ns.ParsePrice(" " .. linkOf(2447) .. " 12g 50s ")
+  eq(item, linkOf(2447)); eq(copper, 125000)
+  item, copper = ns.ParsePrice("Copper Ore 1g 2s 3c")
+  eq(item, "Copper Ore", "a name with a space"); eq(copper, 10203)
+  item, copper = ns.ParsePrice("2447 5g")
+  eq(item, "2447", "an item ID stays the item"); eq(copper, 50000)
+  item, copper = ns.ParsePrice("Peacebloom OFF")
+  eq(item, "Peacebloom"); eq(copper, 0)
+  item, copper = ns.ParsePrice("Peacebloom lots")
+  eq(item, "Peacebloom"); eq(copper, nil, "unreadable price")
+  item, copper = ns.ParsePrice("Peacebloom 5g 150s")
+  eq(item, "Peacebloom"); eq(copper, nil)
+  eq(ns.ParsePrice("12g"), nil, "no item")
+  eq(ns.ParsePrice(""), nil)
+end)
+
+test("an own price wins over the vendor price, unknown items are counted apart", function(wow)
+  local ns = boot(wow)
+  local session = ns.NewSession(0)
+  ns.Add(session, { kind = "herb", itemID = 2447, name = "Peacebloom", count = 10 }, 0)
+  ns.Add(session, { kind = "ore", itemID = 2770, name = "Copper Ore", count = 4 }, 0)
+  ns.Add(session, { kind = "herb", itemID = 765, name = "Silverleaf", count = 2 }, 0)
+  local vendor = { [2447] = 4, [2770] = 5 }
+  local function vendorOf(id) return vendor[id] end
+  local v = ns.SessionValue(session, {}, vendorOf)
+  eq(v.total, 60); eq(v.vendor, 60); eq(v.own, 0); eq(v.unpriced, 1, "Silverleaf has no price")
+  local prices = { [2770] = { copper = 2000, name = "Copper Ore" } }
+  v = ns.SessionValue(session, prices, vendorOf)
+  eq(v.own, 8000); eq(v.vendor, 40); eq(v.total, 8040)
+  eq(ns.UnitPrice(2770, prices, vendorOf), 2000)
+  eq(select(2, ns.UnitPrice(2447, prices, vendorOf)), "vendor")
+  eq(ns.UnitPrice(765, prices, vendorOf), nil)
+  eq(ns.UnitPrice(2447, nil, function() return { secret = true } end), nil, "a secret vendor price is skipped")
+  eq(ns.UnitPrice(2447, nil, function() return 0 end), nil, "0 means no vendor price")
+  eq(ns.SessionValue(ns.NewSession(0), nil, nil).total, 0)
+end)
+
+test("money is written as gold, silver and copper, with coin icons when the client has them", function(wow)
+  local ns = boot(wow)
+  eq(ns.PlainMoney(125000), "12g 50s")
+  eq(ns.PlainMoney(10203), "1g 2s 3c")
+  eq(ns.PlainMoney(7), "7c")
+  eq(ns.PlainMoney(0), "0c")
+  eq(ns.Money(125000), "12g 50s", "the stand-in has no coin icons")
+  GetCoinTextureString = function(c) return "<" .. c .. ">" end
+  eq(ns.Money(125000), "<125000>")
+  eq(ns.Money(0), "0c", "zero is never handed to the client")
+  GetCoinTextureString = function() error("broken") end
+  eq(ns.Money(300), "3s", "an error falls back to text")
+  GetCoinTextureString = function() return { secret = true } end
+  eq(ns.Money(300), "3s")
+end)
+
+test("the value line says where the value comes from", function(wow)
+  local ns = boot(wow)
+  eq(ns.ValueLine({ total = 0, vendor = 0, own = 0, unpriced = 3 }, 3600), nil, "no price, no line")
+  eq(ns.ValueLine({ total = 120, vendor = 120, own = 0, unpriced = 0 }, 60), "Value: 1s 20c (per hour after 5 minutes), vendor prices")
+  eq(ns.ValueLine({ total = 50000, vendor = 0, own = 50000, unpriced = 2 }, 1800),
+    "Value: 5g (10g per hour), your prices, 2 without a price")
+  eq(ns.ValueLine({ total = 50040, vendor = 40, own = 50000, unpriced = 0 }, 3600),
+    "Value: 5g 40c (5g 40c per hour), vendor prices 40c, your prices 5g")
+end)
+
+test("/gt shows the vendor value of the session, items the client does not know yet are skipped", function(wow)
+  local ns, w = boot(wow)
+  loot(wow, w, { { id = 2447, qty = 10 }, { id = 2770, qty = 4 } })
+  wow.slash("/gt")
+  eq(lastChat(wow, 1):find("Value", 1, true), nil, "nothing known yet: no value line")
+  w.info = { [2447] = true }
+  wow.slash("/gt")
+  eq(lastChat(wow, 1), P .. "Value: 40c (per hour after 5 minutes), vendor prices, 1 without a price")
+  allInfo(w)
+  wow.clock = wow.clock + 1800
+  wow.slash("/gt")
+  eq(lastChat(wow, 1), P .. "Value: 60c (1s 20c per hour), vendor prices")
+  w.secretSell = true
+  wow.slash("/gt")
+  eq(lastChat(wow, 1):find("Value", 1, true), nil, "secret vendor prices count as unknown")
+end)
+
+test("the tooltip shows the value, per hour and both kinds of price", function(wow)
+  local ns, w = boot(wow)
+  allInfo(w)
+  loot(wow, w, { { id = 2447, qty = 10 }, { id = 2770, qty = 4 } })
+  wow.slash("/gt price " .. linkOf(2770) .. " 20s")
+  GatherTallyFrame:GetScript("OnEnter")(GatherTallyFrame)
+  local lines = wow.tooltip.lines
+  eq(lines[6], "Value = 80s 40c")
+  eq(lines[7], "Per hour = after 5 minutes")
+  eq(lines[8], "from vendor prices = 40c")
+  eq(lines[9], "from your prices = 80s")
+  eq(lines[10], "Vendor price: what a merchant pays, not the auction house.")
+  eq(lines[11], "Drag to move. /gt reset starts a new session.")
+  wow.clock = wow.clock + 3600
+  wow.slash("/gt prices clear")
+  w.info = { [2770] = true }
+  GatherTallyFrame:GetScript("OnEnter")(GatherTallyFrame)
+  lines = wow.tooltip.lines
+  eq(lines[6], "Value = 20c"); eq(lines[7], "Per hour = 20c")
+  eq(lines[8], "from vendor prices = 20c")
+  eq(lines[9], "1 without a price")
+end)
+
+test("/gt price sets, changes and removes an own price, saved for the account", function(wow)
+  local ns, w = boot(wow)
+  wow.slash("/gt price " .. linkOf(2447) .. " 12g 50s")
+  eq(lastChat(wow), P .. "Your price for " .. linkOf(2447) .. ": 12g 50s for one. It replaces the vendor price, on all your characters.")
+  local p = GatherTallyDB.prices[2447]
+  eq(p.copper, 125000); eq(p.kind, "herb"); eq(p.name, "Peacebloom")
+  loot(wow, w, { { id = 2447, qty = 2 } })
+  wow.slash("/gt")
+  eq(lastChat(wow, 1), P .. "Value: 25g (per hour after 5 minutes), your prices")
+  wow.slash("/gt price peacebloom 1g")
+  eq(GatherTallyDB.prices[2447].copper, 10000, "a name of the session")
+  wow.slash("/gt price Peacebloom off")
+  eq(lastChat(wow), P .. "Your price for " .. linkOf(2447) .. " is removed, the vendor price counts again.")
+  eq(GatherTallyDB.prices[2447], nil)
+  wow.slash("/gt price Peacebloom off")
+  eq(lastChat(wow), P .. "You have no own price for this item.")
+  w.cached = { [2770] = true }
+  wow.slash("/gt price 2770 3s")
+  wow.fire("PLAYER_LOGIN")
+  eq(GatherTallyDB.prices[2770].copper, 300, "kept after a reload")
+  wow.slash("/gt reset")
+  wow.slash("/gt price Copper Ore off")
+  eq(GatherTallyDB.prices[2770], nil, "the name of a saved price works after a reset")
+end)
+
+test("/gt price refuses bad prices, unknown items and items that are not herbs or ores", function(wow)
+  local ns = boot(wow)
+  wow.slash("/gt price " .. linkOf(2447) .. " 12")
+  eq(lastChat(wow), P .. "The price is gold, silver and copper, for example 12g 50s or 75s, or off.")
+  wow.slash("/gt price " .. linkOf(2447) .. " 1g 200s")
+  eq(lastChat(wow), P .. "The price is gold, silver and copper, for example 12g 50s or 75s, or off.")
+  wow.slash("/gt price " .. linkOf(2589) .. " 1g")
+  eq(lastChat(wow), P .. "Only herbs and ores can have a price: Gather Tally counts nothing else.")
+  wow.slash("/gt price Mageroyal 1g")
+  eq(lastChat(wow), P .. "Gather Tally does not know this item. Shift-click it into chat, or gather it once first.")
+  wow.slash("/gt price 12g")
+  eq(lastChat(wow), P .. "/gt price [item] 12g 50s sets your own price for one, /gt price [item] off removes it, /gt prices lists them, /gt prices clear removes all.")
+  eq(next(GatherTallyDB.prices), nil)
+end)
+
+test("/gt prices lists the own prices by name, /gt prices clear removes all", function(wow)
+  local ns = boot(wow)
+  wow.slash("/gt prices")
+  eq(lastChat(wow), P .. "No own prices yet. Gather Tally uses vendor prices: what a merchant pays, not the auction house.")
+  wow.slash("/gt price " .. linkOf(2770) .. " 2s")
+  wow.slash("/gt price " .. linkOf(765) .. " 1g 5c")
+  local before = #wow.chat
+  wow.slash("/gt prices")
+  eq(#wow.chat, before + 3)
+  eq(lastChat(wow, 2), P .. "Your prices (for one, they replace the vendor price):")
+  eq(lastChat(wow, 1), P .. linkOf(2770) .. ": 2s", "Copper Ore before Silverleaf")
+  eq(lastChat(wow), P .. linkOf(765) .. ": 1g 5c")
+  wow.slash("/gt price")
+  eq(lastChat(wow):find("/gt price [item] 12g 50s", 1, true) ~= nil, true, "/gt price alone lists and helps")
+  wow.slash("/gt prices clear")
+  eq(lastChat(wow), P .. "All own prices removed (2).")
+  eq(next(GatherTallyDB.prices), nil)
+end)
+
+test("saved data of 1.2 keeps its goals and settings and gets an empty price list", function(wow)
+  local ns, w = boot(wow, { version = 2, settings = { hidden = true },
+    goals = { { itemID = 2447, kind = "herb", name = "Peacebloom", target = 50, done = 20, reached = false } } })
+  eq(GatherTallyDB.version, 3)
+  eq(GatherTallyDB.settings.hidden, true)
+  eq(GatherTallyDB.goals[1].done, 20)
+  eq(type(GatherTallyDB.prices), "table"); eq(next(GatherTallyDB.prices), nil)
+  local db = ns.Migrate({ version = 3, prices = {
+    [2447] = { copper = 500, kind = "herb", name = "Peacebloom" },
+    [765] = { copper = 0 },
+    [2770] = { copper = 2.5 },
+    [3] = { copper = 100, kind = "gem", name = "" },
+    x = { copper = 100 },
+    [4] = "junk",
+  } })
+  eq(db.prices[2447].copper, 500)
+  eq(db.prices[765], nil); eq(db.prices[2770], nil); eq(db.prices.x, nil); eq(db.prices[4], nil)
+  eq(db.prices[3].kind, "herb"); eq(db.prices[3].name, "item:3")
+  eq(type(ns.Migrate({ prices = "broken" }).prices), "table")
+end)
+
+test("without the item info API the value is simply left out", function(wow)
+  local ns, w = boot(wow)
+  allInfo(w)
+  C_Item.GetItemInfo = nil
+  loot(wow, w, { { id = 2447, qty = 3 } })
+  wow.slash("/gt")
+  eq(lastChat(wow, 1):find("Value", 1, true), nil)
+  GetItemInfo = function(id) return "Peacebloom", nil, 1, 1, 1, "", "", 1, "", 1, 7 end
+  wow.slash("/gt")
+  eq(lastChat(wow, 1), P .. "Value: 21c (per hour after 5 minutes), vendor prices", "falls back to the old global")
+  GetItemInfo = function() error("gone") end
+  wow.slash("/gt")
+  eq(lastChat(wow, 1):find("Value", 1, true), nil, "an error is not passed on")
+end)
+
+test("German client: value and prices in German, the command words stay English", function(wow)
+  wow.locale = "deDE"
+  local ns, w = boot(wow)
+  allInfo(w)
+  loot(wow, w, { { id = 2447, qty = 10 } })
+  wow.slash("/gt")
+  eq(lastChat(wow, 1), P .. "Wert: 40c (pro Stunde nach 5 Minuten), Händlerpreise")
+  wow.slash("/gt prices")
+  eq(lastChat(wow), P .. "Noch keine eigenen Preise. Gather Tally nimmt Händlerpreise: was ein Händler zahlt, nicht das Auktionshaus.")
+  wow.slash("/gt price " .. linkOf(2770) .. " 2s")
+  eq(lastChat(wow), P .. "Dein Preis für " .. linkOf(2770) .. ": 2s für eins. Er ersetzt den Händlerpreis, auf all deinen Charakteren.")
+  loot(wow, w, { { id = 2770, qty = 1 } })
+  wow.clock = wow.clock + 3600
+  wow.slash("/gt")
+  eq(lastChat(wow, 1), P .. "Wert: 2s 40c (2s 40c pro Stunde), Händlerpreise 40c, deine Preise 2s")
+  GatherTallyFrame:GetScript("OnEnter")(GatherTallyFrame)
+  local lines = wow.tooltip.lines
+  eq(lines[6], "Wert = 2s 40c"); eq(lines[7], "Pro Stunde = 2s 40c")
+  eq(lines[8], "aus Händlerpreisen = 40c"); eq(lines[9], "aus deinen Preisen = 2s")
+  eq(lines[10], "Händlerpreis: was ein Händler zahlt, nicht das Auktionshaus.")
+  wow.slash("/gt price " .. linkOf(2770) .. " 2 Silber")
+  eq(lastChat(wow), P .. "Der Preis ist Gold, Silber und Kupfer, zum Beispiel 12g 50s oder 75s, oder off.")
+  wow.slash("/gt price " .. linkOf(2589) .. " 1g")
+  eq(lastChat(wow), P .. "Nur Kräuter und Erze können einen Preis haben: Gather Tally zählt nichts anderes.")
+  wow.slash("/gt price")
+  eq(lastChat(wow), P .. "/gt price [Gegenstand] 12g 50s setzt deinen eigenen Preis für eins, /gt price [Gegenstand] off entfernt ihn, /gt prices listet sie auf, /gt prices clear entfernt alle.")
+  wow.slash("/gt price Copper Ore aus")
+  eq(GatherTallyDB.prices[2770].copper, 200, "German words are not commands")
+  wow.slash("/gt price Copper Ore off")
+  eq(lastChat(wow), P .. "Dein Preis für " .. linkOf(2770) .. " ist entfernt, der Händlerpreis zählt wieder.")
+  wow.slash("/gt price Copper Ore off")
+  eq(lastChat(wow), P .. "Für diesen Gegenstand hast du keinen eigenen Preis.")
+  wow.slash("/gt price " .. linkOf(2770) .. " 1c")
+  wow.slash("/gt prices")
+  eq(lastChat(wow, 1), P .. "Deine Preise (für eins, sie ersetzen den Händlerpreis):")
+  wow.slash("/gt prices clear")
+  eq(lastChat(wow), P .. "Alle eigenen Preise entfernt (1).")
+  ns.Print(ns.ValueLine({ total = 5, vendor = 5, own = 0, unpriced = 2 }, 0))
+  eq(lastChat(wow), P .. "Wert: 5c (pro Stunde nach 5 Minuten), Händlerpreise, 2 ohne Preis")
 end)

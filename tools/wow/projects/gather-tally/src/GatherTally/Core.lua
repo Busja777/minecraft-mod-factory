@@ -185,7 +185,8 @@ function ns.Migrate(db)
     end
   end
   db.goals = goals
-  db.version = 2
+  ns.MigratePrices(db) -- 1.3: own prices; data of 1.0 to 1.2 has none yet
+  db.version = 3
   return db
 end
 
@@ -219,8 +220,8 @@ function ns.ParseGoal(text)
 end
 
 -- What the typed item part names: itemID, name and link, from a link, an ID, or the name of an item
--- of this session or of a goal (case does not matter). nil when it names nothing known.
-function ns.ResolveItem(text, session, goals)
+-- of this session, of a goal or of an own price (case does not matter). nil when it names nothing known.
+function ns.ResolveItem(text, session, goals, prices)
   if type(text) ~= "string" or text == "" then return nil end
   local id = ns.ItemIDFromLink(text)
   if id then
@@ -238,6 +239,13 @@ function ns.ResolveItem(text, session, goals)
   if not found then
     for _, g in ipairs(goals or {}) do
       if type(g.name) == "string" and g.name:lower() == want then found = g; break end
+    end
+  end
+  if not found then
+    for itemID, p in pairs(prices or {}) do
+      if type(p.name) == "string" and p.name:lower() == want and (not found or itemID < found.itemID) then
+        found = { itemID = itemID, name = p.name, link = p.link }
+      end
     end
   end
   if found then return found.itemID, found.name, found.link end
@@ -304,4 +312,176 @@ end
 function ns.GoalShort(g)
   if g.reached then return string.format(L["%s %d/%d  |cff40ff40done|r"], g.name, g.done, g.target) end
   return string.format(L["%s %d/%d"], g.name, g.done, g.target)
+end
+
+-- 1.3: value in gold -----------------------------------------------------------------------------
+-- What the herbs and ores of the session are worth. The game tells addons only the vendor price (what
+-- a merchant pays), never auction prices, so that is the default. A player can set an own price per
+-- item; it is saved for the whole account and replaces the vendor price of that item.
+-- Saved record: prices[itemID] = { copper, kind, name, link }.
+
+ns.MAX_PRICE = 99999 * 10000 -- 99,999 gold, the most one item can be worth here
+
+-- Makes the saved prices usable: anything without a whole positive price is left out.
+function ns.MigratePrices(db)
+  local prices = {}
+  if type(db.prices) == "table" then
+    for itemID, p in pairs(db.prices) do
+      if wholeNumber(itemID) and itemID > 0 and type(p) == "table" and wholeNumber(p.copper)
+        and p.copper >= 1 and p.copper <= ns.MAX_PRICE then
+        if p.kind ~= "herb" and p.kind ~= "ore" then p.kind = "herb" end
+        if type(p.name) ~= "string" or p.name == "" then p.name = "item:" .. itemID end
+        if type(p.link) ~= "string" or p.link == "" then p.link = nil end
+        prices[itemID] = p
+      end
+    end
+  end
+  db.prices = prices
+  return db
+end
+
+-- "12g 50s", "12g50s", "3s 20c", "75c" (case does not matter) as whole copper; nil for anything else.
+-- Each coin at most once, silver and copper below 100, at least 1 copper in all.
+function ns.ParseMoney(text)
+  if type(text) ~= "string" then return nil end
+  text = text:lower():gsub("%s+", "")
+  if text == "" or text:gsub("%d+[gsc]", "") ~= "" then return nil end
+  local seen, copper = {}, 0
+  for digits, coin in text:gmatch("(%d+)([gsc])") do
+    if seen[coin] or #digits > 6 then return nil end
+    seen[coin] = true
+    local n = tonumber(digits)
+    if coin ~= "g" and n > 99 then return nil end
+    copper = copper + n * (coin == "g" and 10000 or coin == "s" and 100 or 1)
+  end
+  if copper < 1 or copper > ns.MAX_PRICE then return nil end
+  return copper
+end
+
+local function moneyWord(word)
+  word = word:lower()
+  return word:gsub("%d+[gsc]", "") == ""
+end
+
+-- "/gt price <item> <money>" without "price": the item part as typed and the price in copper
+-- (0 for off), or the item part and nil when the price is not readable, or nil without an item.
+function ns.ParsePrice(text)
+  if type(text) ~= "string" then return nil end
+  text = text:gsub("^%s+", ""):gsub("%s+$", "")
+  local item, last = text:match("^(.-)%s+(%S+)$")
+  if not item or item == "" then return nil end
+  local low = last:lower()
+  if low == "off" or low == "0" then return item, 0 end
+  if not moneyWord(last) then return item, nil end
+  local words = { last }
+  while true do
+    local head, word = item:match("^(.-)%s+(%S+)$")
+    if not head or head == "" or not moneyWord(word) then break end
+    table.insert(words, 1, word)
+    item = head
+  end
+  return item, ns.ParseMoney(table.concat(words, " "))
+end
+
+function ns.SetPrice(prices, itemID, kind, name, link, copper)
+  local p = prices[itemID]
+  local how = p and "changed" or "new"
+  p = p or {}
+  p.copper, p.kind = copper, kind
+  p.name = name or p.name or ("item:" .. itemID)
+  p.link = link or p.link
+  prices[itemID] = p
+  return p, how
+end
+
+function ns.RemovePrice(prices, itemID)
+  local p = prices[itemID]
+  prices[itemID] = nil
+  return p
+end
+
+-- The own prices, sorted by name, as { itemID, copper, name, link }.
+function ns.PriceList(prices)
+  local list = {}
+  for itemID, p in pairs(prices or {}) do
+    list[#list + 1] = { itemID = itemID, copper = p.copper, name = p.name, link = p.link }
+  end
+  table.sort(list, function(a, b)
+    if a.name ~= b.name then return a.name < b.name end
+    return a.itemID < b.itemID
+  end)
+  return list
+end
+
+-- The price of one item in copper and where it comes from ("own" or "vendor"), or nil when there is
+-- none. vendorOf(itemID) returns the vendor price or nil.
+function ns.UnitPrice(itemID, prices, vendorOf)
+  local p = prices and prices[itemID]
+  if p and wholeNumber(p.copper) and p.copper > 0 then return p.copper, "own" end
+  local v = vendorOf and ns.Plain(vendorOf(itemID))
+  if wholeNumber(v) and v > 0 then return v, "vendor" end
+  return nil
+end
+
+-- The session's value: { total, vendor, own, unpriced } in copper; unpriced counts the items that have
+-- no price at all (not sold to merchants, or not known to the client yet).
+function ns.SessionValue(session, prices, vendorOf)
+  local v = { total = 0, vendor = 0, own = 0, unpriced = 0 }
+  for itemID, item in pairs(session.items) do
+    local copper, source = ns.UnitPrice(itemID, prices, vendorOf)
+    if copper then
+      local worth = copper * item.count
+      v[source] = v[source] + worth
+      v.total = v.total + worth
+    else
+      v.unpriced = v.unpriced + 1
+    end
+  end
+  return v
+end
+
+-- "12g 50s 3c" without coin icons; 0 is "0c".
+function ns.PlainMoney(copper)
+  local g = math.floor(copper / 10000)
+  local s = math.floor(copper / 100) % 100
+  local c = copper % 100
+  local parts = {}
+  if g > 0 then parts[#parts + 1] = string.format(L["%dg"], g) end
+  if s > 0 then parts[#parts + 1] = string.format(L["%ds"], s) end
+  if c > 0 or #parts == 0 then parts[#parts + 1] = string.format(L["%dc"], c) end
+  return table.concat(parts, " ")
+end
+
+-- Money as the game shows it (coin icons) when it can, else the plain text.
+function ns.Money(copper)
+  if copper > 0 and GetCoinTextureString then
+    local ok, text = pcall(GetCoinTextureString, copper)
+    if ok and type(text) == "string" and text ~= "" and not ns.IsSecret(text) then return text end
+  end
+  return ns.PlainMoney(copper)
+end
+
+-- Where a value comes from, for the end of a line: "vendor prices", "your prices" or both amounts.
+function ns.ValueSource(v)
+  if v.own > 0 and v.vendor > 0 then
+    return string.format(L["vendor prices %s, your prices %s"], ns.Money(v.vendor), ns.Money(v.own))
+  end
+  if v.own > 0 then return L["your prices"] end
+  return L["vendor prices"]
+end
+
+-- "Value: 3g 40s (2g per hour), vendor prices" for chat and the tooltip; nil while no herb or ore of
+-- the session has a price.
+function ns.ValueLine(v, seconds)
+  if v.total <= 0 then return nil end
+  local rate = ns.PerHour(v.total, seconds)
+  local line
+  if rate then
+    line = string.format(L["Value: %s (%s per hour)"], ns.Money(v.total), ns.Money(rate))
+  else
+    line = string.format(L["Value: %s (per hour after 5 minutes)"], ns.Money(v.total))
+  end
+  line = line .. ", " .. ns.ValueSource(v)
+  if v.unpriced > 0 then line = line .. ", " .. string.format(L["%d without a price"], v.unpriced) end
+  return line
 end

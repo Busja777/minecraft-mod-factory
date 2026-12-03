@@ -4,6 +4,7 @@ local L = ns.L
 -- A small display with herbs and ores of the session and their rate per hour. It appears with the
 -- first herb or ore of a session and can be dragged anywhere; the tooltip lists the top items.
 -- 1.2: one more line per goal; the display is also shown while a goal is still open.
+-- 1.3: the tooltip shows what the session is worth, split into vendor prices and your own prices.
 
 local LINE = 14
 local BASE_HEIGHT = 38
@@ -23,6 +24,20 @@ function ns.ShowTooltip(owner)
     GameTooltip:AddLine(ns.KindLine(ns.session, kind, now), 1, 0.82, 0)
     for _, item in ipairs(ns.Top(ns.session, kind, ns.TOP)) do
       GameTooltip:AddDoubleLine(item.link or item.name, tostring(item.count), 1, 1, 1, 1, 1, 1)
+    end
+  end
+  local v = ns.Value()
+  if v.total > 0 then
+    local rate = ns.PerHour(v.total, ns.Elapsed(ns.session, now))
+    GameTooltip:AddDoubleLine(L["Value"], ns.Money(v.total), 1, 0.82, 0, 1, 1, 1)
+    GameTooltip:AddDoubleLine(L["Per hour"], rate and ns.Money(rate) or L["after 5 minutes"], 1, 1, 1, 1, 1, 1)
+    if v.vendor > 0 then GameTooltip:AddDoubleLine(L["from vendor prices"], ns.Money(v.vendor), 1, 1, 1, 1, 1, 1) end
+    if v.own > 0 then GameTooltip:AddDoubleLine(L["from your prices"], ns.Money(v.own), 1, 1, 1, 1, 1, 1) end
+    if v.unpriced > 0 then
+      GameTooltip:AddLine(string.format(L["%d without a price"], v.unpriced), 0.6, 0.6, 0.6)
+    end
+    if v.vendor > 0 then
+      GameTooltip:AddLine(L["Vendor price: what a merchant pays, not the auction house."], 0.6, 0.6, 0.6)
     end
   end
   local goals = ns.db and ns.db.goals or {}

@@ -181,9 +181,9 @@
       "art": "RF",
       "was": "Kräuter und Erze pro Sitzung und Stunde",
       "updates": [
-        "Wert in Gold",
         "Notizen je Zone",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Zielmenge mit Fortschritt auf der Anzeige"
       ]
     },
     {
