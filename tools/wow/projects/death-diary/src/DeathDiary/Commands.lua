@@ -1,11 +1,12 @@
 local _, ns = ...
 local L = ns.L
 
--- /dd shows the summary of this character; last, note, notes, window, quiet and reset do the rest.
+-- /dd shows the summary of this character; last, note, notes, stats, window, quiet and reset do the rest.
 
 local function help()
   ns.Print(L["/dd last lists your last 10 deaths, /dd window opens the window, /dd quiet on or off switches the note after a death, /dd reset confirm clears this character's diary."])
   ns.Print(L["/dd note <text> adds your own note to your last death, /dd notes lists your deaths with a note, /dd note clear removes the note."])
+  ns.Print(L["/dd stats shows the statistics of this character, /dd stats all one line for each character of your account."])
 end
 
 local function summary()
@@ -66,6 +67,25 @@ local function notes()
   for _, e in ipairs(entries) do ns.Print(ns.EntryNoteText(e)) end
 end
 
+-- 1.3: statistics of this character, or of every character of the account.
+local function stats(rest)
+  local now = nil
+  if time then
+    local ok, t = pcall(time)
+    if ok then now = ns.CleanTime(t) end
+  end
+  local lines
+  if rest == "" then
+    lines = ns.StatsLines(ns.Deaths(), now)
+  elseif rest == "all" then
+    lines = ns.AccountLines(ns.db.chars, now)
+  else
+    ns.Print(L["Use /dd stats or /dd stats all."])
+    return
+  end
+  for _, line in ipairs(lines) do ns.Print(line) end
+end
+
 local function quiet(rest)
   local s = ns.db.settings
   if rest == "on" then
@@ -105,6 +125,8 @@ SlashCmdList.DEATHDIARY = function(msg)
     note(text)
   elseif cmd == "notes" then
     notes()
+  elseif cmd == "stats" then
+    stats(rest)
   elseif cmd == "window" then
     ns.Toggle()
   elseif cmd == "quiet" then

@@ -53,6 +53,9 @@ test("addon defines only its own globals", function(wow, installed, before)
   wow.slash("/dd note Pulled too much")
   wow.slash("/dd notes")
   wow.slash("/dd note clear")
+  wow.slash("/dd stats")
+  wow.slash("/dd stats all")
+  wow.slash("/dd stats foo")
   wow.slash("/dd reset confirm")
   local allowed = { DeathDiaryDB = true, DeathDiaryFrame = true, SLASH_DEATHDIARY1 = true, SLASH_DEATHDIARY2 = true }
   for _, name in ipairs(STAND_IN) do installed[name] = true end
@@ -410,12 +413,13 @@ test("German client: the note after a death, the summary and the help in German"
   eq(wow.chat[1], P .. "Für diesen Charakter sind noch keine Tode notiert.")
   eq(wow.chat[2], P .. "/dd last zeigt deine letzten 10 Tode, /dd window öffnet das Fenster, /dd quiet on oder off schaltet die Notiz nach einem Tod aus oder ein, /dd reset confirm leert das Tagebuch dieses Charakters.")
   eq(wow.chat[3], P .. "/dd note <Text> schreibt deine eigene Notiz zu deinem letzten Tod, /dd notes zeigt deine Tode mit Notiz, /dd note clear entfernt die Notiz.")
+  eq(wow.chat[4], P .. "/dd stats zeigt die Statistik dieses Charakters, /dd stats all eine Zeile für jeden Charakter deines Accounts.")
   die(wow)
-  eq(wow.chat[4], P .. "Tod 1 notiert: Wald von Elwynn, Goldhain, Stufe 12.")
+  eq(wow.chat[5], P .. "Tod 1 notiert: Wald von Elwynn, Goldhain, Stufe 12.")
   die(wow, { level = 15, zone = "Westfall", sub = "Späherkuppe" })
   die(wow, { level = 21, zone = "Westfall", sub = "" })
   die(wow, { level = SECRET, zone = "", sub = "" })
-  eq(wow.chat[7], P .. "Tod 4 notiert: Unbekannte Zone, Stufe unbekannt.")
+  eq(wow.chat[8], P .. "Tod 4 notiert: Unbekannte Zone, Stufe unbekannt.")
   wow.chat = {}
   wow.slash("/dd")
   eq(wow.chat[1], P .. "Notierte Tode dieses Charakters: 4.")
@@ -480,7 +484,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     n = n + 1
     if not key:find("%H", 1, true) then eq(placeholders(text), placeholders(key), key) end
   end
-  eq(n, 35, "every text on screen has its German one (27 in 1.1, 8 more for notes in 1.2)")
+  eq(n, 48, "every text on screen has its German one (27 in 1.1, 8 more for notes in 1.2, 13 for statistics in 1.3)")
   eq(ns.L["%b %d %H:%M"], "%d.%m. %H:%M", "dates the German way")
 end)
 
@@ -656,4 +660,177 @@ test("German client: notes in German, the command words stay English", function(
   eq(deaths()[1].note, "löschen", "a German word is a note, not a command")
   wow.slash("/dd note clear")
   eq(wow.chat[#wow.chat], P .. "Die Notiz zu deinem letzten Tod ist entfernt.")
+end)
+
+-- 1.3: statistics per character -------------------------------------------------------------------------
+
+local DAY = 86400
+
+test("recent deaths count the last 7 days and skip deaths without a time", function(wow)
+  local ns = boot(wow)
+  local now = 100 * DAY
+  local list = { { t = now - 8 * DAY }, { t = now - 7 * DAY }, { t = now - 7 * DAY + 1 }, { t = now - 60 }, {}, { t = "x" } }
+  eq(ns.RecentCount(list, now), 2, "exactly 7 days ago is outside, a second later inside")
+  eq(ns.RecentCount(list, now, 10), 4)
+  eq(ns.RecentCount({}, now), 0)
+  eq(ns.RecentCount(list, nil), nil, "no time, no count")
+  eq(ns.RecentCount(list, SECRET), nil, "a secret time is not used")
+  eq(ns.RecentCount(list, 0 / 0), nil)
+end)
+
+test("the most deadly level bracket, the time span and the share in percent", function(wow)
+  local ns = boot(wow)
+  eq(ns.TopBracket({}), nil)
+  eq(ns.TopBracket({ {}, { zone = "A" } }), nil, "no levels, no bracket")
+  local top = ns.TopBracket({ { level = 35 }, { level = 5 }, { level = 31 }, { level = 8 }, {}, {} })
+  eq(top.from, 1, "a tie goes to the lower bracket")
+  eq(top.to, 10)
+  eq(top.count, 2)
+  eq(ns.TopBracket({ { level = 5 }, { level = 75 }, { level = 72 } }).from, 71)
+  local first, last = ns.TimeSpan({ { t = 30 }, {}, { t = 10 }, { t = 20 } })
+  eq(first, 10); eq(last, 30)
+  eq(ns.TimeSpan({ {} }), nil)
+  eq(ns.Percent(1, 3), 33); eq(ns.Percent(2, 3), 67); eq(ns.Percent(5, 5), 100); eq(ns.Percent(0, 0), 0)
+end)
+
+test("/dd stats shows the highlights of this character, not a copy of the summary", function(wow)
+  boot(wow)
+  wow.slash("/dd stats")
+  eq(lastChat(wow), P .. "No deaths noted for this character yet.")
+  local now = wow.now
+  wow.now = now - 10 * DAY
+  die(wow, { level = 12 })
+  die(wow, { level = 14, zone = "Westfall", sub = "" })
+  wow.now = now - DAY
+  die(wow, { level = 15, zone = "Westfall", sub = "" })
+  wow.now = now
+  die(wow, { level = 23, zone = "Westfall", sub = "" })
+  local from = #wow.chat
+  wow.slash("/dd STATS")
+  eq(#wow.chat - from, 4, chatSince(wow, from))
+  eq(wow.chat[from + 1], P .. "Deaths of this character: 4, 2 of them in the last 7 days.")
+  eq(wow.chat[from + 2], P .. "Most deadly zone: Westfall, 3 of 4 deaths (75%).")
+  eq(wow.chat[from + 3], P .. "Most deadly levels: 11-20, 3 of 4 deaths (75%).")
+  eq(wow.chat[from + 4], P .. "Noted from " .. date("%b %d %H:%M", now - 10 * DAY) .. " to " .. date("%b %d %H:%M", now) .. ".")
+  eq(has(chatSince(wow, from), "Top zones"), false, "the full zone list stays in /dd")
+end)
+
+test("/dd stats leaves out what the diary does not know", function(wow)
+  local ns = boot(wow)
+  die(wow, { level = SECRET, zone = SECRET })
+  deaths()[1].t = nil
+  local from = #wow.chat
+  wow.slash("/dd stats")
+  eq(chatSince(wow, from), P .. "Deaths of this character: 1, 0 of them in the last 7 days.\n"
+    .. P .. "Most deadly zone: Unknown zone, 1 of 1 deaths (100%).")
+  local lines = ns.StatsLines(deaths(), nil)
+  eq(lines[1], "Deaths noted for this character: 1.", "without the time no recent deaths")
+  time = function() error("not available") end
+  wow.slash("/dd stats")
+  eq(wow.chat[#wow.chat - 1], P .. "Deaths noted for this character: 1.")
+  time = nil
+  wow.slash("/dd stats")
+  eq(wow.chat[#wow.chat - 1], P .. "Deaths noted for this character: 1.")
+end)
+
+test("/dd stats all shows one line per character, most deaths first", function(wow)
+  local now = wow.now
+  local saved = { version = 2, chars = {
+    ["Ohm-Silvermoon"] = { deaths = { { zone = "Durotar", level = 5, t = now - 30 * DAY }, { zone = "Durotar", t = now - DAY }, { zone = "Barrens", t = now - 2 * DAY } } },
+    ["Zed-Argent Dawn"] = { deaths = { { zone = "Tirisfal", t = now - 50 * DAY } } },
+    ["Amy-Silvermoon"] = { deaths = { { zone = "Dun Morogh" } } },
+    ["Empty-Silvermoon"] = { deaths = {} },
+    ["Broken-Silvermoon"] = "not a table",
+    ["NoList-Silvermoon"] = { deaths = "x" },
+  } }
+  boot(wow, nil, saved)
+  die(wow)
+  die(wow)
+  local from = #wow.chat
+  wow.slash("/dd stats all")
+  local out = {}
+  for i = from + 1, #wow.chat do out[#out + 1] = wow.chat[i] end
+  eq(#out, 6, table.concat(out, "\n"))
+  eq(out[1], P .. "All characters: 7 deaths, 4 of them in the last 7 days.")
+  eq(out[2], P .. "Ohm-Silvermoon: 3 deaths, 2 in the last 7 days, most deadly zone Durotar (2).")
+  eq(out[3], P .. "Yubi-Silvermoon: 2 deaths, 2 in the last 7 days, most deadly zone Elwynn Forest (2).")
+  eq(out[4], P .. "Amy-Silvermoon: 1 deaths, 0 in the last 7 days, most deadly zone Dun Morogh (1).", "same count: by name")
+  eq(out[5], P .. "Zed-Argent Dawn: 1 deaths, 0 in the last 7 days, most deadly zone Tirisfal (1).")
+  eq(out[6], P .. "Empty-Silvermoon: no deaths noted.")
+  eq(DeathDiaryDB.chars["Broken-Silvermoon"], "not a table", "odd entries are skipped and left alone")
+end)
+
+test("/dd stats all on an empty account, without a time, and with many characters", function(wow)
+  local ns = boot(wow)
+  wow.slash("/dd stats all")
+  eq(lastChat(wow), P .. "No deaths noted on this account yet.")
+  eq(ns.AccountLines(nil, wow.now)[1], "No deaths noted on this account yet.")
+  local chars = {}
+  for i = 1, 23 do chars[string.format("Alt%02d-Realm", i)] = { deaths = { { zone = "Z" } } } end
+  local lines = ns.AccountLines(chars, nil)
+  eq(#lines, 22, "header, 20 characters, the rest in one line")
+  eq(lines[1], "All characters: 23 deaths.")
+  eq(lines[2], "Alt01-Realm: 1 deaths, most deadly zone Z (1).")
+  eq(lines[21], "Alt20-Realm: 1 deaths, most deadly zone Z (1).")
+  eq(lines[22], "3 more characters.")
+end)
+
+test("/dd stats with another word shows how to use it; stats change nothing saved", function(wow)
+  boot(wow)
+  die(wow)
+  wow.slash("/dd note keep me")
+  wow.slash("/dd stats alle")
+  eq(lastChat(wow), P .. "Use /dd stats or /dd stats all.")
+  wow.slash("/dd stats ALL")
+  eq(lastChat(wow), P .. "Yubi-Silvermoon: 1 deaths, 1 in the last 7 days, most deadly zone Elwynn Forest (1).")
+  eq(#deaths(), 1)
+  eq(deaths()[1].note, "keep me")
+  eq(DeathDiaryDB.version, 2, "no new saved data in 1.3")
+  local from = #wow.chat
+  wow.slash("/dd")
+  eq(has(chatSince(wow, from), "/dd stats shows the statistics of this character, /dd stats all one line for each character of your account."), true)
+end)
+
+test("1.0 saved data without version or notes works with /dd stats", function(wow)
+  local saved = { chars = { ["Yubi-Silvermoon"] = { deaths = { { zone = "Durotar", level = 5, t = wow.now - DAY }, { zone = "Durotar", sub = "Razor Hill", level = 7 } } } } }
+  boot(wow, nil, saved)
+  local from = #wow.chat
+  wow.slash("/dd stats")
+  eq(wow.chat[from + 1], P .. "Deaths of this character: 2, 1 of them in the last 7 days.")
+  eq(wow.chat[from + 2], P .. "Most deadly zone: Durotar, 2 of 2 deaths (100%).")
+  eq(wow.chat[from + 3], P .. "Most deadly levels: 1-10, 2 of 2 deaths (100%).")
+  eq(wow.chat[from + 4], P .. "Noted from " .. date("%b %d %H:%M", wow.now - DAY) .. " to " .. date("%b %d %H:%M", wow.now - DAY) .. ".")
+end)
+
+test("German client: statistics in German, the command words stay English", function(wow)
+  germanClient(wow)
+  local saved = { version = 2, chars = { ["Ohm-Silvermoon"] = { deaths = {} } } }
+  boot(wow, GERMAN, saved)
+  wow.slash("/dd stats")
+  eq(lastChat(wow), P .. "Für diesen Charakter sind noch keine Tode notiert.")
+  wow.slash("/dd stats all")
+  eq(lastChat(wow), P .. "Auf diesem Account sind noch keine Tode notiert.")
+  die(wow, { level = 12 })
+  die(wow, { level = 25, zone = "Westfall", sub = "" })
+  die(wow, { level = 26, zone = "Wald von Elwynn", sub = "Goldhain" })
+  wow.chat = {}
+  wow.slash("/dd stats")
+  eq(wow.chat[1], P .. "Tode dieses Charakters: 3, davon 3 in den letzten 7 Tagen.")
+  eq(wow.chat[2], P .. "Tödlichste Zone: Wald von Elwynn, 2 von 3 Toden (67 %).")
+  eq(wow.chat[3], P .. "Tödlichste Stufen: 21-30, 2 von 3 Toden (67 %).")
+  eq(wow.chat[4], P .. "Notiert vom " .. date("%d.%m. %H:%M", wow.now) .. " bis " .. date("%d.%m. %H:%M", wow.now) .. ".")
+  wow.chat = {}
+  wow.slash("/dd stats all")
+  eq(wow.chat[1], P .. "Alle Charaktere: 3 Tode, davon 3 in den letzten 7 Tagen.")
+  eq(wow.chat[2], P .. "Yubi-Silvermoon: 3 Tode, 3 in den letzten 7 Tagen, tödlichste Zone Wald von Elwynn (2).")
+  eq(wow.chat[3], P .. "Ohm-Silvermoon: keine Tode notiert.")
+  wow.slash("/dd stats alle")
+  eq(wow.chat[4], P .. "Nutze /dd stats oder /dd stats all.", "German command words are not commands")
+  local ns = boot(wow, GERMAN)
+  local chars = {}
+  for i = 1, 22 do chars["A" .. i] = { deaths = { { zone = "Z" } } } end
+  local lines = ns.AccountLines(chars, nil)
+  eq(lines[1], "Alle Charaktere: 22 Tode.")
+  eq(lines[2], "A1: 1 Tode, tödlichste Zone Z (1).")
+  eq(lines[22], "2 weitere Charaktere.")
 end)

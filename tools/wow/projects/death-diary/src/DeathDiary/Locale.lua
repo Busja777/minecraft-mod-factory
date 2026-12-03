@@ -13,10 +13,12 @@ local _, ns = ...
 -- Zone, Tode (deaths, DEATHS), Charakter, Chat.
 -- Dates are written the German way: 20.11. 18:00.
 -- Slash commands and their words stay English: players type them as they are (/dd quiet on,
--- /dd reset confirm, /dd note clear).
+-- /dd reset confirm, /dd note clear, /dd stats all).
 -- 1.2: the player's own note on a death is "deine eigene Notiz" / "Notiz zu deinem letzten Tod"; the line in
 -- chat after a death stays "Notiz im Chat". The note itself is kept as typed, in any language, and quoted
 -- the German way: „...“. <text> in a command reads <Text>.
+-- 1.3: statistics are "Statistik", the most deadly zone is "tödlichste Zone", percent is written "42 %",
+-- the account is "Account" as in the German client.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -54,6 +56,22 @@ T.deDE = {
   ["None of your deaths has a note yet. /dd note <text> adds one to your last death."] =
     "Noch keiner deiner Tode hat eine Notiz. /dd note <Text> fügt deinem letzten Tod eine hinzu.",
   ["Your last %d deaths with a note, newest first (%d in all):"] = "Deine letzten %d Tode mit Notiz, neueste zuerst (insgesamt %d):",
+  -- 1.3: statistics per character
+  ["/dd stats shows the statistics of this character, /dd stats all one line for each character of your account."] =
+    "/dd stats zeigt die Statistik dieses Charakters, /dd stats all eine Zeile für jeden Charakter deines Accounts.",
+  ["Use /dd stats or /dd stats all."] = "Nutze /dd stats oder /dd stats all.",
+  ["Deaths of this character: %d, %d of them in the last 7 days."] = "Tode dieses Charakters: %d, davon %d in den letzten 7 Tagen.",
+  ["Most deadly zone: %s, %d of %d deaths (%d%%)."] = "Tödlichste Zone: %s, %d von %d Toden (%d %%).",
+  ["Most deadly levels: %d-%d, %d of %d deaths (%d%%)."] = "Tödlichste Stufen: %d-%d, %d von %d Toden (%d %%).",
+  ["Noted from %s to %s."] = "Notiert vom %s bis %s.",
+  ["%s: no deaths noted."] = "%s: keine Tode notiert.",
+  ["%s: %d deaths, %d in the last 7 days, most deadly zone %s (%d)."] =
+    "%s: %d Tode, %d in den letzten 7 Tagen, tödlichste Zone %s (%d).",
+  ["%s: %d deaths, most deadly zone %s (%d)."] = "%s: %d Tode, tödlichste Zone %s (%d).",
+  ["No deaths noted on this account yet."] = "Auf diesem Account sind noch keine Tode notiert.",
+  ["All characters: %d deaths, %d of them in the last 7 days."] = "Alle Charaktere: %d Tode, davon %d in den letzten 7 Tagen.",
+  ["All characters: %d deaths."] = "Alle Charaktere: %d Tode.",
+  ["%d more characters."] = "%d weitere Charaktere.",
 }
 
 local own = GetLocale and T[GetLocale()]
