@@ -3,7 +3,7 @@ local _, ns = ...
 -- Reads the watched faction (the reputation bar) and, since 1.2, every other faction whenever the game
 -- reports a change.
 
-ns.session = { factions = {} }
+ns.session = ns.NewSession(GetTime())
 ns.watched = nil -- factionID of the faction on the reputation bar, nil when none is watched
 
 -- A faction as a reading, from the table C_Reputation returns for it (watched, by index or by ID).
@@ -106,9 +106,17 @@ function ns.CurrentOthers(now)
   return ns.Others(ns.session, ns.watched, now or GetTime())
 end
 
--- Starts the session again: every faction is measured from now on.
+-- 1.3: books the session that ends now into the saved history (nothing before login, nothing without a gain).
+function ns.EndSession()
+  if not ns.db then return nil end
+  local char = UnitName and ns.PlainText(UnitName("player")) or nil
+  return ns.Archive(ns.db.history, ns.session, GetTime(), time(), char)
+end
+
+-- Starts the session again: every faction is measured from now on. Since 1.3 the old one goes into the history.
 function ns.Reset()
-  ns.session = { factions = {} }
+  ns.EndSession()
+  ns.session = ns.NewSession(GetTime())
   ns.Sample()
 end
 
@@ -119,6 +127,8 @@ frame:SetScript("OnEvent", function(_, event)
   if event == "PLAYER_LOGIN" then
     RepSessionDB = ns.Settings(RepSessionDB)
     ns.db = RepSessionDB
+  elseif event == "PLAYER_LOGOUT" then -- logout, quit and /reload: the session ends, before the game saves
+    ns.EndSession()
   else -- PLAYER_ENTERING_WORLD sets the baseline, UPDATE_FACTION books the gains
     ns.Sample()
   end
@@ -127,3 +137,4 @@ end)
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("UPDATE_FACTION")
+frame:RegisterEvent("PLAYER_LOGOUT")

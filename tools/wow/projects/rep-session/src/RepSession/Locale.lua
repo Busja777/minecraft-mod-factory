@@ -18,6 +18,8 @@ local _, ns = ...
 -- /rs others on, /rs others off).
 -- 1.2: "Weitere Fraktionen" for the other factions below the watched one, "Ruf bekommen" for gaining reputation,
 -- as the German client's chat says it ("Euer Ruf ... hat sich um ... verbessert" reads too formal here).
+-- 1.3: "Verlauf" for the history of past sessions, "gespielt" for how long a session lasted.
+-- Slash words stay English here too (/rs history, /rs history clear).
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -43,6 +45,14 @@ T.deDE = {
     "Nur die beobachtete Fraktion wird angezeigt. /rs others on zeigt die anderen wieder an.",
   ["/rs others off shows only the watched faction, /rs others on every faction you gain reputation with."] =
     "/rs others off zeigt nur die beobachtete Fraktion, /rs others on jede Fraktion, bei der du Ruf bekommst.",
+  -- 1.3: history of past sessions
+  ["Past sessions"] = "Vergangene Sitzungen",
+  ["%s ago, played %s"] = "vor %s, %s gespielt", ["just now, played %s"] = "gerade eben, %s gespielt",
+  ["No past sessions yet. A session is kept when you log out or start a new one."] =
+    "Noch keine vergangenen Sitzungen. Eine Sitzung wird gespeichert, wenn du dich ausloggst oder eine neue startest.",
+  ["History cleared."] = "Verlauf gelöscht.",
+  ["/rs history lists your last sessions, /rs history clear deletes them."] =
+    "/rs history zeigt deine letzten Sitzungen, /rs history clear löscht sie.",
 }
 
 local own = GetLocale and T[GetLocale()]

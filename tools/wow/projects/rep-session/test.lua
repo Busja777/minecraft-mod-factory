@@ -467,7 +467,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     n = n + 1
     eq(placeholders(text), placeholders(key), key)
   end
-  eq(n, 22, "every text on screen has its German one (16 in 1.1, 6 more for the other factions in 1.2)")
+  eq(n, 28, "every text on screen has its German one (16 in 1.1, 6 more in 1.2, 6 more for the history in 1.3)")
 end)
 
 test("an English client keeps the English texts and the game's English names", function(wow)
@@ -807,4 +807,242 @@ test("German client: the other factions and the new commands in German", functio
   eq(wow.chat[16], P .. "/rs others off zeigt nur die beobachtete Fraktion, /rs others on jede Fraktion, bei der du Ruf bekommst.")
   wow.slash("/rs show")
   eq(RepSessionFrame.lines[5].left:GetText(), "Weitere Fraktionen")
+end)
+
+-- 1.3: history of past sessions -------------------------------------------------------------------------
+
+local HOUR = 3600
+
+-- A session with the given gains ({ name, gained } each), started at start.
+local function session(ns, start, gains)
+  local sess = ns.NewSession(start)
+  for i, g in ipairs(gains) do
+    local track = ns.NewTrack(start, { id = i, name = g[1], standing = "Friendly", kind = "standard", level = 5, value = 0, min = 0, max = 100 })
+    track.gained = g[2]
+    sess.factions[i] = track
+  end
+  return sess
+end
+
+test("archive: biggest gain first, its length, nothing kept without a gain", function(wow)
+  local ns = boot(wow)
+  local history = {}
+  local entry = ns.Archive(history, session(ns, 100, { { "Small", 50 }, { "Big", 2000 }, { "Lost", -30 }, { "Still", 0 } }), 100 + 2 * HOUR, 5000, "Yubi")
+  eq(#history, 1)
+  eq(history[1], entry)
+  eq(entry.ended, 5000)
+  eq(entry.seconds, 2 * HOUR)
+  eq(entry.char, "Yubi")
+  eq(#entry.factions, 3, "an unchanged faction is left out")
+  eq(entry.factions[1].name, "Big")
+  eq(entry.factions[1].gained, 2000)
+  eq(entry.factions[3].name, "Lost")
+  eq(entry.more, 0)
+  eq(entry.factions[1].last, nil, "only name, id and gain are saved")
+  eq(ns.Archive(history, session(ns, 100, { { "Still", 0 } }), 200, 6000), nil)
+  eq(ns.Archive(history, ns.NewSession(100), 200, 6000), nil)
+  eq(#history, 1, "empty sessions are not kept")
+  eq(ns.Archive(nil, session(ns, 100, { { "A", 1 } }), 200, 6000), nil, "no history table, nothing happens")
+end)
+
+test("archive: more than six factions are summed up, the history keeps the last ten sessions", function(wow)
+  local ns = boot(wow)
+  local history = {}
+  local gains = {}
+  for i = 1, 9 do gains[i] = { "Faction " .. i, i * 10 } end
+  local entry = ns.Archive(history, session(ns, 0, gains), 600, 1000)
+  eq(#entry.factions, 6)
+  eq(entry.more, 3)
+  eq(entry.factions[1].name, "Faction 9")
+  eq(entry.char, nil)
+  for i = 2, 12 do ns.Archive(history, session(ns, 0, { { "Run " .. i, i } }), 600, 1000 + i) end
+  eq(#history, 10, "bounded")
+  eq(history[1].factions[1].name, "Run 12", "newest first")
+  eq(history[10].factions[1].name, "Run 3", "the oldest ones went")
+  local sess = session(ns, 500, { { "A", 1 } }) -- a clock that went back never gives a negative length
+  eq(ns.Archive(history, sess, 400, 2000).seconds, 0)
+end)
+
+test("saved history: broken entries are dropped, good ones kept, at most ten", function(wow)
+  local ns = boot(wow)
+  eq(#ns.CleanHistory(nil), 0)
+  eq(#ns.CleanHistory("broken"), 0)
+  local good = { ended = 1000, seconds = 600, char = "Yubi", factions = { { id = 7, name = "A", gained = 100 } }, more = 2 }
+  local clean = ns.CleanHistory({
+    good,
+    "broken",
+    { ended = "x", seconds = 1, factions = { { name = "A", gained = 1 } } },
+    { ended = 1, seconds = 1 },
+    { ended = 1, seconds = 1, factions = { { name = "A" }, "x", { name = 5, gained = 1 } } },
+    { ended = 1, seconds = -5, char = 7, more = "x", factions = { { name = "B", gained = -3, id = "x" } } },
+  })
+  eq(#clean, 2)
+  eq(clean[1].char, "Yubi")
+  eq(clean[1].factions[1].id, 7)
+  eq(clean[1].more, 2)
+  eq(clean[2].seconds, 0)
+  eq(clean[2].char, nil)
+  eq(clean[2].more, 0)
+  eq(clean[2].factions[1].id, nil)
+  eq(clean[2].factions[1].gained, -3)
+  local many = {}
+  for i = 1, 14 do many[i] = good end
+  eq(#ns.CleanHistory(many), 10)
+end)
+
+test("1.2 saved variables after the update: an empty history, position and others switch kept", function(wow)
+  RepSessionDB = { point = { "TOPLEFT", "TOPLEFT", 40, -80 }, others = false }
+  local ns = boot(wow, function() panel() end)
+  eq(type(RepSessionDB.history), "table")
+  eq(#RepSessionDB.history, 0)
+  eq(RepSessionDB.others, false)
+  eq(RepSessionDB.point[4], -80)
+  wow.slash("/rs history")
+  eq(wow.chat[1], P .. "No past sessions yet. A session is kept when you log out or start a new one.")
+  rep.watched.currentStanding = 4300
+  wow.fire("UPDATE_FACTION")
+  wow.fire("PLAYER_LOGOUT")
+  eq(#RepSessionDB.history, 1, "the first session after the update is kept")
+  RepSessionDB = { history = "broken", others = true }
+  ns = boot(wow)
+  eq(#RepSessionDB.history, 0, "a broken history becomes empty")
+end)
+
+test("logout keeps the session with its character, a reload starts with it in the history", function(wow)
+  local watched, arathi
+  local ns = boot(wow, function() watched, arathi = panel() end)
+  wow.clock = wow.clock + 2 * HOUR
+  watched.currentStanding, arathi.currentStanding = 4500, 12000
+  wow.fire("UPDATE_FACTION")
+  wow.fire("PLAYER_LOGOUT")
+  local h = RepSessionDB.history
+  eq(#h, 1)
+  eq(h[1].char, "Yubi")
+  eq(h[1].ended, wow.now)
+  eq(h[1].seconds >= 2 * HOUR, true)
+  eq(h[1].factions[1].name, "Hallowfall Arathi")
+  eq(h[1].factions[1].gained, 2000)
+  eq(h[1].factions[2].name, "The Severed Threads", "the watched faction is in it like any other")
+  eq(h[1].factions[2].gained, 500)
+  eq(ns.session.factions[2570].gained, 2000, "the running session itself is untouched")
+end)
+
+test("the saved history from the last login is listed by /rs history", function(wow)
+  RepSessionDB = { others = true, history = {
+    { ended = wow.now - 2 * HOUR - 5 * 60, seconds = 72 * 60, char = "Yubi",
+      factions = { { id = 2570, name = "Hallowfall Arathi", gained = 2000 }, { id = 2600, name = "The Severed Threads", gained = -150 } }, more = 0 },
+    { ended = wow.now - 3 * 24 * HOUR, seconds = 30 * 60, factions = { { name = "Council of Dornogal", gained = 600 } }, more = 4 },
+  } }
+  local ns = boot(wow)
+  wow.slash("/rs history")
+  eq(#wow.chat, 3)
+  eq(wow.chat[1], P .. "Past sessions:")
+  eq(wow.chat[2], P .. "2h 05m ago, played 1h 12m " .. GREY .. "(Yubi)|r: Hallowfall Arathi " .. GREEN .. "+2,000|r, The Severed Threads " .. RED .. "-150|r")
+  eq(wow.chat[3], P .. "3d 0h ago, played 30m: Council of Dornogal " .. GREEN .. "+600|r, " .. GREY .. "and 4 more|r")
+end)
+
+test("/rs reset and the window's reset button put the session into the history", function(wow)
+  local watched, arathi
+  local ns = boot(wow, function() watched, arathi = panel() end)
+  wow.clock = wow.clock + 600
+  arathi.currentStanding = 10300
+  wow.fire("UPDATE_FACTION")
+  wow.slash("/rs reset")
+  eq(wow.chat[1], P .. "Session started again.")
+  eq(#RepSessionDB.history, 1)
+  eq(RepSessionDB.history[1].factions[1].gained, 300)
+  eq(RepSessionDB.history[1].seconds >= 600, true)
+  eq(ns.session.factions[2570].gained, 0, "the new session starts at 0")
+  eq(ns.session.start, wow.clock)
+  wow.slash("/rs reset")
+  eq(#RepSessionDB.history, 1, "a reset right after a reset keeps nothing")
+  arathi.currentStanding = 10400
+  wow.fire("UPDATE_FACTION")
+  wow.slash("/rs show")
+  RepSessionFrame.reset:Click()
+  eq(#RepSessionDB.history, 2)
+  eq(RepSessionDB.history[1].factions[1].gained, 100, "newest first")
+  wow.chat = {}
+  wow.slash("/rs history")
+  eq(wow.chat[2], P .. "just now, played under a minute " .. GREY .. "(Yubi)|r: Hallowfall Arathi " .. GREEN .. "+100|r")
+end)
+
+test("the history stays at ten sessions over many resets", function(wow)
+  local watched, arathi
+  local ns = boot(wow, function() watched, arathi = panel() end)
+  for i = 1, 13 do
+    arathi.currentStanding = 10000 + i * 100
+    wow.fire("UPDATE_FACTION")
+    wow.slash("/rs reset")
+  end
+  eq(#RepSessionDB.history, 10)
+  eq(RepSessionDB.history[1].factions[1].gained, 100)
+  wow.chat = {}
+  wow.slash("/rs history")
+  eq(#wow.chat, 11)
+end)
+
+test("/rs history clear forgets the sessions; before login and without a gain nothing happens", function(wow)
+  model()
+  local ns = wow.load(ADDON_DIR, ADDON_NAME)
+  SlashCmdList.REPSESSION("history")
+  SlashCmdList.REPSESSION("history clear")
+  wow.fire("PLAYER_LOGOUT")
+  eq(#wow.chat, 0, "before login nothing happens")
+  eq(RepSessionDB, nil)
+  wow.fire("PLAYER_LOGIN")
+  local watched, arathi = panel()
+  wow.fire("PLAYER_ENTERING_WORLD", true, false)
+  wow.fire("PLAYER_LOGOUT")
+  eq(#RepSessionDB.history, 0, "a session without a gain is not kept")
+  arathi.currentStanding = 10200
+  wow.fire("UPDATE_FACTION")
+  wow.slash("/rs reset")
+  eq(#RepSessionDB.history, 1)
+  wow.chat = {}
+  wow.slash("/rs  HISTORY CLEAR ")
+  eq(wow.chat[1], P .. "History cleared.")
+  eq(#RepSessionDB.history, 0)
+  wow.slash("/rs history")
+  eq(wow.chat[2], P .. "No past sessions yet. A session is kept when you log out or start a new one.")
+  wow.slash("/rs history all")
+  eq(wow.chat[5], P .. "/rs history lists your last sessions, /rs history clear deletes them.", "an unknown word shows the help")
+end)
+
+test("history: a secret character name is left out, the session is still kept", function(wow)
+  local watched, arathi
+  local ns = boot(wow, function() watched, arathi = panel() end)
+  UnitName = function() return { secret = true } end
+  arathi.currentStanding = 10200
+  wow.fire("UPDATE_FACTION")
+  wow.fire("PLAYER_LOGOUT")
+  eq(#RepSessionDB.history, 1)
+  eq(RepSessionDB.history[1].char, nil)
+  UnitName = nil
+  arathi.currentStanding = 10300
+  wow.fire("UPDATE_FACTION")
+  wow.slash("/rs reset")
+  eq(#RepSessionDB.history, 2, "a client without UnitName keeps it too")
+  eq(RepSessionDB.history[1].char, nil)
+end)
+
+test("German client: the history in German", function(wow)
+  germanClient(wow)
+  RepSessionDB = { history = {
+    { ended = wow.now - 2 * HOUR - 5 * 60, seconds = 72 * 60, char = "Yubi",
+      factions = { { name = "Arathi von Heilsturz", gained = 12000 } }, more = 2 },
+  } }
+  local ns = boot(wow)
+  wow.slash("/rs history")
+  eq(wow.chat[1], P .. "Vergangene Sitzungen:")
+  eq(wow.chat[2], P .. "vor 2h 05m, 1h 12m gespielt " .. GREY .. "(Yubi)|r: Arathi von Heilsturz " .. GREEN .. "+12.000|r, " .. GREY .. "und 2 weitere|r")
+  RepSessionDB.history[1].ended = wow.now - 10
+  wow.slash("/rs history")
+  eq(wow.chat[4], P .. "gerade eben, 1h 12m gespielt " .. GREY .. "(Yubi)|r: Arathi von Heilsturz " .. GREEN .. "+12.000|r, " .. GREY .. "und 2 weitere|r")
+  wow.slash("/rs history clear")
+  eq(wow.chat[5], P .. "Verlauf gelöscht.")
+  wow.slash("/rs history")
+  eq(wow.chat[6], P .. "Noch keine vergangenen Sitzungen. Eine Sitzung wird gespeichert, wenn du dich ausloggst oder eine neue startest.")
+  wow.slash("/rs verlauf")
+  eq(wow.chat[9], P .. "/rs history zeigt deine letzten Sitzungen, /rs history clear löscht sie.")
 end)

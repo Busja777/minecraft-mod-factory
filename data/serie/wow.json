@@ -193,9 +193,9 @@
       "art": "RF",
       "was": "Ruf pro Stunde, Zeit bis zur nächsten Stufe",
       "updates": [
-        "Verlauf",
         "Meldung bei neuer Stufe",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Verlauf im Fenster statt nur im Chat"
       ]
     },
     {
@@ -265,9 +265,9 @@
       "art": "RF",
       "was": "Wunschliste, meldet Treffer bei Beute und Händlern",
       "updates": [
-        "Quelle notieren",
         "Erinnerung in der Zone",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Liste nach Quelle filtern (/lw list <Text>)"
       ]
     },
     {
