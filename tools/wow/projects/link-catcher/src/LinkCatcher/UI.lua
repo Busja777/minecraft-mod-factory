@@ -8,7 +8,7 @@ local ui
 local function create()
   local ok, f = pcall(CreateFrame, "Frame", "LinkCatcherFrame", UIParent, "BasicFrameTemplateWithInset")
   if not ok then f = CreateFrame("Frame", "LinkCatcherFrame", UIParent) end
-  f:SetSize(480, 280)
+  f:SetSize(480, 310)
   f:SetPoint("CENTER")
   f:SetFrameStrata("DIALOG")
   f:SetClampedToScreen(true)
@@ -28,7 +28,7 @@ local function create()
 
   local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 16, -34)
-  scroll:SetPoint("BOTTOMRIGHT", -34, 34)
+  scroll:SetPoint("BOTTOMRIGHT", -34, 62)
   f.scroll = scroll
 
   local box = CreateFrame("EditBox", nil, scroll)
@@ -47,13 +47,28 @@ local function create()
   scroll:SetScrollChild(box)
   f.box = box
 
+  -- 1.3: the link history from the window; "Clear history" only while the history is shown.
+  local function button(text, point, x, onClick)
+    local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    b:SetSize(130, 22)
+    b:SetPoint(point, x, 34)
+    b:SetText(text)
+    b:SetScript("OnClick", onClick)
+    return b
+  end
+  f.historyButton = button(L["Link history"], "BOTTOMLEFT", 16, function() ns.ShowHistory() end)
+  f.clearButton = button(L["Clear history"], "BOTTOMRIGHT", -16, function() ns.ClearHistory() end)
+  f.clearButton:Hide()
+
   f:SetScript("OnHide", function() box:ClearFocus() end)
   return f
 end
 
--- Opens the window with text selected. hint says what to do with it.
-function ns.ShowText(title, text, hint)
+-- Opens the window with text selected. hint says what to do with it; history is true for the link history.
+function ns.ShowText(title, text, hint, history)
   ui = ui or create()
+  ui.history = history and true or false
+  ui.clearButton:SetShown(ui.history)
   ui.content = text
   ui.title:SetText(title)
   ui.hint:SetText(hint or "")

@@ -241,9 +241,9 @@
       "art": "RF",
       "was": "Links im Chat anklickbar, Chat kopieren",
       "updates": [
-        "Link-Verlauf",
         "Farben",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Verlauf durchsuchen (/linkcatcher history <Text>)"
       ]
     },
     {
@@ -253,9 +253,9 @@
       "art": "RF",
       "was": "Merkt sich Mitspieler, eigene Notiz im Tooltip (in Retail-Instanzen eingeschränkt)",
       "updates": [
-        "Suche",
         "Hinweis beim Gruppenbeitritt",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Treffen zählen (wie oft gemeinsam in einer Gruppe)"
       ]
     },
     {

@@ -31,6 +31,15 @@
       "gameVersions": [
         "12.1.5"
       ]
+    },
+    {
+      "version": "1.3",
+      "file": "LinkCatcher-1.3.zip",
+      "changelog": "## Link Catcher 1.3\n\n- New: a **link history**. The last 50 web links Link Catcher made clickable in chat are kept, newest first, and stay there after a reload or the next login. A link that comes up again moves to the top instead of appearing twice.\n- `/linkcatcher history` puts the whole history into the copy box, `/linkcatcher history 2` opens the second link alone, already selected to copy. The box has a new \"Link history\" button, and while it shows the history a \"Clear history\" button.\n- `/linkcatcher history clear` forgets every saved link. `/linkcatcher history off` clears the history and stops keeping links, `/linkcatcher history on` starts again. Only the addresses are saved, on your computer: no names, channels or times.\n- Links the game keeps hidden inside instances are never read, so they never reach the history. `/linkcatcher` lists the new commands, in English and German.\n- Everything from 1.2 stays: your on/off setting for clickable links, copying the chat and whole chat tabs, and the German texts.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }
