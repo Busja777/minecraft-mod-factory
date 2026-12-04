@@ -240,3 +240,225 @@ function ns.SamePlace(last, key, name)
   if type(key) == "number" and type(last.key) == "number" then return false end -- two maps, one name
   return name ~= nil and last.name == name
 end
+
+-- 1.3: export and import ------------------------------------------------------------------------------
+-- An export is one line of plain text, the same in every language, for example
+--   ZoneNotes:1;Z,m37,Elwynn Forest;N,danger,1732100000,Kobolds in the mine;E,1
+-- "ZoneNotes:<format>" comes first, then records split by ";" with their fields split by ",":
+--   Z,m<mapID>,<name>       a zone saved under its map ID (the name may be empty)
+--   Z,n,<name>              a zone saved under its name (the game gave no map)
+--   N,<cat>,<time>,<text>   a note of the zone before it; "-" for no category or no time
+--   E,<count>               the end and the number of notes, so a cut-off copy is noticed
+-- Inside a field \b stands for \, \s for ;, \c for , and \p for |; nothing else may follow a \.
+-- The text is only ever read as data: nothing in it is run, and one broken part refuses all of it.
+ns.EXPORT_PREFIX = "ZoneNotes:"
+ns.EXPORT_FORMAT = 1
+ns.MAX_NAME = 100 -- characters (bytes) of a zone name in an import
+
+local ESCAPE = { ["\\"] = "\\b", [";"] = "\\s", [","] = "\\c", ["|"] = "\\p" }
+local UNESCAPE = { b = "\\", s = ";", c = ",", p = "|" }
+
+function ns.EscapeField(s)
+  return (s:gsub("[\\;,|]", ESCAPE))
+end
+
+-- The plain text of a field, or nil when a \ is followed by anything but b, s, c or p.
+function ns.UnescapeField(s)
+  local bad = false
+  local out = s:gsub("\\(.?)", function(c)
+    local plain = UNESCAPE[c]
+    if not plain then bad = true return "" end
+    return plain
+  end)
+  if bad then return nil end
+  return out
+end
+
+local function cleanTime(t)
+  if type(t) ~= "number" or ns.IsSecret(t) or t ~= t or t < 0 or t >= 1e10 or t ~= math.floor(t) then return nil end
+  return t
+end
+
+-- The export text of every zone with notes, or with onlyKey of that one zone: (text, notes, zones),
+-- or nil when there is nothing to export. Zones come by name, notes in their own order.
+function ns.EncodeExport(zones, onlyKey)
+  local parts = { ns.EXPORT_PREFIX .. ns.EXPORT_FORMAT }
+  local count, zoneCount = 0, 0
+  for _, row in ipairs(ns.ZoneList(zones)) do
+    local key, entry = row.key, zones[row.key]
+    local head
+    if type(key) == "number" and ns.CleanMapID(key) then
+      head = "Z,m" .. string.format("%d", key) .. "," .. ns.EscapeField(ns.CleanText(entry.name) or "")
+    elseif type(key) == "string" and ns.CleanText(key) then
+      head = "Z,n," .. ns.EscapeField(ns.CleanText(key))
+    end
+    if head and (onlyKey == nil or key == onlyKey) then
+      local lines = {}
+      for _, note in ipairs(entry.notes) do
+        local text = type(note) == "table" and ns.CleanNote(note.text)
+        if text and #lines < ns.MAX_NOTES then
+          local cat = type(note.cat) == "string" and ns.CATEGORY_LABEL[note.cat] and note.cat or "-"
+          local t = cleanTime(note.t)
+          lines[#lines + 1] = "N," .. cat .. "," .. (t and string.format("%d", t) or "-") .. "," .. ns.EscapeField(text)
+        end
+      end
+      if #lines > 0 then
+        parts[#parts + 1] = head
+        for _, line in ipairs(lines) do parts[#parts + 1] = line end
+        count, zoneCount = count + #lines, zoneCount + 1
+      end
+    end
+  end
+  if count == 0 then return nil, 0, 0 end
+  parts[#parts + 1] = "E," .. count
+  return table.concat(parts, ";"), count, zoneCount
+end
+
+local function split(s, sep)
+  local out = {}
+  for part in (s .. sep):gmatch("([^" .. sep .. "]*)" .. sep) do out[#out + 1] = part end
+  return out
+end
+
+-- One Z record: { key, name, notes = {} } or nil.
+local function readZone(f)
+  if #f ~= 3 then return nil end
+  local name = ns.UnescapeField(f[3])
+  if not name then return nil end
+  name = ns.CleanText((name:gsub("|", "")))
+  if name and (#name > ns.MAX_NAME or name:find("%c")) then return nil end
+  local key
+  if f[2] == "n" then
+    key = name
+  else
+    local digits = f[2]:match("^m(%d+)$")
+    if digits and #digits <= 9 then key = ns.CleanMapID(tonumber(digits)) end
+  end
+  if key == nil then return nil end
+  return { key = key, name = name, notes = {} }
+end
+
+-- One N record: { text, cat, t } or nil. An unknown category word (of a newer version) is dropped.
+local function readNote(f)
+  if #f ~= 4 then return nil end
+  local cat, t
+  if f[2] ~= "-" then
+    if not f[2]:match("^%l+$") then return nil end
+    cat = ns.CATEGORY_LABEL[f[2]] and f[2] or nil
+  end
+  if f[3] ~= "-" then
+    if not f[3]:match("^%d+$") or #f[3] > 10 then return nil end
+    t = tonumber(f[3])
+  end
+  local plain = ns.UnescapeField(f[4])
+  if not plain then return nil end
+  local text, cut = ns.CleanNote(plain)
+  if not text or cut then return nil end
+  return { text = text, cat = cat, t = t }
+end
+
+-- The zones and notes of an export text: { { key, name, notes = { { text, cat, t } } } }, or nil and
+-- the reason: "empty" (no text), "foreign" (not an export of Zone Notes), "newer" (a newer format)
+-- or "broken" (damaged, cut off or changed by hand).
+function ns.DecodeExport(text)
+  if type(text) ~= "string" or ns.IsSecret(text) then return nil, "empty" end
+  text = text:gsub("[\r\n]+", ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if text == "" then return nil, "empty" end
+  if text:sub(1, #ns.EXPORT_PREFIX) ~= ns.EXPORT_PREFIX then return nil, "foreign" end
+  local version = tonumber(text:match("^ZoneNotes:(%d+);") or "")
+  if not version or version < 1 then return nil, "broken" end
+  if version > ns.EXPORT_FORMAT then return nil, "newer" end
+  if text:find("|", 1, true) then return nil, "broken" end -- the format never has a bare |
+  local records = split(text, ";")
+  local out, zone, count, ended = {}, nil, 0, false
+  for i = 2, #records do
+    if ended then return nil, "broken" end
+    local f = split(records[i], ",")
+    if f[1] == "Z" then
+      zone = readZone(f)
+      if not zone then return nil, "broken" end
+      out[#out + 1] = zone
+    elseif f[1] == "N" then
+      if not zone or #zone.notes >= ns.MAX_NOTES then return nil, "broken" end
+      local note = readNote(f)
+      if not note then return nil, "broken" end
+      zone.notes[#zone.notes + 1] = note
+      count = count + 1
+    elseif f[1] == "E" and #f == 2 and f[2]:match("^%d+$") and tonumber(f[2]) == count then
+      ended = true
+    else
+      return nil, "broken"
+    end
+  end
+  if not ended then return nil, "broken" end
+  return out
+end
+
+-- Where an imported zone goes. A map ID finds the saved zone of that map, or takes over a zone saved
+-- under the same name (like ns.Entry). A zone without a map ID joins the one saved zone of that name.
+local function importKey(zones, z)
+  if type(z.key) == "number" then
+    if type(zones[z.key]) ~= "table" and z.name and type(zones[z.name]) == "table" then
+      zones[z.key] = zones[z.name]
+      zones[z.name] = nil
+    end
+    return z.key
+  end
+  if type(zones[z.key]) == "table" then return z.key end
+  local found
+  for key, entry in pairs(zones) do
+    if type(key) == "number" and type(entry) == "table" and entry.name == z.key then
+      if found then return z.key end -- two maps of that name: keep it apart
+      found = key
+    end
+  end
+  return found or z.key
+end
+
+local function hasNote(entry, text)
+  for _, note in ipairs(entry.notes) do
+    if type(note) == "table" and note.text == text then return true end
+  end
+  return false
+end
+
+-- Adds decoded zones to the saved ones. Saved notes are never changed or removed; a note whose text the
+-- zone already has is skipped, and so is every note beyond MAX_NOTES per zone.
+-- Returns { added, zones (that got new notes), same (already there), full (no room) }.
+function ns.MergeImport(zones, decoded)
+  local report = { added = 0, zones = 0, same = 0, full = 0 }
+  local touched = {}
+  for _, z in ipairs(decoded) do
+    local key = importKey(zones, z)
+    local entry = zones[key]
+    if type(entry) ~= "table" then entry = nil end
+    if entry and type(entry.notes) ~= "table" then entry.notes = {} end
+    for _, note in ipairs(z.notes) do
+      if entry and hasNote(entry, note.text) then
+        report.same = report.same + 1
+      elseif entry and #entry.notes >= ns.MAX_NOTES then
+        report.full = report.full + 1
+      else
+        if not entry then
+          entry = { name = z.name, notes = {} }
+          zones[key] = entry
+        end
+        if not entry.name then entry.name = z.name end
+        entry.notes[#entry.notes + 1] = { text = note.text, t = note.t, cat = note.cat }
+        report.added = report.added + 1
+        if not touched[key] then
+          touched[key] = true
+          report.zones = report.zones + 1
+        end
+      end
+    end
+  end
+  return report
+end
+
+-- Decodes and merges in one step: the report, or nil and the reason of ns.DecodeExport.
+function ns.ImportText(zones, text)
+  local decoded, why = ns.DecodeExport(text)
+  if not decoded then return nil, why end
+  return ns.MergeImport(zones, decoded)
+end

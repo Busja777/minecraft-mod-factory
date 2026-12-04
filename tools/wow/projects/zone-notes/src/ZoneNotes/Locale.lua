@@ -8,6 +8,8 @@ local _, ns = ...
 -- No GlobalStrings constant is spliced into a sentence: the German sentence needs its own article
 -- and case. Game terms inside sentences are written as the German client names them: Zone, Notiz
 -- (note, as in LABEL_NOTE), Chat, Fenster (window), Kategorie (category).
+-- The export text has no words of any language (ZoneNotes:1;Z,...;N,...;E,...), so an export from a German
+-- client imports on an English one and back.
 -- The category words of /zn cat (quest, gather, danger, ...) are command words and stay English; their
 -- labels in brackets ([Gefahr]) are German.
 -- Slash commands and their words stay English: players type them as they are (/zn add, /zn popup off,
@@ -63,6 +65,26 @@ T.deDE = {
   ["You have no %s notes yet. Set one with /zn cat <number> <category>."] =
     "Du hast noch keine Notizen der Kategorie %s. Ordne eine mit /zn cat <Nummer> <Kategorie> zu.",
   ["Your %s notes in every zone: %d"] = "Deine Notizen der Kategorie %s in allen Zonen: %d",
+  -- 1.3: export and import
+  ["Export"] = "Exportieren", ["Import"] = "Importieren", ["Import notes"] = "Notizen importieren",
+  ["/zn export shows all your notes as one text to copy, /zn export zone only those of this zone, /zn import opens a box to paste such a text and add its notes."] =
+    "/zn export zeigt alle deine Notizen als einen Text zum Kopieren, /zn export zone nur die dieser Zone, /zn import öffnet ein Feld, um so einen Text einzufügen und seine Notizen hinzuzufügen.",
+  ["Use /zn export or /zn export zone."] = "Nutze /zn export oder /zn export zone.",
+  ["Press Ctrl+C (Cmd+C on a Mac) to copy, then paste it into /zn import on any character."] =
+    "Kopiere mit Strg+C (Mac: Cmd+C) und füge es bei einem beliebigen Charakter mit /zn import ein.",
+  ["Notes ready to copy: %d."] = "Notizen zum Kopieren bereit: %d.",
+  ["Paste an export here and press Import notes. Your own notes are never changed or deleted."] =
+    "Füge hier einen Export ein und klicke auf Notizen importieren. Deine eigenen Notizen werden nie geändert oder gelöscht.",
+  ["There is nothing to import. Paste an export into the box first."] =
+    "Es gibt nichts zu importieren. Füge zuerst einen Export in das Feld ein.",
+  ["This is not a Zone Notes export. Nothing was imported."] = "Das ist kein Export von Zone Notes. Es wurde nichts importiert.",
+  ["This export comes from a newer version of Zone Notes. Update the addon, then try again."] =
+    "Dieser Export stammt aus einer neueren Version von Zone Notes. Aktualisiere das Addon und versuch es dann noch einmal.",
+  ["The text is broken or incomplete. Nothing was imported. Copy the whole export again."] =
+    "Der Text ist beschädigt oder unvollständig. Es wurde nichts importiert. Kopiere den ganzen Export noch einmal.",
+  ["Notes imported: %d. Zones with new notes: %d."] = "Importierte Notizen: %d. Zonen mit neuen Notizen: %d.",
+  ["Already there, skipped: %d."] = "Schon vorhanden, übersprungen: %d.",
+  ["Skipped because the zone already has %d notes: %d."] = "Übersprungen, weil die Zone schon %d Notizen hat: %d.",
 }
 
 local own = GetLocale and T[GetLocale()]
