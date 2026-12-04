@@ -13,6 +13,7 @@ local _, ns = ...
 -- Slash commands and their words stay English: players type them as they are (/metbefore note target,
 -- /metbefore forget Name-Realm, 1.2: /metbefore up, down, unrate, list up); "Name-Realm" reads the same in German.
 -- 1.2: "Daumen hoch / Daumen runter" is the German wording for thumbs up / down, "Wertung" for rating.
+-- 1.3: /metbefore search; "Suche" for search, the day stays in the form 2026-11-30 in every language.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -51,6 +52,16 @@ T.deDE = {
   ["The last %d players with a thumbs down, newest first:"] = "Die letzten %d Spieler mit Daumen runter, neueste zuerst:",
   ["/metbefore up Name-Realm or /metbefore down Name-Realm gives a player a thumbs up or down (without a name: your target), /metbefore unrate Name-Realm removes it, /metbefore list up or /metbefore list down shows only those players."] =
     "/metbefore up Name-Realm oder /metbefore down Name-Realm gibt einem Spieler Daumen hoch oder runter (ohne Name: deinem Ziel), /metbefore unrate Name-Realm löscht die Wertung, /metbefore list up oder /metbefore list down zeigt nur diese Spieler.",
+  -- 1.3: search
+  [" (%s)"] = " (%s)",
+  ["Players matching \"%s\", newest first:"] = "Spieler zur Suche „%s“, neueste zuerst:",
+  ["No remembered player matches \"%s\"."] = "Kein gemerkter Spieler passt zur Suche „%s“.",
+  ["1 more player matches, add a word to narrow the search."] =
+    "1 weiterer Spieler passt, ein weiteres Wort grenzt die Suche ein.",
+  ["%d more players match, add a word to narrow the search."] =
+    "%d weitere Spieler passen, ein weiteres Wort grenzt die Suche ein.",
+  ["/metbefore search text finds players by name, realm, zone, note, rating or the day you last met (like 2026-11-30); every word has to fit."] =
+    "/metbefore search Text findet Spieler nach Name, Realm, Zone, Notiz, Wertung oder dem Tag eures letzten Treffens (wie 2026-11-30); jedes Wort muss passen.",
 }
 
 local own = GetLocale and T[GetLocale()]

@@ -12,9 +12,10 @@ local L = ns.L
 
 ns.MAX_PEOPLE = 2000   -- players kept; the ones met longest ago go first, players with a note last
 ns.SESSION_GAP = 3600  -- seconds offline after which a saved group session counts as over
-ns.LIST = 10           -- players shown by /metbefore list
+ns.LIST = 10           -- players shown by /metbefore list (and by /metbefore search, 1.3)
 ns.MAX_NOTE = 200      -- characters of a note
-ns.DB_VERSION = 2      -- 1: 1.0 and 1.1, 2: 1.2 (thumbs rating)
+ns.DB_VERSION = 2      -- 1: 1.0 and 1.1, 2: 1.2 (thumbs rating); 1.3 (search) adds nothing to the saved data
+ns.MAX_QUERY = 100     -- characters of a search (1.3)
 
 -- Brings saved data of any older version up to date. Nothing saved is ever removed: a 1.0/1.1 player
 -- simply has no rating yet.
@@ -294,12 +295,14 @@ function ns.TooltipLines(p, now)
 end
 
 -- One line of /metbefore list: "Grumbash-Argent Dawn: 3 times, last 2 days ago in Silvermoon City [Thumbs up] - note"
--- (the rating in green or red).
-function ns.ListText(p, now)
+-- (the rating in green or red). 1.3: with `day` ("2026-11-30", the day of the last meeting) it follows the time:
+-- "last 2 days ago (2026-11-30) in ...".
+function ns.ListText(p, now, day)
   local parts = { p.name or "?" }
   local text
   if p.times and p.times > 0 then
     text = string.format(L["%s: %s, last %s"], parts[1], ns.TimesText(p.times), ns.AgoText(now - (p.last or now)))
+    if day then text = text .. string.format(L[" (%s)"], day) end
     if p.zone then text = text .. string.format(L[" in %s"], p.zone) end
   else
     text = string.format(L["%s: not met yet"], parts[1])
@@ -308,4 +311,77 @@ function ns.ListText(p, now)
   if rating then text = text .. string.format(L[" [%s]"], ns.RATING_CODE[rating] .. ns.RatingText(rating) .. "|r") end
   if p.note then text = text .. string.format(L[" - %s"], p.note) end
   return text
+end
+
+-- 1.3: search ------------------------------------------------------------------------------------------
+
+-- A text for comparing without case: ASCII and the accented capitals of Latin-1 (UTF-8 "Ä" -> "ä", "É" -> "é";
+-- string.lower only knows A-Z). Anything else stays as it is.
+function ns.Fold(text)
+  if type(text) ~= "string" then return "" end
+  text = text:lower()
+  return (text:gsub("\195([\128-\158])", function(c)
+    if c == "\151" then return nil end -- the multiplication sign has no small letter
+    return "\195" .. string.char(c:byte() + 32)
+  end))
+end
+
+-- A text cut to at most `max` bytes without splitting a UTF-8 letter.
+function ns.Shorten(text, max)
+  if #text <= max then return text end
+  local cut = max + 1
+  while cut > 1 do
+    local b = text:byte(cut)
+    if b < 128 or b >= 192 then break end
+    cut = cut - 1
+  end
+  return text:sub(1, cut - 1)
+end
+
+-- The words of a search, folded; "|" doubled as in a stored note. Empty table for an empty or unusable search.
+function ns.SearchWords(query)
+  query = ns.CleanText(query)
+  local words = {}
+  if not query then return words end
+  query = ns.Fold(ns.Shorten(query, ns.MAX_QUERY)):gsub("|", "||")
+  for w in query:gmatch("%S+") do words[#words + 1] = w end
+  return words
+end
+
+-- Everything a player can be found by, folded into one text: name with realm, the key (realm without spaces),
+-- zone, note, rating text and, when `dayOf` is given, the day of the last meeting.
+local function haystack(key, p, dayOf)
+  local parts = { key }
+  local function add(v) if type(v) == "string" then parts[#parts + 1] = v end end
+  add(p.name); add(p.zone); add(p.note)
+  add(ns.RatingText(ns.Rating(p)))
+  if dayOf and type(p.times) == "number" and p.times > 0 and type(p.last) == "number" then add(dayOf(p.last)) end
+  return ns.Fold(table.concat(parts, "\n"))
+end
+
+-- Players that contain every word of `query` (plain text, no patterns, any case), newest first, at most `n`.
+-- `dayOf(t)` turns a time into a day text such as "2026-11-30"; without it dates are not searched.
+-- → the players found (up to n), the number of all matches, nil when the query has no words.
+function ns.Search(people, query, n, dayOf)
+  local words = ns.SearchWords(query)
+  if #words == 0 then return nil, 0 end
+  local rows = {}
+  for key, p in pairs(people) do
+    if type(p) == "table" then
+      local text = haystack(key, p, dayOf)
+      local all = true
+      for _, w in ipairs(words) do
+        if not text:find(w, 1, true) then all = false; break end
+      end
+      if all then rows[#rows + 1] = { key = key, p = p } end
+    end
+  end
+  table.sort(rows, function(a, b)
+    local la, lb = type(a.p.last) == "number" and a.p.last or 0, type(b.p.last) == "number" and b.p.last or 0
+    if la ~= lb then return la > lb end
+    return a.key < b.key
+  end)
+  local out = {}
+  for i = 1, math.min(n or ns.LIST, #rows) do out[i] = rows[i].p end
+  return out, #rows
 end
