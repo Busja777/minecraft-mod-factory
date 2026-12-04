@@ -306,11 +306,17 @@
     "cfName": "Yubi's Glow Pack",
     "projectId": 1495240,
     "status": "published",
-    "version": "1.1",
-    "lastPublishedAt": "2026-04-20T15:08:36.617Z",
-    "nextUpdateDue": "2026-05-14T17:56:27.430Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.2",
+    "lastPublishedAt": "2026-12-04T19:16:50.431Z",
+    "nextUpdateDue": "2026-12-29T23:10:01.661Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10042193,
+        "version": "1.2",
+        "uploadedAt": "2026-12-04T19:16:50.431Z"
+      }
+    ],
     "game": "bedrock"
   },
   {

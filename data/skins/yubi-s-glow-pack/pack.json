@@ -113,15 +113,17 @@
           "story": "An old city patrol droid whose blue screen face still smiles at everyone, powered by the hex reactor humming in its chest."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Glow_Skins_Pack_V1_2_Complete.mcpack",
+      "status": "published",
       "note": "Yubi's glow spills into the city at night: a DJ whose headphones never go quiet, a hacker who reads the wires like a book and a droid with a smile on its screen.",
       "media": [
         "media/v1.2-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10042193,
+      "publishedAt": "2026-12-04T19:16:50.431Z",
+      "forged": true,
+      "changelog": "## V1.2 — Circuit City\n\n3 new skins join the pack: Bass Pulse, Circuit Hacker and Screen Droid.\n\nYubi's glow spills into the city at night: a DJ whose headphones never go quiet, a hacker who reads the wires like a book and a droid with a smile on its screen.\n\nNew skins:\n- **Bass Pulse** — She plays the last club in the city every night, and the cyan beat in her headphones keeps the whole district's lights pulsing.\n- **Circuit Hacker** — He hides under a lime-lit hood and draws a new circuit on his own chest every time he breaks into a system.\n- **Screen Droid** — An old city patrol droid whose blue screen face still smiles at everyone, powered by the hex reactor humming in its chest.\n\nThis download contains all 11 skins of the pack, so new players get everything in one file.\n\n![V1.2 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/yubi-s-glow-pack/media/v1.2-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -207,5 +209,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo, a single blocky Minecraft-style figure in matte pitch-black armour and hood, four glowing teal-cyan eye pixels, thin cyan circuit lines glowing across the chest and a cyan stripe on the boots, dramatic neon cyan rim light and soft bloom, dark near-black background with faint mist, centered, high contrast, no text",
-  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style figures standing side by side in matte black armour: left with glowing teal-cyan eyes and cyan circuit lines, centre with a hot-pink slit visor and pink circuit lines, right with a glowing orange visor band and orange circuit lines, each with matching glowing boot stripes; night-time rooftop cityscape with dark fog and neon reflections; big stylised glowing title text \"Yubi's Glow Pack\" across the top"
+  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style figures standing side by side in matte black armour: left with glowing teal-cyan eyes and cyan circuit lines, centre with a hot-pink slit visor and pink circuit lines, right with a glowing orange visor band and orange circuit lines, each with matching glowing boot stripes; night-time rooftop cityscape with dark fog and neon reflections; big stylised glowing title text \"Yubi's Glow Pack\" across the top",
+  "collection": "media/collection.png"
 }
