@@ -24,6 +24,30 @@ function ns.OtherLines(others, hidden)
   return lines
 end
 
+-- 1.3: the past sessions as chat lines, newest first: one line per session with when it ended, how long it
+-- lasted, the character and every faction's gain. nowTime: time() now.
+function ns.HistoryLines(history, nowTime)
+  local lines = {}
+  if type(history) ~= "table" or #history == 0 then return lines end
+  lines[1] = L["Past sessions"] .. ":"
+  for _, entry in ipairs(history) do
+    local ago = nowTime - entry.ended
+    local played = ns.FormatDuration(entry.seconds)
+    local head
+    if ago < 60 then
+      head = string.format(L["just now, played %s"], played)
+    else
+      head = string.format(L["%s ago, played %s"], ns.FormatDuration(ago), played)
+    end
+    if entry.char then head = head .. " " .. GREY .. "(" .. entry.char .. ")|r" end
+    local parts = {}
+    for _, f in ipairs(entry.factions) do parts[#parts + 1] = f.name .. " " .. coloured(f.gained) end
+    if entry.more and entry.more > 0 then parts[#parts + 1] = GREY .. string.format(L["and %d more"], entry.more) .. "|r" end
+    lines[#lines + 1] = head .. ": " .. table.concat(parts, ", ")
+  end
+  return lines
+end
+
 -- The four lines of the watched faction ({ label, value } each), since 1.2 followed by the other factions.
 function ns.Lines(view, others, hidden)
   local lines = ns.WatchedLines(view)
@@ -163,6 +187,15 @@ SlashCmdList.REPSESSION = function(msg)
   elseif cmd == "reset" then
     ns.Reset()
     print(L["Session started again."])
+  elseif cmd == "history" then
+    if not ns.db then return end
+    local lines = ns.HistoryLines(ns.db.history, time())
+    if #lines == 0 then print(L["No past sessions yet. A session is kept when you log out or start a new one."]) end
+    for _, line in ipairs(lines) do print(line) end
+  elseif cmd == "history clear" then
+    if not ns.db then return end
+    ns.db.history = {}
+    print(L["History cleared."])
   elseif cmd == "show" then
     ns.Toggle()
   elseif cmd == "others on" or cmd == "others off" or cmd == "others" then
@@ -177,5 +210,6 @@ SlashCmdList.REPSESSION = function(msg)
   else
     print(L["/rs shows the watched faction in chat, /rs show opens the window, /rs reset starts a new session."])
     print(L["/rs others off shows only the watched faction, /rs others on every faction you gain reputation with."])
+    print(L["/rs history lists your last sessions, /rs history clear deletes them."])
   end
 end

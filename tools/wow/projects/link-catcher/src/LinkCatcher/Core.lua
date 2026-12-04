@@ -5,6 +5,7 @@ local _, ns = ...
 ns.MAX_URLS = 500        -- links remembered for clicking; older ones fall back to the link text
 ns.DEFAULT_LINES = 100   -- lines /linkcatcher copy takes from the chat window
 ns.MAX_LINES = 500
+ns.MAX_HISTORY = 50      -- links kept in the saved link history (1.3)
 ns.COLOR = "ff3fa9f5"    -- light blue, readable on the dark chat background
 ns.LINK_TYPE = "addon:LinkCatcher:"
 
@@ -274,4 +275,48 @@ function ns.TabTitle(name)
   name = ns.StripCodes(name):gsub("^%s+", ""):gsub("%s+$", "")
   if name == "" then return ns.L["Copy tab"] end
   return string.format(ns.L["Copy tab: %s"], name)
+end
+
+-- 1.3: the link history ---------------------------------------------------------------------------------
+-- A list of web addresses, newest first, each one once. Only the addresses are kept: no author,
+-- channel or time, so the saved file holds nothing else of the chat.
+
+-- Whether a saved value can be an entry of the history: a non-empty address without escape codes.
+local function historyEntry(v)
+  return not ns.IsSecret(v) and type(v) == "string" and v ~= "" and not v:find("|", 1, true)
+end
+
+-- The saved history made safe: anything that is not a list becomes an empty one, broken entries and
+-- doubles are dropped (the newer one stays), only the newest MAX_HISTORY are kept.
+function ns.CleanHistory(list)
+  local out, seen = {}, {}
+  if ns.IsSecret(list) or type(list) ~= "table" then return out end
+  for _, v in ipairs(list) do
+    if #out >= ns.MAX_HISTORY then break end
+    if historyEntry(v) and not seen[v] then
+      seen[v] = true
+      out[#out + 1] = v
+    end
+  end
+  return out
+end
+
+-- Puts an address at the top of the history; an address already there moves up instead of
+-- appearing twice. The oldest fall out beyond MAX_HISTORY. Returns whether the list changed.
+function ns.AddHistory(list, url)
+  if not historyEntry(url) then return false end
+  for i = #list, 1, -1 do
+    if list[i] == url then table.remove(list, i) end
+  end
+  table.insert(list, 1, url)
+  for i = #list, ns.MAX_HISTORY + 1, -1 do list[i] = nil end
+  return true
+end
+
+-- "/linkcatcher history 3" → 3 when the history holds that many links; anything else → nil.
+function ns.HistoryIndex(arg, count)
+  if type(arg) ~= "string" or not arg:find("^%d+$") then return nil end
+  local n = tonumber(arg)
+  if n < 1 or n > count then return nil end
+  return n
 end

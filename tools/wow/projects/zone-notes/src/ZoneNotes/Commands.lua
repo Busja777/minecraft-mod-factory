@@ -1,12 +1,13 @@
 local _, ns = ...
 local L = ns.L
 
--- /zn shows the notes of the zone you are in; add, list, remove, all, cat, find, window, popup, quiet and
--- help do the rest.
+-- /zn shows the notes of the zone you are in; add, list, remove, all, cat, find, window, popup, quiet,
+-- export, import and help do the rest.
 
 local function help()
   ns.Print(L["/zn add <text> notes something for this zone, /zn list shows its notes, /zn remove <number> deletes one, /zn all lists every zone with notes, /zn window opens the notes window, /zn popup on or off switches the window on arrival, /zn quiet on or off switches the chat lines on arrival."])
   ns.Print(string.format(L["/zn cat <number> <category> puts a note into a category (%s), /zn cat <number> none takes it out again, /zn list <category> shows only those notes of this zone, /zn find <category> shows them from every zone."], ns.CategoryWords()))
+  ns.Print(L["/zn export shows all your notes as one text to copy, /zn export zone only those of this zone, /zn import opens a box to paste such a text and add its notes."])
 end
 
 local function unknownCategory()
@@ -111,6 +112,27 @@ local function remove(key, name, rest)
   ns.Refresh(key)
 end
 
+-- 1.3: /zn export (every zone) or /zn export zone (the zone you are in).
+local function export(key, name, rest)
+  rest = rest:lower()
+  local only
+  if rest == "zone" then
+    if key == nil then return noZone() end
+    only = key
+  elseif rest ~= "" then
+    ns.Print(L["Use /zn export or /zn export zone."])
+    return
+  end
+  if only ~= nil then ns.Entry(ns.Zones(), key, name, false) end -- a zone saved under its name moves to its map
+  local text, count = ns.EncodeExport(ns.Zones(), only)
+  if not text then
+    if only ~= nil then return noNotes(key, name) end
+    ns.Print(L["You have no notes yet. Add one with /zn add <text>."])
+    return
+  end
+  ns.ShowExport(text, count)
+end
+
 local function all()
   local rows = ns.ZoneList(ns.Zones())
   if #rows == 0 then
@@ -165,6 +187,10 @@ SlashCmdList.ZONENOTES = function(msg)
     onOff("quiet", rest:lower(), L["Use /zn quiet on or /zn quiet off."],
       L["No chat lines when you enter a zone."],
       L["Your notes show in chat when you enter a zone."])
+  elseif cmd == "export" then
+    export(key, name, rest)
+  elseif cmd == "import" then
+    ns.ShowImport()
   elseif cmd == "help" then
     help()
   else

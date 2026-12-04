@@ -32,10 +32,21 @@ function ns.Filter(_, _, msg, ...)
   if ns.IsSecret(msg) or type(msg) ~= "string" then return false end
   if msg ~= lastIn then
     lastIn = msg
+    local from = ns.store.last
     lastOut = ns.Linkify(msg, ns.store)
+    for id = from + 1, ns.store.last do ns.Record(ns.store.urls[id]) end
   end
   if lastOut == msg then return false end
   return false, lastOut, ...
+end
+
+-- 1.3: every caught address goes to the top of the saved link history, unless the player turned it off.
+function ns.HistoryOn()
+  return ns.db ~= nil and ns.db.keepHistory ~= false
+end
+
+function ns.Record(url)
+  if ns.HistoryOn() then ns.AddHistory(ns.db.history, url) end
 end
 
 -- The chat filter moved into ChatFrameUtil in newer clients; the old global may still be there.
@@ -79,13 +90,16 @@ function ns.Install()
   end
 end
 
+local HISTORY_HELP = L["/linkcatcher history shows the last web links from chat, newest first (/linkcatcher history 2 opens the second one alone), /linkcatcher history clear forgets them, /linkcatcher history off stops keeping them. The history stays on your computer."]
+local PRESS = L["Press Ctrl+C (Cmd+C on a Mac) to copy, Escape to close."]
+
 local HELP = L["/linkcatcher copy shows the last lines of your main chat window to copy (/linkcatcher copy 50 for 50 lines), /linkcatcher tab the whole chat tab you have open (/linkcatcher tab 2 for the second tab), /linkcatcher on and /linkcatcher off switch the clickable links on and off. Click a link in chat to copy it."]
 
 -- Opens the copy box with lines read from a chat window, or says why there is nothing to show.
 local function showLines(title, lines, skipped)
   if not lines then return ns.Print(L["The chat window cannot be read."]) end
   if #lines == 0 then return ns.Print(L["There is nothing to copy."]) end
-  local hint = L["Press Ctrl+C (Cmd+C on a Mac) to copy, Escape to close."]
+  local hint = PRESS
   if skipped > 0 then hint = string.format(L["%d hidden lines left out. "], skipped) .. hint end
   ns.ShowText(title, table.concat(lines, "\n"), hint)
 end
@@ -130,6 +144,46 @@ function ns.CopyTab(arg)
   showLines(ns.TabTitle((windowInfo(frame))), lines, skipped)
 end
 
+-- The whole history in the copy box, newest first, or one link of it alone ("/linkcatcher history 2").
+function ns.ShowHistory(arg)
+  if not ns.HistoryOn() then return ns.Print(L["The link history is off right now."]) end
+  local list = ns.db.history
+  if #list == 0 then return ns.Print(L["The link history is empty."]) end
+  arg = arg or ""
+  if arg ~= "" then
+    local n = ns.HistoryIndex(arg, #list)
+    if not n then return ns.Print(string.format(L["Links in the history are numbered 1 to %d."], #list)) end
+    return ns.ShowUrl(list[n])
+  end
+  ns.ShowText(L["Link history"], table.concat(list, "\n"), L["Newest first. "] .. PRESS, true)
+end
+
+-- Forgets every saved link. The box closes when it shows the history.
+function ns.ClearHistory(text)
+  local list = ns.db.history
+  for i = #list, 1, -1 do list[i] = nil end
+  local f = ns.Window()
+  if f and f.history then f:Hide() end
+  ns.Print(text or L["The link history is cleared."])
+end
+
+function ns.HistoryCommand(arg)
+  local word = (arg or ""):lower()
+  if word == "clear" then
+    ns.ClearHistory()
+  elseif word == "off" then
+    ns.db.keepHistory = false
+    ns.ClearHistory(L["The link history is off and cleared."])
+  elseif word == "on" then
+    ns.db.keepHistory = true
+    ns.Print(L["Web links from chat are kept in the link history."])
+  elseif word == "" or word:find("^%d+$") then
+    ns.ShowHistory(word)
+  else
+    ns.Print(HISTORY_HELP)
+  end
+end
+
 function ns.Command(input)
   local cmd, rest = strtrim(input or ""):match("^(%S*)%s*(.-)$")
   cmd = cmd:lower()
@@ -137,11 +191,14 @@ function ns.Command(input)
     ns.Copy(rest)
   elseif cmd == "tab" then
     ns.CopyTab(rest)
+  elseif cmd == "history" then
+    ns.HistoryCommand(rest)
   elseif cmd == "on" or cmd == "off" then
     ns.db.enabled = cmd == "on"
     ns.Print(cmd == "on" and L["Web links in chat are clickable."] or L["Web links in chat stay plain text."])
   else
     ns.Print(HELP)
+    ns.Print(HISTORY_HELP)
     if not ns.Enabled() then ns.Print(L["Clickable links are off right now."]) end
     if ns.filters == false then ns.Print(L["This game version does not let addons change chat lines, so links stay plain text."]) end
   end
@@ -157,6 +214,9 @@ events:SetScript("OnEvent", function(self, _, name)
   self:UnregisterEvent("ADDON_LOADED")
   if type(LinkCatcherDB) ~= "table" then LinkCatcherDB = {} end
   if LinkCatcherDB.enabled == nil then LinkCatcherDB.enabled = true end
+  -- 1.3: the history is new; saved data of 1.0 to 1.2 has none. A broken one is cleaned, not lost.
+  if LinkCatcherDB.keepHistory == nil then LinkCatcherDB.keepHistory = true end
+  LinkCatcherDB.history = LinkCatcherDB.keepHistory ~= false and ns.CleanHistory(LinkCatcherDB.history) or {}
   ns.db = LinkCatcherDB
   ns.Install()
 end)

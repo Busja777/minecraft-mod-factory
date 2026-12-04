@@ -107,6 +107,30 @@ T.deDE = {
   ["Set %s holds %d macros. /macroshelf delset %s confirm deletes the set, your macros stay."] =
     "Das Set %s enthält %d Makros. /macroshelf delset %s confirm löscht das Set, deine Makros bleiben.",
   ["Set %s deleted. Your macros are unchanged."] = "Set %s gelöscht. Deine Makros bleiben unverändert.",
+  -- 1.3: undo. "Rückgängig" is the word of the game's and every editor's undo.
+  ["Undo"] = "Rückgängig",
+  ["There is nothing to undo."] = "Es gibt nichts rückgängig zu machen.",
+  ["Undo is refused in combat, macros cannot be changed there. Try again after the fight."] =
+    "Im Kampf lässt sich das nicht rückgängig machen, Makros können dort nicht geändert werden. Versuch es nach dem Kampf noch einmal.",
+  ["This game client does not let addons change macros."] = "Dieser Spielclient lässt Addons keine Makros ändern.",
+  ["Undo: %s."] = "Rückgängig: %s.",
+  ["import"] = "Import", ["restore"] = "Wiederherstellung", ["backup"] = "Sicherung",
+  ["load set %s"] = "Laden von Set %s", ["save set %s"] = "Speichern von Set %s", ["delete set %s"] = "Löschen von Set %s",
+  ["Deleted again: %s."] = "Wieder gelöscht: %s.",
+  ["Text and icon put back: %s."] = "Text und Symbol zurückgesetzt: %s.",
+  ["Left as it is, changed or removed since: %s."] = "Unverändert gelassen, inzwischen geändert oder entfernt: %s.",
+  ["Account backup put back as it was."] = "Die Sicherung der allgemeinen Makros ist wieder wie vorher.",
+  ["Character backup put back as it was."] = "Die Sicherung der Charaktermakros ist wieder wie vorher.",
+  ["The account backup was changed since, so it was left as it is."] =
+    "Die Sicherung der allgemeinen Makros wurde inzwischen geändert und bleibt deshalb, wie sie ist.",
+  ["The character backup was changed since, so it was left as it is."] =
+    "Die Sicherung der Charaktermakros wurde inzwischen geändert und bleibt deshalb, wie sie ist.",
+  ["Set %s is as it was before."] = "Set %s ist wieder wie vorher.",
+  ["Set %s was changed since, so it was left as it is."] = "Set %s wurde inzwischen geändert und bleibt deshalb, wie es ist.",
+  ["Next undo: %s from %s."] = "Als Nächstes rückgängig: %s vom %s.",
+  ["Nothing more to undo."] = "Mehr gibt es nicht rückgängig zu machen.",
+  ["/macroshelf undo takes back the last change Macro Shelf made to your macros, backup or sets, one step at a time, up to %d steps."] =
+    "/macroshelf undo nimmt die letzte Änderung von Macro Shelf an deinen Makros, der Sicherung oder den Sets zurück, Schritt für Schritt, bis zu %d Schritte.",
   -- help
   ["/macroshelf opens the window, /macroshelf export shows your macros as text, /macroshelf import opens the paste box, /macroshelf backup saves your macros, /macroshelf restore creates the missing ones from the backup. Short form: /mshelf."] =
     "/macroshelf öffnet das Fenster, /macroshelf export zeigt deine Makros als Text, /macroshelf import öffnet das Feld zum Einfügen, /macroshelf backup sichert deine Makros, /macroshelf restore erstellt die fehlenden aus der Sicherung. Kurzform: /mshelf.",

@@ -230,6 +230,8 @@ local function nameList(list)
   return table.concat(names, ", ")
 end
 
+ns.NameList = nameList -- 1.3: the undo report names macros the same way
+
 -- The lines that tell the player what a plan did.
 function ns.Report(plan)
   local lines = {}
@@ -353,4 +355,112 @@ function ns.SplitName(text)
   local confirm = #words == 2 and words[2]:lower() == ns.CONFIRM
   if #words > 2 or (#words == 2 and not confirm) then return nil, false, "extra" end
   return words[1], confirm
+end
+
+-- ── undo (1.3) ────────────────────────────────────────────────────────────────────────────────
+--
+-- Before Macro Shelf changes anything it notes what was there, so /macroshelf undo can take it back.
+-- db.undo = { ["Name-Realm"] = { entry, ... } }, oldest first, at most MAX_UNDO entries per character
+-- (character macros and the character backup belong to one character, so each keeps its own list).
+-- entry = { action = "import" | "restore" | "load" | "backup" | "save" | "delset", set = "raid" (sets only),
+--           at = t, items = { item, ... } }
+-- item, one thing that was written, with what was there before and what Macro Shelf left there:
+--   { what = "macro", scope = "account" | "character", name = "Pull", before = nil (created) or { icon, body },
+--     after = { body } }                                     read back from the game after the change
+--   { what = "backup", place = "account" | "Name-Realm", before = backup or nil, after = backup or nil }
+--   { what = "set", name = "raid", index = n, before = set or nil, after = set or nil }
+-- An undo only writes "before" back when the target still holds exactly "after"; anything changed or
+-- removed since is left alone and named. That check is also why the list may stay across reloads.
+
+ns.MAX_UNDO = 10
+
+-- A deep copy of plain saved data.
+function ns.Copy(value)
+  if type(value) ~= "table" then return value end
+  local out = {}
+  for k, v in pairs(value) do out[k] = ns.Copy(v) end
+  return out
+end
+
+-- Whether two pieces of plain saved data hold the same (nil equals only nil).
+function ns.Same(a, b)
+  if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+  for k, v in pairs(a) do
+    if not ns.Same(v, b[k]) then return false end
+  end
+  for k in pairs(b) do
+    if a[k] == nil then return false end
+  end
+  return true
+end
+
+-- Adds an entry on top; the oldest falls off beyond MAX_UNDO. An entry without items is not kept.
+function ns.Push(stack, entry)
+  if type(entry) ~= "table" or type(entry.items) ~= "table" or #entry.items == 0 then return false end
+  stack[#stack + 1] = entry
+  while #stack > ns.MAX_UNDO do table.remove(stack, 1) end
+  return true
+end
+
+local ACTIONS = { import = true, restore = true, load = true, backup = true, save = true, delset = true }
+
+local function goodItem(item)
+  if type(item) ~= "table" then return false end
+  if item.what == "macro" then
+    return (item.scope == "account" or item.scope == "character") and type(item.name) == "string"
+      and type(item.after) == "table" and type(item.after.body) == "string"
+      and (item.before == nil or (type(item.before) == "table" and type(item.before.body) == "string"))
+  elseif item.what == "backup" then
+    return type(item.place) == "string" and (item.before == nil or type(item.before) == "table")
+      and (item.after == nil or type(item.after) == "table")
+  elseif item.what == "set" then
+    return type(item.name) == "string" and (item.before == nil or type(item.before) == "table")
+      and (item.after == nil or type(item.after) == "table")
+  end
+  return false
+end
+
+-- Makes db.undo usable from whatever was saved: 1.2 and older have none, broken entries are dropped.
+function ns.CleanUndo(undo)
+  local out = {}
+  if type(undo) ~= "table" then return out end
+  for key, stack in pairs(undo) do
+    if type(key) == "string" and type(stack) == "table" then
+      local list = {}
+      for _, entry in ipairs(stack) do
+        if type(entry) == "table" and ACTIONS[entry.action] and type(entry.items) == "table" then
+          local items = {}
+          for _, item in ipairs(entry.items) do
+            if goodItem(item) then items[#items + 1] = item end
+          end
+          if #items > 0 then
+            list[#list + 1] = { action = entry.action, set = type(entry.set) == "string" and entry.set or nil,
+              at = type(entry.at) == "number" and entry.at or nil, items = items }
+          end
+        end
+      end
+      while #list > ns.MAX_UNDO do table.remove(list, 1) end
+      if #list > 0 then out[key] = list end
+    end
+  end
+  return out
+end
+
+-- Whether an entry changes macros of the game (its undo then needs the macro functions, not in combat).
+function ns.TouchesMacros(entry)
+  for _, item in ipairs(entry.items) do
+    if item.what == "macro" then return true end
+  end
+  return false
+end
+
+-- What an entry did, for the undo report: "import", "load set raid".
+function ns.ActionLabel(entry)
+  local set = (entry.set or "?"):gsub("|", "||")
+  if entry.action == "import" then return L["import"] end
+  if entry.action == "restore" then return L["restore"] end
+  if entry.action == "backup" then return L["backup"] end
+  if entry.action == "load" then return string.format(L["load set %s"], set) end
+  if entry.action == "save" then return string.format(L["save set %s"], set) end
+  return string.format(L["delete set %s"], set)
 end

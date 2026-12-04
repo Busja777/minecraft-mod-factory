@@ -28,6 +28,15 @@
       "file": "MacroShelf-1.2.zip",
       "changelog": "## Macro Shelf 1.2\n\n- New: **named macro sets**, for example one for raids and one for PvP. `/macroshelf save raid` saves your account macros and the macros of the character you are playing as the set \"raid\". Up to 20 sets.\n- `/macroshelf load raid` creates the macros of the set that are missing, like a restore: a macro of the same name is skipped and named in chat, nothing is deleted.\n- `/macroshelf load raid confirm` also gives those macros the text and icon from the set. Their names stay, macros that are not in the set stay, and a name you have twice is left alone.\n- `/macroshelf sets` lists your sets with how many macros each holds and when it was saved. Sets belong to your account, so a set saved on one character loads on another one, character macros included, as far as free slots allow.\n- Saving under a name that already exists only replaces that set with `/macroshelf save raid confirm`, and `/macroshelf delset raid confirm` deletes a set. Deleting a set never touches your macros.\n- Loading a set is refused in combat. When no macros can be read at that moment, no set is saved.\n- Set names are one word of up to 20 characters; capitals do not matter when you type them. All new texts are in German on German clients, the commands stay English.\n- Everything from 1.1 stays: backup, restore, export and import work as before, and your backups are kept.",
       "status": "due"
+    },
+    {
+      "version": "1.3",
+      "file": "MacroShelf-1.3.zip",
+      "changelog": "## Macro Shelf 1.3\n\n- New: **undo**. `/macroshelf undo` takes back the last change Macro Shelf made: macros created by an import, a restore or a set load are deleted again, macros changed by `/macroshelf load <name> confirm` get their old text and icon back, and a backup or a saved, replaced or deleted set is put back as it was before. A macro that undo deletes also leaves your action bars, as with any deleted macro.\n- Type it again to go further back, up to 10 steps. Each character keeps its own list, and it stays after a reload or a logout.\n- Undo only acts on what is still exactly as Macro Shelf left it. A macro, backup or set you changed or removed since is left alone and named in chat, and a macro name you now have twice is not touched.\n- Undoing macros is refused in combat; the step stays on the list for after the fight. Undoing a backup or a set works at any time.\n- The window has a new Undo button, and the window is a little wider for it. The button is greyed out when there is nothing to undo.\n- Actions that change nothing, like an import of macros you already have, add no step.\n- All new texts are in German on German clients, the command stays English.\n- Everything from 1.2 stays: backup, restore, export, import and the named sets work as before, and your backups and sets are kept.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

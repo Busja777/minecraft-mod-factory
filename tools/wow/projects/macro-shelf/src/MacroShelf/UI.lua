@@ -6,7 +6,8 @@ local L = ns.L
 local ui
 
 -- 1.1: wider window and buttons, room for the German texts ("Wiederherstellen", the hints).
-local WIDTH, HEIGHT = 600, 420 -- 1.0: 520 x 420
+-- 1.3: wider again for the fifth button, Undo.
+local WIDTH, HEIGHT = 660, 420 -- 1.0: 520 x 420, 1.1: 600 x 420
 local BUTTON = 120             -- 1.0: 90
 local GAP = 4
 
@@ -45,6 +46,8 @@ local function create()
   f.backupButton:SetPoint("TOPLEFT", 14 + 2 * (BUTTON + GAP), -30)
   f.restoreButton = button(f, L["Restore"], BUTTON, function() ns.SetStatus(ns.Restore()) end)
   f.restoreButton:SetPoint("TOPLEFT", 14 + 3 * (BUTTON + GAP), -30)
+  f.undoButton = button(f, L["Undo"], BUTTON, function() ns.SetStatus(ns.Undo()) end)
+  f.undoButton:SetPoint("TOPLEFT", 14 + 4 * (BUTTON + GAP), -30)
 
   f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   f.hint:SetPoint("TOPLEFT", 16, -58)
@@ -84,6 +87,12 @@ local function create()
   return f
 end
 
+-- 1.3: the Undo button only works when this character has something to undo.
+local function refreshUndo()
+  if not ui then return end
+  if #ns.UndoStack() > 0 then ui.undoButton:Enable() else ui.undoButton:Disable() end
+end
+
 local function open(mode)
   if not ns.db then return end
   ui = ui or create()
@@ -93,6 +102,7 @@ local function open(mode)
   ui.importButton:SetEnabled(mode ~= "import")
   ui.create:SetShown(mode == "import")
   ui.status:SetText(ns.BackupStatus())
+  refreshUndo()
 end
 
 function ns.ShowExport()
@@ -120,6 +130,7 @@ end
 function ns.SetStatus(lines)
   for _, line in ipairs(lines) do ns.Print(line) end
   if ui and ui:IsShown() then ui.status:SetText(table.concat(lines, " ")) end
+  refreshUndo()
 end
 
 function ns.ImportFromBox()

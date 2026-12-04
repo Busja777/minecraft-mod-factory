@@ -2,11 +2,12 @@ local _, ns = ...
 local L = ns.L
 
 -- /lw add, /lw remove, /lw list, /lw sound and /lw help; since 1.2 the lists: /lw lists, /lw new,
--- /lw use, /lw rename and /lw dellist.
+-- /lw use, /lw rename and /lw dellist; since 1.3 /lw source.
 
 local function help()
   ns.Print(L["/lw add <item> puts an item on your wish list (shift-click the item into the chat line, or type its item ID), /lw remove <item or number> takes it off, /lw list shows the list, /lw sound on or off switches the alert sound."])
   ns.Print(L["Several lists: /lw new <name> starts one, /lw use <name> switches to it, /lw add <name> <item> adds to a chosen list, /lw lists shows them all, /lw rename <name> <new name> and /lw dellist <name> change them."])
+  ns.Print(L["/lw source <item or number> <text> notes where an item drops, for example Mythic+ Ara-Kara or a vendor, /lw source <item or number> clear removes the note."])
 end
 
 local function badName()
@@ -163,6 +164,39 @@ local function dellist(rest)
   end
 end
 
+-- /lw source [list] <item or number> [text | clear]: notes, shows or clears where a wish drops.
+local function source(rest)
+  local list, after = target(rest)
+  if not list then return end
+  local item, text = ns.SplitItem(after)
+  if item == "" or #ns.ParseItems(item) == 0 then
+    ns.Print(L["/lw source <item or number> <text> notes where an item drops, for example Mythic+ Ara-Kara or a vendor, /lw source <item or number> clear removes the note."])
+    return
+  end
+  local w = ns.FindWishes(ns.db.wishes, item, ns.ListWishes(ns.db, list))[1]
+  if not w then
+    ns.Print(L["That item is not on your wish list. See /lw list for the numbers."])
+    return
+  end
+  if text == "" then -- show what is noted
+    if w.source then
+      ns.Print(string.format(L["Source of %s: %s"], ns.WishText(w), w.source))
+    else
+      ns.Print(string.format(L["No source noted for %s. Add one with /lw source and the item or its number, then the text."], ns.WishText(w)))
+    end
+    return
+  end
+  if text:lower() == "clear" then text = "" end
+  local result = ns.SetSource(w, text)
+  if result == "set" then
+    ns.Print(string.format(L["Source of %s: %s"], ns.WishText(w), w.source))
+  elseif result == "cleared" then
+    ns.Print(string.format(L["Source of %s cleared."], ns.WishText(w)))
+  else
+    ns.Print(string.format(L["A source note is up to %d characters."], ns.MAX_SOURCE))
+  end
+end
+
 local function sound(rest)
   local word = strtrim(rest):lower()
   if word == "on" then
@@ -200,6 +234,8 @@ SlashCmdList.LOOTWISHES = function(msg)
     rename(rest)
   elseif cmd == "dellist" then
     dellist(rest)
+  elseif cmd == "source" or cmd == "src" then
+    source(rest)
   elseif cmd == "sound" then
     sound(rest)
   elseif msg:find("|Hitem:", 1, true) then

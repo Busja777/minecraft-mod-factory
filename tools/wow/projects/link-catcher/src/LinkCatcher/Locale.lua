@@ -34,6 +34,18 @@ T.deDE = {
   ["Copy tab: %s"] = "Tab kopieren: %s",
   ["Chat tabs are numbered 1 to %d."] = "Chat-Tabs sind von 1 bis %d nummeriert.",
   ["Chat tab %d is not in use."] = "Chat-Tab %d wird nicht benutzt.",
+  -- 1.3: link history. "Verlauf" as the German client names a history; "löschen" for clear.
+  ["Link history"] = "Link-Verlauf",
+  ["Clear history"] = "Verlauf löschen",
+  ["Newest first. "] = "Neueste zuerst. ",
+  ["The link history is empty."] = "Der Link-Verlauf ist leer.",
+  ["The link history is cleared."] = "Der Link-Verlauf ist gelöscht.",
+  ["Links in the history are numbered 1 to %d."] = "Die Links im Verlauf sind von 1 bis %d nummeriert.",
+  ["Web links from chat are kept in the link history."] = "Weblinks aus dem Chat werden im Link-Verlauf behalten.",
+  ["The link history is off and cleared."] = "Der Link-Verlauf ist ausgeschaltet und gelöscht.",
+  ["The link history is off right now."] = "Der Link-Verlauf ist gerade ausgeschaltet.",
+  ["/linkcatcher history shows the last web links from chat, newest first (/linkcatcher history 2 opens the second one alone), /linkcatcher history clear forgets them, /linkcatcher history off stops keeping them. The history stays on your computer."] =
+    "/linkcatcher history zeigt die letzten Weblinks aus dem Chat, die neuesten zuerst (/linkcatcher history 2 öffnet den zweiten einzeln), /linkcatcher history clear vergisst sie, /linkcatcher history off hört auf, sie zu behalten. Der Verlauf bleibt auf deinem Computer.",
 }
 
 local own = GetLocale and T[GetLocale()]

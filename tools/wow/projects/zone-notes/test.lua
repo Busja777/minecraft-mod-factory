@@ -78,6 +78,10 @@ test("addon defines only its own globals", function(wow, installed, before)
   wow.slash("/zn quiet on")
   wow.slash("/zn remove 1")
   wow.slash("/zonenotes help")
+  wow.slash("/zn add Again")
+  wow.slash("/zn export")
+  wow.slash("/zn export zone")
+  wow.slash("/zn import")
   go(wow, { map = 52, zone = "Westfall" })
   local allowed = { ZoneNotesDB = true, ZoneNotesFrame = true, SLASH_ZONENOTES1 = true, SLASH_ZONENOTES2 = true }
   for _, name in ipairs(STAND_IN) do installed[name] = true end
@@ -263,8 +267,9 @@ test("/zn list and /zn show the notes of this zone, /zn also the commands", func
   eq(out[1], P .. "No notes for Westfall yet. Add one with /zn add <text>.")
   eq(has(out[2], "/zn add <text> notes something for this zone"), true, out[2])
   wow.slash("/zn help")
-  eq(has(wow.chat[#wow.chat - 1], "/zn quiet on or off"), true)
-  eq(has(lastChat(wow), "/zn cat <number> <category>"), true, "the second help line (1.2)")
+  eq(has(wow.chat[#wow.chat - 2], "/zn quiet on or off"), true)
+  eq(has(wow.chat[#wow.chat - 1], "/zn cat <number> <category>"), true, "the second help line (1.2)")
+  eq(has(lastChat(wow), "/zn export"), true, "the third help line (1.3)")
 end)
 
 test("/zn remove deletes one note by its number and drops an empty zone", function(wow)
@@ -524,7 +529,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     eq(placeholders(text), placeholders(key), key)
     eq(select(2, key:gsub("<", "")), select(2, text:gsub("<", "")), "the hints in brackets stay: " .. key)
   end
-  eq(n, 42, "every text on screen has its German one (23 in 1.1, 19 more for the categories in 1.2)")
+  eq(n, 57, "every text on screen has its German one (23 in 1.1, 19 more for the categories in 1.2, 15 for export and import in 1.3)")
 end)
 
 test("an English client keeps the English texts", function(wow)
@@ -741,7 +746,7 @@ test("German client: categories in German, the category words stay English", fun
   wow.slash("/zn window")
   eq(ZoneNotesFrame.body:GetText(), "1. [Sammeln] Herbs behind the inn\n2. Kobolds in the mine")
   wow.slash("/zn help")
-  eq(lastChat(wow), P .. "/zn cat <Nummer> <Kategorie> ordnet eine Notiz einer Kategorie zu (" .. ns.CategoryWords() .. "), /zn cat <Nummer> none nimmt sie wieder heraus, /zn list <Kategorie> zeigt nur diese Notizen der Zone, /zn find <Kategorie> zeigt sie aus allen Zonen.")
+  eq(wow.chat[#wow.chat - 1], P .. "/zn cat <Nummer> <Kategorie> ordnet eine Notiz einer Kategorie zu (" .. ns.CategoryWords() .. "), /zn cat <Nummer> none nimmt sie wieder heraus, /zn list <Kategorie> zeigt nur diese Notizen der Zone, /zn find <Kategorie> zeigt sie aus allen Zonen.")
 end)
 
 test("1.2 commands before login change nothing and make no globals", function(wow, installed, before)
@@ -756,6 +761,394 @@ test("1.2 commands before login change nothing and make no globals", function(wo
   wow.slash("/zn cat 1 quest")
   wow.slash("/zn find quest")
   wow.slash("/zn list quest")
+  local allowed = { ZoneNotesDB = true, SLASH_ZONENOTES1 = true, SLASH_ZONENOTES2 = true }
+  for _, name in ipairs(STAND_IN) do installed[name] = true end
+  for k in pairs(_G) do
+    if not before[k] and not installed[k] and not allowed[k] then error("unexpected global " .. tostring(k)) end
+  end
+end)
+
+-- 1.3: export and import -------------------------------------------------------------------------------
+
+local ELWYNN_TEXT = "ZoneNotes:1;Z,m37,Elwynn Forest;N,-,1,Herbs behind the inn;N,danger,2,Kobolds in the mine;E,2"
+
+-- ELWYNN with a category on the second note, as 1.2 saves it.
+local function saved12()
+  local saved = copy(ELWYNN)
+  saved.version = 2
+  saved.zones[37].notes[2].cat = "danger"
+  saved.settings = { quiet = false, popup = true }
+  return saved
+end
+
+-- Pastes text into the import box and presses "Import notes"; returns the chat lines it printed.
+local function importText(wow, ns, text)
+  wow.slash("/zn import")
+  local f = ns.ShareWindow()
+  f.box:SetText(text)
+  local from = #wow.chat
+  f.import:Click()
+  return chatSince(wow, from)
+end
+
+test("export fields: \\, ; , and | are escaped and come back exactly", function(wow)
+  local ns = boot(wow)
+  eq(ns.EscapeField([[a\b;c,d|e]]), [[a\bb\sc\cd\pe]])
+  eq(ns.UnescapeField([[a\bb\sc\cd\pe]]), [[a\b;c,d|e]])
+  for _, s in ipairs({ "", "plain", [[\\]], ";;,,", "\\b", "Kräuter, Erz; Holz", "|cffff0000|r" }) do
+    eq(ns.UnescapeField(ns.EscapeField(s)), s, s)
+    eq(ns.EscapeField(s):find("[;,|]"), nil, "no separator survives: " .. s)
+  end
+  eq(ns.UnescapeField([[a\x]]), nil, "unknown escape")
+  eq(ns.UnescapeField([[a\]]), nil, "a \\ at the end")
+  eq(ns.UnescapeField([[\B]]), nil, "escapes are lower case")
+end)
+
+test("the export text: every zone by name, categories, times, and one zone alone", function(wow)
+  local ns = boot(wow)
+  local zones = saved12().zones
+  local text, count, zoneCount = ns.EncodeExport(zones)
+  eq(text, ELWYNN_TEXT)
+  eq(count, 2); eq(zoneCount, 1)
+  zones[52] = { name = "Westfall", notes = { { text = "Farm; mill, and \\ more" } } }
+  zones["Deeprun Tram"] = { name = "Deeprun Tram", notes = { { text = "Bring a snack", t = 3, cat = "travel" } } }
+  zones[99] = { notes = { { text = "No name known" } } }
+  zones[100] = { name = "Empty", notes = {} }
+  text, count, zoneCount = ns.EncodeExport(zones)
+  eq(text, "ZoneNotes:1;Z,n,Deeprun Tram;N,travel,3,Bring a snack;Z,m37,Elwynn Forest;N,-,1,Herbs behind the inn;N,danger,2,Kobolds in the mine;"
+    .. "Z,m99,;N,-,-,No name known;Z,m52,Westfall;N,-,-,Farm\\s mill\\c and \\b more;E,5")
+  eq(count, 5); eq(zoneCount, 4, "a zone without notes is left out")
+  eq(ns.EncodeExport(zones, 52), "ZoneNotes:1;Z,m52,Westfall;N,-,-,Farm\\s mill\\c and \\b more;E,1")
+  eq(ns.EncodeExport(zones, 100), nil)
+  eq(ns.EncodeExport(zones, 12345), nil)
+  eq(ns.EncodeExport({}), nil)
+  eq(select(2, ns.EncodeExport({})), 0)
+end)
+
+test("the export skips damaged saved notes and never writes what an import would refuse", function(wow)
+  local ns = boot(wow)
+  local zones = {
+    [37] = { name = "Elwynn Forest", notes = { "junk", { text = "   " }, { text = string.rep("x", 250), t = SECRET, cat = "spooky" }, { text = "ok", t = 1.5 } } },
+    [1.5] = { name = "Bad key", notes = { { text = "lost" } } },
+  }
+  local text, count = ns.EncodeExport(zones)
+  eq(count, 2)
+  eq(text, "ZoneNotes:1;Z,m37,Elwynn Forest;N,-,-," .. string.rep("x", 200) .. ";N,-,-,ok;E,2")
+  local decoded = ns.DecodeExport(text)
+  eq(#decoded, 1)
+  eq(#decoded[1].notes, 2)
+end)
+
+test("export and import round trip: keys, names, texts, categories and times come back", function(wow)
+  local ns = boot(wow)
+  local zones = saved12().zones
+  zones[52] = { name = "Westfall", notes = { { text = "Farm; mill, and \\ more", cat = "vendor", t = 1732100000 } } }
+  zones["Deeprun Tram"] = { name = "Deeprun Tram", notes = { { text = "Kräuter für 5 Gold", t = 3, cat = "travel" } } }
+  for i = 1, 8 do table.insert(zones[37].notes, { text = "Note " .. i, cat = ns.CATEGORIES[i % 6 + 1] }) end
+  local text = ns.EncodeExport(zones)
+  local copy2 = {}
+  local report = ns.ImportText(copy2, text)
+  eq(report.added, 12); eq(report.zones, 3); eq(report.same, 0); eq(report.full, 0)
+  for key, entry in pairs(zones) do
+    eq(copy2[key].name, entry.name, tostring(key))
+    eq(#copy2[key].notes, #entry.notes, tostring(key))
+    for i, note in ipairs(entry.notes) do
+      eq(copy2[key].notes[i].text, note.text)
+      eq(copy2[key].notes[i].cat, note.cat)
+      eq(copy2[key].notes[i].t, note.t)
+    end
+  end
+  eq(ns.EncodeExport(copy2), text, "exporting the copy gives the same text")
+end)
+
+test("import refuses empty, foreign, newer, cut-off and changed texts as a whole", function(wow)
+  local ns = boot(wow)
+  local function why(text) return select(2, ns.DecodeExport(text)) end
+  eq(why(nil), "empty"); eq(why(""), "empty"); eq(why("  \n "), "empty"); eq(why(SECRET), "empty")
+  eq(why("hello"), "foreign")
+  eq(why("# Macro Shelf export, 1 macros. Paste it into /macroshelf import."), "foreign")
+  eq(why("zonenotes:1;E,0"), "foreign", "the prefix is exact")
+  eq(why("ZoneNotes:2;whatever comes in 2"), "newer")
+  eq(why("ZoneNotes:12;"), "newer")
+  local broken = {
+    "ZoneNotes:", "ZoneNotes:x;E,0", "ZoneNotes:0;E,0", "ZoneNotes:1",
+    ELWYNN_TEXT:sub(1, -5), ELWYNN_TEXT:sub(1, 40), ELWYNN_TEXT:gsub("E,2", "E,3"), ELWYNN_TEXT .. ";", ELWYNN_TEXT .. ";E,2",
+    ELWYNN_TEXT .. ";Z,m52,Westfall", ELWYNN_TEXT:gsub(";E,2", ""),
+    "ZoneNotes:1;N,-,-,orphan;E,1", "ZoneNotes:1;X,1;E,0", "ZoneNotes:1;Z,m37;E,0", "ZoneNotes:1;Z,m37,A,B;E,0",
+    "ZoneNotes:1;Z,m0,A;E,0", "ZoneNotes:1;Z,mabc,A;E,0", "ZoneNotes:1;Z,m1234567890,A;E,0", "ZoneNotes:1;Z,37,A;E,0",
+    "ZoneNotes:1;Z,n,;E,0", "ZoneNotes:1;Z,n,  ;E,0", "ZoneNotes:1;Z,n," .. string.rep("a", 101) .. ";E,0",
+    "ZoneNotes:1;Z,m37,A\tB;E,0", "ZoneNotes:1;Z,m37,A\\x;E,0",
+    "ZoneNotes:1;Z,m37,A;N,-,-,;E,1", "ZoneNotes:1;Z,m37,A;N,-,-,   ;E,1", "ZoneNotes:1;Z,m37,A;N,-,-;E,1",
+    "ZoneNotes:1;Z,m37,A;N,-,-," .. string.rep("a", 201) .. ";E,1",
+    "ZoneNotes:1;Z,m37,A;N,Danger,-,x;E,1", "ZoneNotes:1;Z,m37,A;N,dan ger,-,x;E,1", "ZoneNotes:1;Z,m37,A;N,,-,x;E,1",
+    "ZoneNotes:1;Z,m37,A;N,-,1.5,x;E,1", "ZoneNotes:1;Z,m37,A;N,-,-1,x;E,1", "ZoneNotes:1;Z,m37,A;N,-,12345678901,x;E,1",
+    "ZoneNotes:1;Z,m37,A;N,-,,x;E,1", [[ZoneNotes:1;Z,m37,A;N,-,-,a\;E,1]], "ZoneNotes:1;Z,m37,A;N,-,-,|cffff0000red|r;E,1",
+    "ZoneNotes:1;Z,m37,A;E,x", "ZoneNotes:1;Z,m37,A;E,", "ZoneNotes:1;Z,m37,A;E,0,0",
+  }
+  local eleven = { "ZoneNotes:1;Z,m37,A" }
+  for i = 1, 11 do eleven[#eleven + 1] = "N,-,-,n" .. i end
+  eleven[#eleven + 1] = "E,11"
+  broken[#broken + 1] = table.concat(eleven, ";")
+  for _, text in ipairs(broken) do eq(why(text), "broken", text) end
+  local zones = saved12().zones
+  eq(ns.ImportText(zones, ELWYNN_TEXT:sub(1, -5) .. "Hacked;E,3"), nil, "nothing half-read")
+  eq(#zones[37].notes, 2)
+  eq(next(zones, next(zones)), nil, "no zone was added")
+end)
+
+test("import reads tolerant whitespace, drops unknown categories and cleans what would reach the chat", function(wow)
+  local ns = boot(wow)
+  local decoded = ns.DecodeExport("\n  " .. ELWYNN_TEXT:sub(1, 30) .. "\r\n" .. ELWYNN_TEXT:sub(31) .. "  \n")
+  eq(#decoded[1].notes, 2, "line breaks from wrapping are ignored")
+  decoded = ns.DecodeExport("ZoneNotes:1;Z,m37,A;N,spooky,-,From a newer version;N,-,-,  Many   spaces ;N,-,-,\\pcffff0000red\\pr;E,3")
+  eq(decoded[1].notes[1].cat, nil, "an unknown category word is dropped, the note stays")
+  eq(decoded[1].notes[1].text, "From a newer version")
+  eq(decoded[1].notes[2].text, "Many spaces")
+  eq(decoded[1].notes[3].text, "cffff0000redr", "no escape sequences reach the chat")
+  decoded = ns.DecodeExport("ZoneNotes:1;Z,m37,\\pcffff0000Elwynn;Z,n, Deeprun Tram ;E,0")
+  eq(decoded[1].name, "cffff0000Elwynn")
+  eq(decoded[2].key, "Deeprun Tram")
+  eq(#decoded[2].notes, 0)
+  decoded = ns.DecodeExport("ZoneNotes:1;Z,m37,;N,-,-,x;E,1")
+  eq(decoded[1].key, 37); eq(decoded[1].name, nil, "a map without a name is fine")
+  eq(ns.DecodeExport("ZoneNotes:1;E,0")[1], nil, "an export without notes is valid and adds nothing")
+end)
+
+test("import merges: saved notes stay as they are, duplicates and full zones are skipped", function(wow)
+  local ns = boot(wow)
+  local zones = saved12().zones
+  zones[37].notes[1].cat = "gather"
+  local report = ns.ImportText(zones, "ZoneNotes:1;Z,m37,Wald von Elwynn;N,quest,9,Herbs behind the inn;N,-,-,New one;N,-,-,New one;E,3")
+  eq(report.added, 1); eq(report.same, 2, "the same text twice, also inside one import"); eq(report.zones, 1)
+  eq(zones[37].name, "Elwynn Forest", "the saved name stays")
+  eq(zones[37].notes[1].cat, "gather", "a saved note is never changed")
+  eq(zones[37].notes[1].t, 1)
+  eq(zones[37].notes[3].text, "New one")
+  eq(ns.ImportText(zones, "ZoneNotes:1;Z,m37,A;N,-,-,herbs behind the inn;E,1").added, 1, "other capitals are another note")
+  local parts = { "ZoneNotes:1;Z,m37,A" }
+  for i = 1, 10 do parts[#parts + 1] = "N,-,-,Extra " .. i end
+  parts[#parts + 1] = "E,10"
+  report = ns.ImportText(zones, table.concat(parts, ";"))
+  eq(#zones[37].notes, 10, "never more than 10 notes per zone")
+  eq(report.added, 6); eq(report.full, 4)
+  eq(zones[37].notes[10].text, "Extra 6")
+  report = ns.ImportText(zones, table.concat(parts, ";"))
+  eq(report.added, 0); eq(report.same, 6); eq(report.full, 4)
+end)
+
+test("import finds the right zone: map IDs, zones saved under their name and two maps of one name", function(wow)
+  local ns = boot(wow)
+  local zones = {
+    ["Stormwind City"] = { name = "Stormwind City", notes = { { text = "Bank is north" } } },
+    [125] = { name = "Dalaran", notes = { { text = "Old one" } } },
+    [627] = { name = "Dalaran", notes = { { text = "New one" } } },
+    [52] = { name = "Westfall", notes = { { text = "Farm" } } },
+    [99] = "junk",
+  }
+  ns.ImportText(zones, "ZoneNotes:1;Z,m84,Stormwind City;N,-,-,Auction House east;E,1")
+  eq(zones["Stormwind City"], nil, "the zone saved under its name moves to the map ID")
+  eq(#zones[84].notes, 2)
+  ns.ImportText(zones, "ZoneNotes:1;Z,n,Westfall;N,-,-,Mill;Z,n,Dalaran;N,-,-,Which one?;Z,n,Ironforge;N,-,-,Forge;E,3")
+  eq(zones[52].notes[2].text, "Mill", "a name joins the one map of that name")
+  eq(zones.Westfall, nil)
+  eq(zones.Dalaran.notes[1].text, "Which one?", "two maps of that name: kept apart under the name")
+  eq(#zones[125].notes, 1); eq(#zones[627].notes, 1)
+  eq(zones.Ironforge.name, "Ironforge")
+  ns.ImportText(zones, "ZoneNotes:1;Z,m99,Somewhere;N,-,-,Over junk;Z,m100,;N,-,-,No name;E,2")
+  eq(zones[99].notes[1].text, "Over junk", "a damaged saved zone is replaced")
+  eq(zones[100].name, nil)
+  eq(ns.ZoneName(zones[100], 100), "Unknown zone")
+end)
+
+test("/zn export shows every note as one selected text, read only", function(wow)
+  local ns = boot(wow, { map = 52, zone = "Westfall" }, saved12())
+  wow.slash("/zn export")
+  local f = ns.ShareWindow()
+  eq(f:IsShown(), true)
+  eq(f.title:GetText(), "Zone Notes: Export")
+  eq(f.box:GetText(), ELWYNN_TEXT)
+  eq(f.import:IsShown(), false)
+  eq(f.hint:GetText(), "Press Ctrl+C (Cmd+C on a Mac) to copy, then paste it into /zn import on any character.")
+  eq(lastChat(wow), P .. "Notes ready to copy: 2.")
+  eq(f.status:GetText(), "Notes ready to copy: 2.")
+  f.box:SetText("typed over")
+  f.box.scripts.OnTextChanged(f.box, true)
+  eq(f.box:GetText(), ELWYNN_TEXT, "typing does not change the export")
+  f.box:SetText("set by the game")
+  f.box.scripts.OnTextChanged(f.box, false)
+  eq(f.box:GetText(), "set by the game", "only typing is undone")
+  f.box.scripts.OnEscapePressed(f.box)
+  eq(f:IsShown(), false, "Escape closes it")
+  wow.slash("/zn export")
+  f.scripts.OnMouseUp(f, "RightButton")
+  eq(f:IsShown(), false, "a right-click closes it")
+  eq(ZoneNotesFrame, nil, "the notes window stays as it was")
+end)
+
+test("/zn export zone: only the zone you are in, and the refusals", function(wow)
+  local ns = boot(wow, nil, saved12())
+  ZoneNotesDB.zones[52] = { name = "Westfall", notes = { { text = "Farm" } } }
+  wow.slash("/zn export ZONE")
+  eq(ns.ShareWindow().box:GetText(), ELWYNN_TEXT)
+  go(wow, { map = 1429 })
+  wow.slash("/zn export zone")
+  eq(ns.ShareWindow().box:GetText(), ELWYNN_TEXT, "a cave exports its zone")
+  wow.slash("/zn export everything")
+  eq(lastChat(wow), P .. "Use /zn export or /zn export zone.")
+  go(wow, { map = 627, zone = "Dalaran" })
+  wow.slash("/zn export zone")
+  eq(lastChat(wow), P .. "No notes for Dalaran yet. Add one with /zn add <text>.")
+  game.map, game.zone = SECRET, SECRET
+  wow.slash("/zn export zone")
+  eq(lastChat(wow), P .. "The game does not tell which zone you are in right now. Try again in a moment.")
+  wow.slash("/zn export")
+  eq(lastChat(wow), P .. "Notes ready to copy: 3.", "all notes need no zone")
+end)
+
+test("/zn export zone moves a zone saved under its name to its map first", function(wow)
+  local ns = boot(wow, { map = false, zone = "Stormwind City" })
+  wow.slash("/zn add Bank is north")
+  MAPS[84] = { name = "Stormwind City", mapType = 3, parentMapID = 13 }
+  game.map = 84
+  wow.slash("/zn export zone")
+  MAPS[84] = nil
+  eq(ns.ShareWindow().box:GetText(), "ZoneNotes:1;Z,m84,Stormwind City;N,-," .. wow.now .. ",Bank is north;E,1")
+end)
+
+test("/zn export with no notes at all", function(wow)
+  local ns = boot(wow)
+  wow.slash("/zn export")
+  eq(lastChat(wow), P .. "You have no notes yet. Add one with /zn add <text>.")
+  eq(ns.ShareWindow(), nil, "no window")
+end)
+
+test("/zn import: paste, press Import notes, the report, and a second press", function(wow)
+  local ns = boot(wow, nil, { zones = { [37] = { name = "Elwynn Forest", notes = { { text = "Herbs behind the inn", t = 5 } } } } })
+  wow.fire("PLAYER_ENTERING_WORLD")
+  wow.slash("/zn import")
+  local f = ns.ShareWindow()
+  eq(f:IsShown(), true)
+  eq(f.title:GetText(), "Zone Notes: Import")
+  eq(f.box:GetText(), "")
+  eq(f.import:IsShown(), true)
+  eq(f.import:GetText(), "Import notes")
+  eq(f.hint:GetText(), "Paste an export here and press Import notes. Your own notes are never changed or deleted.")
+  f.box:SetText("my own words")
+  f.box.scripts.OnTextChanged(f.box, true)
+  eq(f.box:GetText(), "my own words", "the import box takes typing")
+  local text = "ZoneNotes:1;Z,m37,Elwynn Forest;N,-,1,Herbs behind the inn;N,danger,2,Kobolds in the mine;Z,m52,Westfall;N,travel,-,Flight master;E,3"
+  local out = importText(wow, ns, text)
+  eq(#out, 2)
+  eq(out[1], P .. "Notes imported: 2. Zones with new notes: 2.")
+  eq(out[2], P .. "Already there, skipped: 1.")
+  eq(f.status:GetText(), "Notes imported: 2. Zones with new notes: 2. Already there, skipped: 1.")
+  eq(ZoneNotesFrame.body:GetText(), "1. Herbs behind the inn\n2. [Danger] Kobolds in the mine", "the open notes window follows")
+  eq(ZoneNotesDB.zones[37].notes[1].t, 5)
+  eq(ZoneNotesDB.zones[52].notes[1].cat, "travel")
+  eq(ZoneNotesDB.zones[52].notes[1].t, nil)
+  f.import:Click()
+  eq(lastChat(wow), P .. "Already there, skipped: 3.", "the text stays, a second press adds nothing")
+  eq(#ZoneNotesDB.zones[37].notes, 2)
+  go(wow, { map = 52, zone = "Westfall" })
+  eq(lastChat(wow), P .. "1. [Travel] Flight master", "imported notes show on arrival")
+end)
+
+test("/zn import tells why nothing was imported and changes nothing", function(wow)
+  local ns = boot(wow, nil, saved12())
+  local before = ns.EncodeExport(ZoneNotesDB.zones)
+  eq(importText(wow, ns, "   ")[1], P .. "There is nothing to import. Paste an export into the box first.")
+  eq(importText(wow, ns, "!WA:2!abc")[1], P .. "This is not a Zone Notes export. Nothing was imported.")
+  eq(importText(wow, ns, "ZoneNotes:3;new things")[1], P .. "This export comes from a newer version of Zone Notes. Update the addon, then try again.")
+  local out = importText(wow, ns, ELWYNN_TEXT:sub(1, -3) .. ";Z,m52,W;N,-,-,x;E,3")
+  eq(#out, 1)
+  eq(out[1], P .. "The text is broken or incomplete. Nothing was imported. Copy the whole export again.")
+  eq(ns.ShareWindow().status:GetText(), "The text is broken or incomplete. Nothing was imported. Copy the whole export again.")
+  eq(ns.EncodeExport(ZoneNotesDB.zones), before)
+  eq(ZoneNotesDB.zones[52], nil)
+  local parts = { "ZoneNotes:1;Z,m37,A" }
+  for i = 1, 9 do parts[#parts + 1] = "N,-,-,Extra " .. i end
+  parts[#parts + 1] = "E,9"
+  out = importText(wow, ns, table.concat(parts, ";"))
+  eq(out[1], P .. "Notes imported: 8. Zones with new notes: 1.")
+  eq(out[2], P .. "Skipped because the zone already has 10 notes: 1.")
+  eq(ns.ImportLines({ added = 0, zones = 0, same = 0, full = 0 })[1], "Notes imported: 0. Zones with new notes: 0.")
+end)
+
+test("notes move to another account: export on one, import on the other", function(wow)
+  local ns = boot(wow, nil, saved12())
+  wow.slash("/zn export")
+  local text = ns.ShareWindow().box:GetText()
+  local other = { version = 2, zones = { [52] = { name = "Westfall", notes = { { text = "Farm" } } } }, settings = { quiet = true, popup = false } }
+  ns = boot(wow, { map = 52, zone = "Westfall" }, other)
+  importText(wow, ns, text)
+  eq(ZoneNotesDB, other, "the other account's saved table")
+  eq(#notes(52), 1)
+  eq(notes(37)[2].text, "Kobolds in the mine")
+  eq(notes(37)[2].cat, "danger")
+  eq(ZoneNotesDB.settings.quiet, true, "settings are not part of an export")
+  eq(ZoneNotesDB.version, 2, "the saved table keeps its version")
+end)
+
+test("saved data of 1.2 exports as it is and keeps working", function(wow)
+  local saved = saved11()
+  saved.version = 2
+  saved.zones[37].notes[2].cat = "danger"
+  local ns = boot(wow, nil, saved)
+  eq(ZoneNotesDB.version, 2)
+  wow.slash("/zn export")
+  eq(ns.ShareWindow().box:GetText(), ("ZoneNotes:1;Z,n,Deeprun Tram;N,-,3,Bring a snack;" .. ELWYNN_TEXT:sub(13):gsub("E,2$", "E,3")))
+  wow.slash("/zn list")
+  eq(lastChat(wow), P .. "2. [Danger] Kobolds in the mine")
+  eq(ZoneNotesDB.settings.point[3], 40)
+end)
+
+test("German client: export and import in German, the export text stays the same", function(wow)
+  germanClient(wow)
+  local ns = boot(wow, { zone = "Wald von Elwynn" }, saved12())
+  germanMaps()
+  wow.slash("/zn export zone")
+  local f = ns.ShareWindow()
+  eq(f.box:GetText(), ELWYNN_TEXT:gsub("Elwynn Forest", "Wald von Elwynn"), "the zone name as the game gives it, the words stay")
+  eq(f.title:GetText(), "Zone Notes: Exportieren")
+  eq(f.hint:GetText(), "Kopiere mit Strg+C (Mac: Cmd+C) und füge es bei einem beliebigen Charakter mit /zn import ein.")
+  eq(lastChat(wow), P .. "Notizen zum Kopieren bereit: 2.")
+  wow.slash("/zn export alles")
+  eq(lastChat(wow), P .. "Nutze /zn export oder /zn export zone.")
+  wow.slash("/zn import")
+  eq(f.title:GetText(), "Zone Notes: Importieren")
+  eq(f.import:GetText(), "Notizen importieren")
+  eq(f.hint:GetText(), "Füge hier einen Export ein und klicke auf Notizen importieren. Deine eigenen Notizen werden nie geändert oder gelöscht.")
+  local out = importText(wow, ns, ELWYNN_TEXT .. "x")
+  eq(out[1], P .. "Der Text ist beschädigt oder unvollständig. Es wurde nichts importiert. Kopiere den ganzen Export noch einmal.")
+  eq(importText(wow, ns, "")[1], P .. "Es gibt nichts zu importieren. Füge zuerst einen Export in das Feld ein.")
+  eq(importText(wow, ns, "hallo")[1], P .. "Das ist kein Export von Zone Notes. Es wurde nichts importiert.")
+  eq(importText(wow, ns, "ZoneNotes:9;")[1], P .. "Dieser Export stammt aus einer neueren Version von Zone Notes. Aktualisiere das Addon und versuch es dann noch einmal.")
+  out = importText(wow, ns, "ZoneNotes:1;Z,m37,Elwynn Forest;N,-,-,Herbs behind the inn;N,-,-,Neu;E,2")
+  eq(out[1], P .. "Importierte Notizen: 1. Zonen mit neuen Notizen: 1.")
+  eq(out[2], P .. "Schon vorhanden, übersprungen: 1.")
+  eq(ZoneNotesDB.zones[37].name, "Wald von Elwynn", "an English name in the text does not rename the zone")
+  eq(ns.ImportLines({ added = 0, zones = 0, same = 0, full = 2 })[2], "Übersprungen, weil die Zone schon 10 Notizen hat: 2.")
+  wow.slash("/zn help")
+  eq(lastChat(wow), P .. "/zn export zeigt alle deine Notizen als einen Text zum Kopieren, /zn export zone nur die dieser Zone, /zn import öffnet ein Feld, um so einen Text einzufügen und seine Notizen hinzuzufügen.")
+end)
+
+test("1.3 commands before login change nothing and make no globals", function(wow, installed, before)
+  client()
+  local ns = wow.load(ADDON_DIR, ADDON_NAME)
+  wow.slash("/zn export")
+  wow.slash("/zn import")
+  ns.ShowExport("x", 1)
+  ns.ShowImport()
+  eq(ns.ShareWindow(), nil, "no window before login")
+  eq(ZoneNotesDB, nil)
+  eq(#wow.chat, 0)
+  boot(wow, nil, copy(ELWYNN))
+  wow.slash("/zn export")
+  wow.slash("/zn export zone")
+  wow.slash("/zn import")
+  ns = wow.ns
+  ns.ShareWindow().box:SetText(ELWYNN_TEXT)
+  ns.ShareWindow().import:Click()
   local allowed = { ZoneNotesDB = true, SLASH_ZONENOTES1 = true, SLASH_ZONENOTES2 = true }
   for _, name in ipairs(STAND_IN) do installed[name] = true end
   for k in pairs(_G) do

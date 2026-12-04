@@ -85,6 +85,8 @@ test("addon defines only its own globals", function(wow, installed, before)
   wow.slash("/metbefore note target healer")
   wow.slash("/metbefore forget Ohm")
   leave(wow)
+  wow.slash("/metbefore search tank")
+  wow.slash("/metbefore search")
   local allowed = { MetBeforeDB = true, SLASH_METBEFORE1 = true }
   for _, name in ipairs(STAND_IN) do installed[name] = true end
   for k in pairs(_G) do
@@ -440,7 +442,8 @@ test("/metbefore and /metbefore help show the commands, nothing runs before logi
   local from = #wow.chat
   wow.slash("/metbefore")
   eq(has(chatSince(wow, from), "/metbefore note Name-Realm text"), true)
-  eq(has(lastChat(wow), "/metbefore up Name-Realm or /metbefore down Name-Realm"), true, "1.2: the rating commands")
+  eq(has(wow.chat[#wow.chat - 1], "/metbefore up Name-Realm or /metbefore down Name-Realm"), true, "1.2: the rating commands")
+  eq(has(lastChat(wow), "/metbefore search text finds players"), true, "1.3: the search")
   from = #wow.chat
   wow.slash("/metbefore help")
   eq(has(chatSince(wow, from), "/metbefore forget Name-Realm"), true)
@@ -517,7 +520,7 @@ test("German client: notes, forget and list in German, the command words stay En
   eq(lastChat(wow), P .. "Dein Ziel ist kein Spieler, dessen Namen das Spiel gerade zeigt.")
   wow.slash("/metbefore vergessen Ohm-Kazzak")
   eq(people()["ohm-kazzak"] ~= nil, true, "German command words are not commands")
-  eq(wow.chat[#wow.chat - 1], P .. "/metbefore list zeigt die letzten 10 Spieler aus deinen Gruppen, /metbefore note Name-Realm Text setzt deine Notiz (ohne Text wird sie gelöscht), /metbefore note target Text notiert etwas zu deinem Ziel, /metbefore forget Name-Realm entfernt einen Spieler.")
+  eq(wow.chat[#wow.chat - 2], P .. "/metbefore list zeigt die letzten 10 Spieler aus deinen Gruppen, /metbefore note Name-Realm Text setzt deine Notiz (ohne Text wird sie gelöscht), /metbefore note target Text notiert etwas zu deinem Ziel, /metbefore forget Name-Realm entfernt einen Spieler.")
   wow.slash("/metbefore forget Ohm-Kazzak")
   eq(lastChat(wow), P .. "Ohm-Kazzak vergessen.")
   wow.slash("/metbefore forget Niemand")
@@ -540,7 +543,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     n = n + 1
     eq(placeholders(text), placeholders(key), key)
   end
-  eq(n, 38, "every text on screen has its German one")
+  eq(n, 44, "every text on screen has its German one")
 end)
 
 test("an English client keeps the English texts and the game's English words", function(wow)
@@ -791,5 +794,228 @@ test("German client: rating texts and the rating list in German", function(wow)
   wow.slash("/metbefore list up")
   eq(lastChat(wow), P .. "Noch kein Spieler hat von dir Daumen hoch.")
   wow.slash("/metbefore")
-  eq(lastChat(wow), P .. "/metbefore up Name-Realm oder /metbefore down Name-Realm gibt einem Spieler Daumen hoch oder runter (ohne Name: deinem Ziel), /metbefore unrate Name-Realm löscht die Wertung, /metbefore list up oder /metbefore list down zeigt nur diese Spieler.")
+  eq(wow.chat[#wow.chat - 1], P .. "/metbefore up Name-Realm oder /metbefore down Name-Realm gibt einem Spieler Daumen hoch oder runter (ohne Name: deinem Ziel), /metbefore unrate Name-Realm löscht die Wertung, /metbefore list up oder /metbefore list down zeigt nur diese Spieler.")
+end)
+
+-- 1.3: search ------------------------------------------------------------------------------------------
+
+local DAY = 86400
+local function fakeDay(t) return "day" .. tostring(t) end
+
+test("Search in Core: name, realm with or without spaces, zone, note and rating, any case", function(wow)
+  local ns = boot(wow)
+  local list = {
+    ["grumbash-argentdawn"] = { name = "Grumbash-Argent Dawn", times = 2, last = 300, zone = "Dornogal", note = "Great tank" },
+    ["ohm-kazzak"] = { name = "Ohm-Kazzak", times = 1, last = 200, zone = "Silvermoon City", rating = "down" },
+    ["mira-silvermoon"] = { name = "Mira-Silvermoon", times = 0, note = "sold me a pet", rating = "up" },
+  }
+  local function names(rows)
+    local out = {}
+    for i, p in ipairs(rows) do out[i] = p.name end
+    return table.concat(out, ", ")
+  end
+  local rows, total = ns.Search(list, "GRUM", 10)
+  eq(names(rows), "Grumbash-Argent Dawn"); eq(total, 1)
+  eq(names(ns.Search(list, "argent dawn", 10)), "Grumbash-Argent Dawn", "a realm with a space, both words")
+  eq(names(ns.Search(list, "argentdawn", 10)), "Grumbash-Argent Dawn", "the realm typed without the space")
+  eq(names(ns.Search(list, "dornogal", 10)), "Grumbash-Argent Dawn", "zone")
+  eq(names(ns.Search(list, "PET", 10)), "Mira-Silvermoon", "note")
+  eq(names(ns.Search(list, "silvermoon", 10)), "Ohm-Kazzak, Mira-Silvermoon", "zone and realm, newest first, never met last")
+  eq(names(ns.Search(list, "thumbs down", 10)), "Ohm-Kazzak", "rating")
+  eq(names(ns.Search(list, "  tank   great ", 10)), "Grumbash-Argent Dawn", "every word, in any order")
+  eq(select(2, ns.Search(list, "tank kazzak", 10)), 0, "every word has to fit")
+  eq(select(2, ns.Search(list, "a", 10)), 3)
+  eq(names(ns.Search({ ["x-y"] = { name = "X-Y", rating = "maybe", note = 5, zone = {} } }, "maybe", 10)), "", "an unknown rating or broken fields are not searched")
+end)
+
+test("Search in Core: an empty search finds nothing, broken saved entries are skipped", function(wow)
+  local ns = boot(wow)
+  local list = { ["ohm-kazzak"] = { name = "Ohm-Kazzak", times = 1, last = 5 }, broken = "x", ["n-r"] = {} }
+  eq(ns.Search(list, "", 10), nil)
+  eq(ns.Search(list, "   ", 10), nil)
+  eq(ns.Search(list, nil, 10), nil)
+  eq(ns.Search(list, SECRET, 10), nil, "a secret value is no search")
+  local rows, total = ns.Search(list, "ohm", 10)
+  eq(#rows, 1); eq(total, 1)
+  rows, total = ns.Search(list, "n-r", 10)
+  eq(total, 1, "a saved entry without a name is found by its key")
+  eq(ns.ListText(rows[1], 0), "?: not met yet")
+end)
+
+test("Search in Core: pattern characters are plain text", function(wow)
+  local ns = boot(wow)
+  local list = {
+    ["ohm-azjolnerub"] = { name = "Ohm-Azjol-Nerub", times = 1, last = 3, note = "100% sure, [dps] (maybe)" },
+    ["mira-kazzak"] = { name = "Mira-Kazzak", times = 1, last = 2, note = "a.b c+d" },
+    ["zed-kazzak"] = { name = "Zed-Kazzak", times = 1, last = 1, note = "x ||cffff0000red" },
+  }
+  eq(select(2, ns.Search(list, "-", 10)), 3, "a hyphen is in every name")
+  eq(select(2, ns.Search(list, "azjol-nerub", 10)), 1)
+  eq(select(2, ns.Search(list, "100%", 10)), 1)
+  eq(select(2, ns.Search(list, "%", 10)), 1, "a lone % is no error")
+  eq(select(2, ns.Search(list, "%a", 10)), 0, "%a is not a letter class")
+  eq(select(2, ns.Search(list, ".", 10)), 1, "a dot is a dot, not any character")
+  eq(select(2, ns.Search(list, "[dps]", 10)), 1)
+  eq(select(2, ns.Search(list, "[", 10)), 1)
+  eq(select(2, ns.Search(list, "(maybe)", 10)), 1)
+  eq(select(2, ns.Search(list, "c+d", 10)), 1)
+  eq(select(2, ns.Search(list, "^", 10)), 0)
+  eq(select(2, ns.Search(list, "|cffff0000red", 10)), 1, "a | typed finds the escaped one in the note")
+end)
+
+test("Search in Core: umlauts and accents in any case", function(wow)
+  local ns = boot(wow)
+  local list = {
+    ["äsrïl-kazzak"] = { name = "Äsrïl-Kazzak", times = 1, last = 3 },
+    ["öde-silvermoon"] = { name = "Öde-Silvermoon", times = 1, last = 2, zone = "Schöne Höhle", note = "Großer Heiler" },
+    ["élan-silvermoon"] = { name = "Élan-Silvermoon", times = 1, last = 1 },
+  }
+  eq(ns.Fold("ÄÖÜÉÀÞ×ß abc XYZ"), "äöüéàþ×ß abc xyz")
+  eq(ns.Fold(nil), "")
+  eq(select(2, ns.Search(list, "äsr", 10)), 1)
+  eq(select(2, ns.Search(list, "ÄSRÏL", 10)), 1)
+  eq(select(2, ns.Search(list, "öde", 10)), 1)
+  eq(select(2, ns.Search(list, "HÖHLE", 10)), 1, "zone with an umlaut")
+  eq(select(2, ns.Search(list, "GROSSER", 10)), 0, "ß stays ß")
+  eq(select(2, ns.Search(list, "groß", 10)), 1)
+  eq(select(2, ns.Search(list, "ÉLAN", 10)), 1)
+  eq(select(2, ns.Search(list, "elan", 10)), 0, "accents are not dropped")
+end)
+
+test("Search in Core: limit, newest first, and the day of the last meeting", function(wow)
+  local ns = boot(wow)
+  local list = {}
+  for i = 1, 25 do list["p" .. i .. "-kazzak"] = { name = "P" .. i .. "-Kazzak", times = 1, last = i * 10 } end
+  local rows, total = ns.Search(list, "kazzak", 10)
+  eq(#rows, 10); eq(total, 25)
+  eq(rows[1].name, "P25-Kazzak"); eq(rows[10].name, "P16-Kazzak")
+  rows = ns.Search(list, "kazzak")
+  eq(#rows, ns.LIST, "the list size by default")
+  rows, total = ns.Search(list, "day70", 10, fakeDay)
+  eq(total, 1); eq(rows[1].name, "P7-Kazzak")
+  eq(select(2, ns.Search(list, "day70", 10)), 0, "without a day function no dates")
+  list.never = { name = "Never-Kazzak", times = 0, last = 70 }
+  eq(select(2, ns.Search(list, "day70", 10, fakeDay)), 1, "a player never met has no day")
+  eq(ns.Shorten("abc", 2), "ab")
+  eq(ns.Shorten("aä", 2), "a", "an umlaut is not cut in half")
+  eq(ns.Shorten("aä", 3), "aä")
+  eq(#ns.SearchWords(string.rep("x", 150))[1], ns.MAX_QUERY)
+  eq(ns.ListText({ name = "Ohm-Kazzak", times = 1, last = 0, zone = "Dornogal" }, 0, "2026-11-30"),
+    "Ohm-Kazzak: 1 time, last just now (2026-11-30) in Dornogal")
+end)
+
+test("/metbefore search lists the matches newest first, with the day of the last meeting", function(wow)
+  boot(wow)
+  wow.slash("/metbefore search tank")
+  eq(lastChat(wow), P .. "No remembered player matches \"tank\".")
+  party(wow, { { "Grumbash", "Argent Dawn" } })
+  leave(wow)
+  wow.now = wow.now + 2 * DAY
+  game.zone = "Dornogal"
+  party(wow, { { "Ohm", "Kazzak" } })
+  leave(wow)
+  wow.slash("/metbefore note Grumbash Great tank")
+  wow.slash("/metbefore up Ohm")
+  wow.slash("/metbefore note Mira-Kazzak sold me a pet")
+  local from = #wow.chat
+  wow.slash("/metbefore SEARCH Kazzak")
+  eq(#wow.chat - from, 3, "header and two players")
+  eq(wow.chat[from + 1], P .. "Players matching \"Kazzak\", newest first:")
+  eq(wow.chat[from + 2], P .. "Ohm-Kazzak: 1 time, last just now (" .. date("%Y-%m-%d", wow.now) .. ") in Dornogal [|cff40ff40Thumbs up|r]")
+  eq(wow.chat[from + 3], P .. "Mira-Kazzak: not met yet - sold me a pet", "never met: no day")
+  from = #wow.chat
+  wow.slash("/metbefore search great TANK")
+  eq(#wow.chat - from, 2)
+  eq(wow.chat[from + 2], P .. "Grumbash-Argent Dawn: 1 time, last 2 days ago (" .. date("%Y-%m-%d", wow.now - 2 * DAY) .. ") in Silvermoon City - Great tank")
+  from = #wow.chat
+  wow.slash("/metbefore search " .. date("%Y-%m-%d", wow.now - 2 * DAY))
+  eq(has(chatSince(wow, from), "Grumbash-Argent Dawn"), true, "found by the day")
+  eq(has(chatSince(wow, from), "Ohm-Kazzak"), date("%Y-%m-%d", wow.now - 2 * DAY) == date("%Y-%m-%d", wow.now))
+  from = #wow.chat
+  wow.slash("/metbefore search")
+  eq(#wow.chat - from, 1)
+  eq(has(lastChat(wow), "/metbefore search text finds players"), true, "no words: the help line")
+  wow.slash("/metbefore search |cffff0000x")
+  eq(lastChat(wow), P .. "No remembered player matches \"||cffff0000x\".", "a typed colour code is shown, not used")
+end)
+
+test("/metbefore search shows at most 10 players and how many more match", function(wow)
+  boot(wow)
+  for i = 1, 12 do
+    wow.now = wow.now + 60
+    party(wow, { { "P" .. i, "Kazzak" } })
+    leave(wow)
+  end
+  local from = #wow.chat
+  wow.slash("/metbefore search kazzak")
+  eq(#wow.chat - from, 12, "header, ten players and the rest")
+  eq(has(wow.chat[from + 2], "P12-Kazzak"), true)
+  eq(lastChat(wow), P .. "2 more players match, add a word to narrow the search.")
+  MetBeforeDB.people["p1-kazzak"] = nil
+  wow.slash("/metbefore search kazzak")
+  eq(lastChat(wow), P .. "1 more player matches, add a word to narrow the search.")
+  MetBeforeDB.people["p2-kazzak"] = nil
+  from = #wow.chat
+  wow.slash("/metbefore search kazzak")
+  eq(#wow.chat - from, 11, "exactly ten: no more line")
+  eq(has(lastChat(wow), "P3-Kazzak"), true)
+end)
+
+test("/metbefore search works on saved data from 1.2 and changes nothing", function(wow)
+  local saved = {
+    version = 2,
+    people = {
+      ["grumbash-argentdawn"] = { name = "Grumbash-Argent Dawn", times = 3, first = 100, last = wow.now - 60, zone = "Dornogal", note = "Great tank", rating = "up" },
+      ["ohm-silvermoon"] = { name = "Ohm-Silvermoon", times = 0, note = "sold me a pet" },
+    },
+  }
+  boot(wow, nil, saved)
+  eq(MetBeforeDB.version, 2, "no new saved data in 1.3")
+  wow.slash("/metbefore search thumbs")
+  eq(has(lastChat(wow), "Grumbash-Argent Dawn: 3 times"), true)
+  wow.slash("/metbefore search pet")
+  eq(lastChat(wow), P .. "Ohm-Silvermoon: not met yet - sold me a pet")
+  local g = people()["grumbash-argentdawn"]
+  eq(g.times, 3); eq(g.note, "Great tank"); eq(g.rating, "up"); eq(g.last, wow.now - 60)
+  local n = 0
+  for _ in pairs(people()) do n = n + 1 end
+  eq(n, 2, "searching adds nobody")
+end)
+
+test("German client: search texts in German, the command word stays English", function(wow)
+  germanClient(wow)
+  boot(wow, { zone = "Silbermond" })
+  wow.slash("/metbefore search Tank")
+  eq(lastChat(wow), P .. "Kein gemerkter Spieler passt zur Suche „Tank“.")
+  for i = 1, 12 do
+    wow.now = wow.now + 60
+    party(wow, { { "Spieler" .. i, "Kazzak" } })
+    leave(wow)
+  end
+  wow.slash("/metbefore down Spieler12-Kazzak")
+  local from = #wow.chat
+  wow.slash("/metbefore search daumen")
+  eq(wow.chat[from + 1], P .. "Spieler zur Suche „daumen“, neueste zuerst:")
+  eq(wow.chat[from + 2], P .. "Spieler12-Kazzak: 1-mal, zuletzt gerade eben (" .. date("%Y-%m-%d", wow.now) .. ") in Silbermond [|cffff4040Daumen runter|r]",
+    "the German rating text is searched")
+  wow.slash("/metbefore search kazzak")
+  eq(lastChat(wow), P .. "2 weitere Spieler passen, ein weiteres Wort grenzt die Suche ein.")
+  MetBeforeDB.people["spieler1-kazzak"] = nil
+  wow.slash("/metbefore search kazzak")
+  eq(lastChat(wow), P .. "1 weiterer Spieler passt, ein weiteres Wort grenzt die Suche ein.")
+  wow.slash("/metbefore suche kazzak")
+  eq(has(lastChat(wow), "/metbefore search Text findet Spieler"), true, "German command words are not commands")
+  wow.slash("/metbefore search")
+  eq(lastChat(wow), P .. "/metbefore search Text findet Spieler nach Name, Realm, Zone, Notiz, Wertung oder dem Tag eures letzten Treffens (wie 2026-11-30); jedes Wort muss passen.")
+end)
+
+test("search without a working date function still finds by everything else", function(wow)
+  boot(wow)
+  party(wow, { { "Ohm", "Kazzak" } })
+  date = function() error("not available") end
+  wow.slash("/metbefore search ohm")
+  eq(lastChat(wow), P .. "Ohm-Kazzak: 1 time, last just now in Silvermoon City")
+  date = nil
+  wow.slash("/metbefore search kazzak")
+  eq(lastChat(wow), P .. "Ohm-Kazzak: 1 time, last just now in Silvermoon City")
 end)

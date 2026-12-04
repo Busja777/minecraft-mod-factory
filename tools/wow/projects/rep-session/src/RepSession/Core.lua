@@ -244,10 +244,65 @@ function ns.Others(session, watchedID, now, max)
 end
 
 -- Saved settings: 1.0 and 1.1 saved only the window position, which stays. 1.2 adds "others"
--- (show the other factions, on unless the player turns it off). Anything broken becomes the default.
+-- (show the other factions, on unless the player turns it off). 1.3 adds "history" (the past sessions).
+-- Anything broken becomes the default.
 function ns.Settings(db)
   if type(db) ~= "table" then db = {} end
   if type(db.others) ~= "boolean" then db.others = true end
   if db.point ~= nil and type(db.point) ~= "table" then db.point = nil end
+  db.history = ns.CleanHistory(db.history)
   return db
+end
+
+-- 1.3: history of past sessions ----------------------------------------------------------------------------
+-- A past session, newest first in db.history:
+--   { ended = time() when it ended, seconds = its length, char = character name or nil,
+--     factions = { { id, name, gained }, ... } (biggest gain first, at most MAX_OTHERS), more = factions left out }
+
+ns.MAX_HISTORY = 10 -- sessions kept; the oldest one goes when a new one comes
+
+function ns.NewSession(now)
+  return { start = now, factions = {} }
+end
+
+-- Keeps only well-formed entries (a broken or foreign saved variable never breaks the report), at most MAX_HISTORY.
+function ns.CleanHistory(history)
+  local out = {}
+  if type(history) ~= "table" then return out end
+  for _, entry in ipairs(history) do
+    if #out >= ns.MAX_HISTORY then break end
+    if type(entry) == "table" and type(entry.ended) == "number" and type(entry.seconds) == "number"
+      and type(entry.factions) == "table" then
+      local factions = {}
+      for _, f in ipairs(entry.factions) do
+        if type(f) == "table" and type(f.name) == "string" and type(f.gained) == "number" then
+          factions[#factions + 1] = { id = type(f.id) == "number" and f.id or nil, name = f.name, gained = f.gained }
+        end
+      end
+      if #factions > 0 then
+        out[#out + 1] = {
+          ended = entry.ended, seconds = entry.seconds > 0 and entry.seconds or 0,
+          char = type(entry.char) == "string" and entry.char or nil,
+          factions = factions, more = type(entry.more) == "number" and entry.more > 0 and entry.more or 0,
+        }
+      end
+    end
+  end
+  return out
+end
+
+-- Books a finished session into the history, newest first, and drops the oldest beyond MAX_HISTORY.
+-- now: GetTime() at the end, ended: time() at the end. A session in which no faction gained or lost
+-- reputation is not kept. Returns the new entry or nil.
+function ns.Archive(history, session, now, ended, char)
+  if type(history) ~= "table" or type(session) ~= "table" or type(ended) ~= "number" then return nil end
+  local list, more = ns.Others(session, nil, now, ns.MAX_OTHERS)
+  if #list == 0 then return nil end
+  local factions = {}
+  for i, v in ipairs(list) do factions[i] = { id = v.id, name = v.name, gained = v.gained } end
+  local seconds = session.start and now - session.start or 0
+  local entry = { ended = ended, seconds = seconds > 0 and seconds or 0, char = char, factions = factions, more = more }
+  table.insert(history, 1, entry)
+  while #history > ns.MAX_HISTORY do table.remove(history) end
+  return entry
 end

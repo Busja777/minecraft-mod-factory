@@ -9,4 +9,5 @@ Locale.lua
 Core.lua
 Notes.lua
 UI.lua
+Share.lua
 Commands.lua
