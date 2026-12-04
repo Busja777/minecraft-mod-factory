@@ -8,5 +8,6 @@
 Locale.lua
 Core.lua
 Macros.lua
+Undo.lua
 UI.lua
 Commands.lua

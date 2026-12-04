@@ -277,9 +277,9 @@
       "art": "RF",
       "was": "Makros sichern, als Text ex- und importieren",
       "updates": [
-        "Rückgängig",
         "Teilen-Code",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Sets vergleichen (was sich seit dem Speichern geändert hat)"
       ]
     },
     {

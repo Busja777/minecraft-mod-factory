@@ -5,8 +5,10 @@ local L = ns.L
 -- MacroShelfDB = { version = 1, account = { at = t, macros = {...} },
 --                  chars = { ["Name-Realm"] = { at = t, macros = {...} } } }
 --                  sets = { { name = "raid", at = t, by = "Name-Realm", macros = {...} }, ... } }  (1.2)
+--                  undo = { ["Name-Realm"] = { entry, ... } }  (1.3, see Core.lua and Undo.lua)
 -- Existing macros are never deleted. They are only edited when the player loads a set with confirm,
 -- and then only their text and icon. Creating and editing are refused in combat.
+-- 1.3: every change made here is noted first (ns.Remember), so /macroshelf undo can take it back.
 
 function ns.Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cffffd100" .. L["Macro Shelf"] .. ":|r " .. msg)
@@ -14,6 +16,18 @@ end
 
 function ns.CharKey()
   return (ns.String(UnitName("player")) or "?") .. "-" .. (ns.String(GetRealmName()) or "?")
+end
+
+-- 1.3: this character's undo list, oldest first (empty when there is none).
+function ns.UndoStack()
+  return ns.db.undo[ns.CharKey()] or {}
+end
+
+-- 1.3: notes one action with what it wrote; nothing is noted when it wrote nothing.
+function ns.Remember(action, set, items)
+  local key = ns.CharKey()
+  local stack = ns.db.undo[key] or {}
+  if ns.Push(stack, { action = action, set = set, at = time(), items = items }) then ns.db.undo[key] = stack end
 end
 
 -- Slots per place. The game's constants when it has them, Retail's numbers otherwise.
@@ -70,6 +84,8 @@ function ns.Backup()
   local now = ns.ReadMacros()
   local at = time()
   local lines = {}
+  local key = ns.CharKey()
+  local beforeAccount, beforeChar = ns.Copy(ns.db.account), ns.Copy(ns.db.chars[key]) -- 1.3, for undo
   -- 1.1: one whole sentence per place instead of "account"/"character" spliced into one, so each
   -- language can word it its own way (German: allgemeine Makros, Charaktermakros). English is unchanged.
   local function save(old, list, keptText, savedText)
@@ -82,42 +98,76 @@ function ns.Backup()
   end
   ns.db.account = save(ns.db.account, now.account,
     L["No account macros found right now, the older backup of %d was kept."], L["Saved %d account macros."])
-  ns.db.chars[ns.CharKey()] = save(ns.db.chars[ns.CharKey()], now.character,
+  ns.db.chars[key] = save(ns.db.chars[key], now.character,
     L["No character macros found right now, the older backup of %d was kept."], L["Saved %d character macros."])
+  local items = {}
+  if not ns.Same(beforeAccount, ns.db.account) then
+    items[#items + 1] = { what = "backup", place = "account", before = beforeAccount, after = ns.Copy(ns.db.account) }
+  end
+  if not ns.Same(beforeChar, ns.db.chars[key]) then
+    items[#items + 1] = { what = "backup", place = key, before = beforeChar, after = ns.Copy(ns.db.chars[key]) }
+  end
+  ns.Remember("backup", nil, items)
   return lines
 end
 
 -- The game's index of the one macro with this name in this place, or nil when there is none or more than one.
-local function indexOf(scope, name)
+-- 1.3: the macro itself (with its index) as the second value.
+local function indexOf(scope, name, macros)
   local found
-  for _, m in ipairs(ns.ReadMacros()[scope]) do
+  for _, m in ipairs((macros or ns.ReadMacros())[scope]) do
     if m.name == name then
       if found then return nil end
-      found = m.index
+      found = m
     end
   end
-  return found
+  return found and found.index, found
 end
+ns.FindMacro = indexOf
 
 -- 1.2, only for a set loaded with confirm: gives each existing macro that clashes the text and icon of
 -- the macro in the set. Its name and place stay, nothing is deleted. A name that exists twice in the same
 -- place is left alone (which one would be meant?), and so is a name given twice in the set.
-local function replace(plan, existing)
+local function replace(plan, existing, befores)
   local kept, done = {}, { account = {}, character = {} }
   plan.replaced = {}
   for _, m in ipairs(plan.clash) do
-    local before = 0
-    for _, e in ipairs(existing[m.scope]) do if e.name == m.name then before = before + 1 end end
+    local before, old = 0, nil
+    for _, e in ipairs(existing[m.scope]) do
+      if e.name == m.name then before, old = before + 1, e end
+    end
     local index = EditMacro and before == 1 and not done[m.scope][m.name] and indexOf(m.scope, m.name)
     if index then
       done[m.scope][m.name] = true
       local ok = pcall(EditMacro, index, m.name, ns.CleanIcon(m.icon), m.body)
-      if ok then plan.replaced[#plan.replaced + 1] = m else plan.failed[#plan.failed + 1] = m end
+      if ok then
+        plan.replaced[#plan.replaced + 1] = m
+        befores[m] = { icon = old.icon, body = old.body } -- 1.3: what undo puts back
+      else
+        plan.failed[#plan.failed + 1] = m
+      end
     else
       kept[#kept + 1] = m
     end
   end
   plan.clash = kept
+end
+
+local undoItems
+-- 1.3: the undo items of a plan. The text each macro holds now is read back from the game, so an undo
+-- compares the game with the game. A macro that cannot be found once by its name is not noted.
+undoItems = function(plan, befores)
+  local now = ns.ReadMacros()
+  local items = {}
+  local function add(m, before)
+    local _, found = indexOf(m.scope, m.name, now)
+    if found then
+      items[#items + 1] = { what = "macro", scope = m.scope, name = m.name, before = before, after = { body = found.body } }
+    end
+  end
+  for _, m in ipairs(plan.replaced or {}) do add(m, befores[m]) end
+  for _, m in ipairs(plan.create) do add(m, nil) end
+  return items
 end
 
 -- Creates the given macros where nothing is in the way. nil and a reason when nothing may happen.
@@ -131,14 +181,15 @@ function ns.Create(macros, change)
   end
   local existing, numAccount, numCharacter = ns.ReadMacros()
   local plan = ns.Plan(macros, existing, ns.FreeSlots(numAccount, numCharacter))
-  local made = {}
+  local made, befores = {}, {}
   plan.failed = {}
-  if change then replace(plan, existing) end
+  if change then replace(plan, existing, befores) end
   for _, m in ipairs(plan.create) do
     local ok, id = pcall(CreateMacro, m.name, ns.CleanIcon(m.icon), m.body, m.scope == "character")
     if ok and id then made[#made + 1] = m else plan.failed[#plan.failed + 1] = m end
   end
   plan.create = made
+  plan.undo = undoItems(plan, befores)
   return plan
 end
 
@@ -161,6 +212,7 @@ function ns.Restore()
   if #list == 0 then return { L["There is no backup yet. Type /macroshelf backup first."] } end
   local plan, why = ns.Create(list)
   if not plan then return { why } end
+  ns.Remember("restore", nil, plan.undo)
   return ns.Report(plan)
 end
 
@@ -179,6 +231,7 @@ function ns.Import(text)
   end
   local plan, why = ns.Create(macros)
   if not plan then return { why }, false end
+  ns.Remember("import", nil, plan.undo)
   return ns.Report(plan), true
 end
 
@@ -222,7 +275,13 @@ end
 -- /macroshelf save <name> [confirm]: the macros of the account and of this character as a set.
 function ns.SaveSetNow(name, confirm)
   if not name then return { L["Give the set a name, for example /macroshelf save raid."] } end
+  local at = ns.FindSet(ns.db.sets, name)
+  local old = at and ns.Copy(ns.db.sets[at]) -- 1.3, for undo
   local result, set = ns.SaveSet(ns.db.sets, name, ns.CurrentList(), time(), ns.CharKey(), confirm)
+  if result == "saved" or result == "replaced" then
+    ns.Remember("save", set.name, { { what = "set", name = set.name, index = at or #ns.db.sets,
+      before = result == "replaced" and old or nil, after = ns.Copy(set) } })
+  end
   if result == "bad" then return { badName() } end
   if result == "empty" then return { L["No macros found right now, so no set was saved."] } end
   if result == "full" then
@@ -245,6 +304,7 @@ function ns.LoadSet(name, confirm)
   local set = ns.db.sets[i]
   local plan, why = ns.Create(set.macros, confirm)
   if not plan then return { why } end
+  ns.Remember("load", set.name, plan.undo)
   local lines = ns.Report(plan)
   table.insert(lines, 1, string.format(L["Set %s:"], set.name))
   if not confirm and #plan.clash > 0 then
@@ -256,7 +316,11 @@ end
 -- /macroshelf delset <name> [confirm]: forgets a set. The macros in the game stay as they are.
 function ns.DeleteSetNow(name, confirm)
   if not name then return { L["Name the set to delete, for example /macroshelf delset raid."] } end
+  local at = ns.FindSet(ns.db.sets, name)
   local result, set = ns.DeleteSet(ns.db.sets, name, confirm)
+  if result == "deleted" then
+    ns.Remember("delset", set.name, { { what = "set", name = set.name, index = at, before = ns.Copy(set), after = nil } })
+  end
   if result == "unknown" then return { unknown(name) } end
   if result == "confirm" then
     return { string.format(L["Set %s holds %d macros. /macroshelf delset %s confirm deletes the set, your macros stay."],
@@ -272,6 +336,7 @@ local function onLogin()
   if type(db.chars) ~= "table" then db.chars = {} end
   if db.account ~= nil and type(db.account) ~= "table" then db.account = nil end
   db.sets = ns.CleanSets(db.sets) -- 1.2; 1.0 and 1.1 have none and leave this field alone
+  db.undo = ns.CleanUndo(db.undo) -- 1.3; older versions have none and leave this field alone
   ns.db = db
 end
 

@@ -2,11 +2,12 @@ local _, ns = ...
 local L = ns.L
 
 -- /macroshelf (alias /mshelf): window, export, import, backup, restore and help;
--- since 1.2 the sets: save, load, sets and delset.
+-- since 1.2 the sets: save, load, sets and delset; since 1.3 undo.
 
 local function help()
   ns.Print(L["/macroshelf opens the window, /macroshelf export shows your macros as text, /macroshelf import opens the paste box, /macroshelf backup saves your macros, /macroshelf restore creates the missing ones from the backup. Short form: /mshelf."])
   ns.Print(string.format(L["Sets: /macroshelf save <name> saves your macros as a named set, /macroshelf load <name> creates its missing macros, /macroshelf sets lists them, /macroshelf delset <name> deletes one. Up to %d sets."], ns.MAX_SETS))
+  ns.Print(string.format(L["/macroshelf undo takes back the last change Macro Shelf made to your macros, backup or sets, one step at a time, up to %d steps."], ns.MAX_UNDO))
   ns.Print(ns.BackupStatus())
 end
 
@@ -41,6 +42,8 @@ SlashCmdList.MACROSHELF = function(msg)
     ns.SetStatus(ns.Backup())
   elseif cmd == "restore" then
     ns.SetStatus(ns.Restore())
+  elseif cmd == "undo" then
+    ns.SetStatus(ns.Undo())
   else
     help()
   end

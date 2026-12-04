@@ -590,6 +590,7 @@ test("German client: long lists, broken backups and the help", function(wow)
   wow.slash("/mshelf hilfe")
   eq(chatSince(wow, from), GP .. "/macroshelf öffnet das Fenster, /macroshelf export zeigt deine Makros als Text, /macroshelf import öffnet das Feld zum Einfügen, /macroshelf backup sichert deine Makros, /macroshelf restore erstellt die fehlenden aus der Sicherung. Kurzform: /mshelf.\n"
     .. GP .. "Sets: /macroshelf save <Name> speichert deine Makros als benanntes Set, /macroshelf load <Name> erstellt seine fehlenden Makros, /macroshelf sets listet sie auf, /macroshelf delset <Name> löscht eins. Bis zu 20 Sets.\n"
+    .. GP .. "/macroshelf undo nimmt die letzte Änderung von Macro Shelf an deinen Makros, der Sicherung oder den Sets zurück, Schritt für Schritt, bis zu 10 Schritte.\n"
     .. GP .. "Sicherung: allgemeine Makros (13) vom " .. date("%d.%m.%Y %H:%M", 1) .. ", keine Sicherung der Charaktermakros.")
   wow.slash("/mshelf sichern")
   eq(#MacroShelfDB.account.macros, 13, "a German command word does not back up")
@@ -611,7 +612,7 @@ test("German texts keep every placeholder of the English text, in order", functi
       eq(count(text, mark), count(key, mark), "the same " .. mark .. " in: " .. key)
     end
   end
-  eq(n, 70, "every text on screen has its German one (51 of 1.1, 19 for the sets of 1.2)")
+  eq(n, 93, "every text on screen has its German one (51 of 1.1, 19 for the sets of 1.2, 23 for undo in 1.3)")
 end)
 
 test("an English client keeps the English texts", function(wow)
@@ -975,4 +976,354 @@ test("1.2 German client: set answers in German, commands stay English", function
   wow.slash("/mshelf speichern raid")
   eq(has(chatSince(wow, from), "/macroshelf öffnet das Fenster"), true, "a German command word only shows the help")
   eq(#MacroShelfDB.sets, 20)
+end)
+
+-- 1.3: undo ---------------------------------------------------------------------------------------------
+
+-- EditMacro as in the 1.2 tests, and a DeleteMacro that really removes the stand-in's macro.
+local function undoable()
+  editable()
+  game.deletes = {}
+  DeleteMacro = function(i)
+    if game.refuseDelete then error("refused") end
+    local base = MAX_ACCOUNT_MACROS or 120
+    local list, at = game.account, i
+    if i > base then list, at = game.character, i - base end
+    if not list[at] then error("no macro at " .. tostring(i)) end
+    table.insert(game.deletes, list[at][1])
+    table.remove(list, at)
+  end
+end
+
+local function names(list)
+  local out = {}
+  for _, m in ipairs(list) do out[#out + 1] = m[1] end
+  return table.concat(out, ",")
+end
+
+test("1.3: undo defines no new globals", function(wow, installed, before)
+  local ns = boot(wow, { account = { { "Pull", 1, "/cast Fireball" } } })
+  undoable()
+  wow.slash("/mshelf backup")
+  wow.slash("/mshelf undo")
+  wow.slash("/mshelf undo")
+  wow.slash("/macroshelf")
+  ns.Window().undoButton:Click()
+  local allowed = { MacroShelfDB = true, MacroShelfFrame = true, SLASH_MACROSHELF1 = true, SLASH_MACROSHELF2 = true }
+  for _, name in ipairs(STAND_IN) do installed[name] = true end
+  for k in pairs(_G) do
+    if not before[k] and not installed[k] and not allowed[k] then error("unexpected global " .. tostring(k)) end
+  end
+end)
+
+test("1.3: saved data of 1.2 loads with an empty undo list, broken undo lists are repaired", function(wow)
+  local old = { version = 1, account = { at = 5, macros = { { name = "A", icon = 1, body = "x" } } }, chars = {},
+    sets = { setWith("raid", { { scope = "account", name = "A", icon = 1, body = "x" } }) } }
+  local ns = boot(wow, nil, old)
+  eq(type(MacroShelfDB.undo), "table")
+  eq(next(MacroShelfDB.undo), nil)
+  eq(MacroShelfDB.version, 1, "the format only grew a field, a 1.2 client still reads it")
+  eq(MacroShelfDB.account.macros[1].name, "A")
+  eq(MacroShelfDB.sets[1].name, "raid")
+  eq(ns.Undo()[1], "There is nothing to undo.")
+  local good = { action = "import", at = 3, items = { { what = "macro", scope = "account", name = "A", after = { body = "x" } } } }
+  local many = {}
+  for i = 1, 14 do many[i] = { action = "backup", at = i, items = { { what = "backup", place = "account" } } } end
+  boot(wow, nil, { chars = {}, undo = {
+    ["Yubi-Silvermoon"] = { good, "junk", { action = "nonsense", items = good.items }, { action = "import", items = {} },
+      { action = "save", items = { { what = "set" }, { what = "macro", scope = "guild", name = "A", after = { body = "" } },
+        { what = "macro", scope = "account", name = "B", after = {} }, { what = "set", name = "raid", before = 7 } } } },
+    ["Ohm-Silvermoon"] = many,
+    ["Broken-Realm"] = "junk",
+  } })
+  local undo = MacroShelfDB.undo
+  eq(#undo["Yubi-Silvermoon"], 1, "only the good entry stays")
+  eq(undo["Yubi-Silvermoon"][1].items[1].name, "A")
+  eq(#undo["Ohm-Silvermoon"], 10, "at most 10 steps")
+  eq(undo["Ohm-Silvermoon"][1].at, 5, "the oldest fall off")
+  eq(undo["Broken-Realm"], nil)
+  boot(wow, nil, { chars = {}, undo = "nonsense" })
+  eq(next(MacroShelfDB.undo), nil)
+end)
+
+test("1.3: undo of an import deletes the macros it created, in both places, and only those", function(wow)
+  local ns = boot(wow, { account = { { "Keep", 1, "/wave" } } })
+  undoable()
+  ns.Import(EXAMPLE)
+  eq(names(game.account), "Keep,Pull"); eq(names(game.character), "Mount")
+  local from = #wow.chat
+  wow.slash("/mshelf undo")
+  eq(chatSince(wow, from), GP .. "Undo: import.\n" .. GP .. "Deleted again: Mount, Pull.\n" .. GP .. "Nothing more to undo.")
+  eq(names(game.account), "Keep")
+  eq(#game.character, 0)
+  eq(#game.edits, 0)
+  eq(MacroShelfDB.undo["Yubi-Silvermoon"], nil, "the list is empty")
+  eq(ns.Undo()[1], "There is nothing to undo.")
+  eq(names(game.account), "Keep")
+end)
+
+test("1.3: an action that changes nothing is not noted", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 135808, "/cast Fireball\n/say Pulling!" } }, character = { { "Mount", 1, "/mount" } } })
+  undoable()
+  ns.Import(EXAMPLE) -- Pull is already there, Mount clashes
+  ns.Import("garbage")
+  ns.SaveSetNow("raid")
+  ns.SaveSetNow("raid") -- exists, no confirm
+  ns.DeleteSetNow("raid") -- no confirm
+  ns.LoadSet("raid") -- everything already there
+  game.combat = true
+  ns.Restore()
+  game.combat = false
+  local stack = ns.UndoStack()
+  eq(#stack, 1, "only the saved set")
+  eq(stack[1].action, "save")
+end)
+
+test("1.3: undo of a restore deletes the macros it created again", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "/cast Fireball" }, { "Taunt", 1, "/cast Taunt" } } })
+  undoable()
+  ns.Backup()
+  table.remove(game.account, 2)
+  ns.Restore()
+  eq(names(game.account), "Pull,Taunt")
+  local lines = ns.Undo()
+  eq(lines[1], "Undo: restore.")
+  eq(lines[2], "Deleted again: Taunt.")
+  eq(lines[3], "Next undo: backup from 2026-11-20 18:00.")
+  eq(names(game.account), "Pull")
+end)
+
+test("1.3: undo of a set loaded with confirm puts back text and icon and deletes the created macros", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 135808, "/cast Fireball" } }, character = { { "Mount", 134400, "/mount" } } })
+  undoable()
+  ns.db.sets[1] = setWith("pvp", {
+    { scope = "account", name = "Burst", icon = 7, body = "/cast Combustion" },
+    { scope = "character", name = "Mount", icon = "INV_Misc_QuestionMark", body = "/cast Swift Gryphon" },
+  })
+  ns.LoadSet("pvp", true)
+  eq(game.character[1][3], "/cast Swift Gryphon")
+  local lines = ns.Undo()
+  eq(lines[1], "Undo: load set pvp.")
+  eq(lines[2], "Deleted again: Burst.")
+  eq(lines[3], "Text and icon put back: Mount.")
+  eq(game.character[1][1], "Mount")
+  eq(game.character[1][2], 134400)
+  eq(game.character[1][3], "/mount")
+  eq(game.edits[2].index, 121)
+  eq(names(game.account), "Pull")
+end)
+
+test("1.3: undo of a backup puts the older backup back, or none", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "/one" } } })
+  ns.Backup()
+  local first = ns.Copy(MacroShelfDB.account)
+  game.account = { { "Pull", 1, "/two" } }
+  game.character = { { "Mount", 1, "/mount" } }
+  wow.now = wow.now + 60
+  ns.Backup()
+  eq(MacroShelfDB.account.macros[1].body, "/two")
+  local lines = ns.Undo()
+  eq(lines[1], "Undo: backup.")
+  eq(lines[2], "Character backup put back as it was.")
+  eq(lines[3], "Account backup put back as it was.")
+  eq(ns.Same(MacroShelfDB.account, first), true)
+  eq(#MacroShelfDB.chars["Yubi-Silvermoon"].macros, 0, "the first backup held no character macros")
+  ns.Undo()
+  eq(MacroShelfDB.account, nil, "before the first backup there was none")
+  eq(MacroShelfDB.chars["Yubi-Silvermoon"], nil)
+  eq(#game.account, 1, "undoing a backup never touches a macro")
+  wow.now = wow.now - 60
+end)
+
+test("1.3: undo of saving, replacing and deleting a set", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "/one" } } })
+  ns.SaveSetNow("first")
+  ns.SaveSetNow("raid")
+  ns.SaveSetNow("last")
+  game.account = { { "Pull", 1, "/two" } }
+  ns.SaveSetNow("raid", true)
+  ns.DeleteSetNow("RAID", true)
+  eq(#MacroShelfDB.sets, 2)
+  local lines = ns.Undo()
+  eq(lines[1], "Undo: delete set raid.")
+  eq(lines[2], "Set raid is as it was before.")
+  eq(lines[3], "Next undo: save set raid from 2026-11-20 18:00.")
+  eq(MacroShelfDB.sets[2].name, "raid", "the set is back at its place")
+  eq(MacroShelfDB.sets[2].macros[1].body, "/two")
+  ns.Undo()
+  eq(MacroShelfDB.sets[2].macros[1].body, "/one", "the replaced macros are back")
+  eq(#MacroShelfDB.sets, 3)
+  eq(ns.Undo()[1], "Undo: save set last.")
+  eq(ns.Undo()[2], "Set raid is as it was before.")
+  eq(#MacroShelfDB.sets, 1)
+  eq(MacroShelfDB.sets[1].name, "first")
+  eq(#game.account, 1, "undoing a set never touches a macro")
+end)
+
+test("1.3: the undo list holds the last 10 steps, the oldest fall off", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "x" } } })
+  for i = 1, 12 do ns.SaveSetNow("s" .. i) end
+  eq(#ns.UndoStack(), 10)
+  for i = 1, 10 do eq(ns.Undo()[1], "Undo: save set s" .. (13 - i) .. ".") end
+  eq(#MacroShelfDB.sets, 2, "s1 and s2 are no longer on the list")
+  eq(ns.Undo()[1], "There is nothing to undo.")
+end)
+
+test("1.3: undo of macros is refused in combat and kept for later, undo of saved data works", function(wow)
+  local ns = boot(wow, { account = { { "Keep", 1, "/wave" } } })
+  undoable()
+  ns.Import(EXAMPLE)
+  ns.Backup()
+  game.combat = true
+  eq(ns.Undo()[1], "Undo: backup.", "a backup is the addon's own data")
+  local from = #wow.chat
+  wow.slash("/mshelf undo")
+  eq(chatSince(wow, from), GP .. "Undo is refused in combat, macros cannot be changed there. Try again after the fight.")
+  eq(#game.deletes, 0)
+  eq(#ns.UndoStack(), 1)
+  game.combat = false
+  eq(ns.Undo()[2], "Deleted again: Mount, Pull.")
+  eq(names(game.account), "Keep")
+end)
+
+test("1.3: a macro changed, removed or doubled since is left alone", function(wow)
+  local ns = boot(wow)
+  undoable()
+  ns.Import("[macro] account 1 A\n>a\n[end]\n[macro] account 1 B\n>b\n[end]\n[macro] account 1 C\n>c\n[end]\n[macro] account 1 D\n>d\n[end]")
+  game.account[1][3] = "/changed" -- A
+  table.remove(game.account, 2) -- B
+  table.insert(game.account, { "C", 1, "c" }) -- C twice
+  local lines = ns.Undo()
+  eq(lines[2], "Deleted again: D.")
+  eq(lines[3], "Left as it is, changed or removed since: C, B, A.")
+  eq(lines[4], "Nothing more to undo.")
+  eq(names(game.account), "A,C,C")
+  eq(game.account[1][3], "/changed")
+end)
+
+test("1.3: an edited macro changed again since keeps its new text", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "/old" } } })
+  undoable()
+  ns.db.sets[1] = setWith("raid", { { scope = "account", name = "Pull", icon = 2, body = "/new" } })
+  ns.LoadSet("raid", true)
+  game.account[1][3] = "/mine"
+  eq(ns.Undo()[2], "Left as it is, changed or removed since: Pull.")
+  eq(game.account[1][3], "/mine")
+  eq(#game.edits, 1)
+end)
+
+test("1.3: a backup or set changed since is left alone", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "x" } } })
+  ns.Backup()
+  MacroShelfDB.account.macros[1].body = "edited elsewhere"
+  local lines = ns.Undo()
+  eq(lines[2], "Character backup put back as it was.")
+  eq(lines[3], "The account backup was changed since, so it was left as it is.")
+  eq(MacroShelfDB.account.macros[1].body, "edited elsewhere")
+  ns.SaveSetNow("raid")
+  MacroShelfDB.sets[1].macros[1].body = "y"
+  eq(ns.Undo()[2], "Set raid was changed since, so it was left as it is.")
+  eq(#MacroShelfDB.sets, 1)
+  ns.DeleteSetNow("raid", true)
+  ns.db.sets[1] = setWith("Raid", { { scope = "account", name = "New", icon = 1, body = "" } })
+  eq(ns.Undo()[2], "Set raid was changed since, so it was left as it is.", "a new set of the name is not overwritten")
+  eq(MacroShelfDB.sets[1].macros[1].name, "New")
+  eq(#ns.UndoStack(), 0, "a stale step is taken off the list")
+end)
+
+test("1.3: a step the game refuses stays on the list for the next try", function(wow)
+  local ns = boot(wow)
+  undoable()
+  ns.Import(EXAMPLE)
+  game.refuseDelete = true
+  local lines = ns.Undo()
+  eq(lines[2], "The game refused: Mount, Pull.")
+  eq(lines[3], "Next undo: import from 2026-11-20 18:00.")
+  eq(#game.account, 1)
+  game.refuseDelete = false
+  eq(ns.Undo()[2], "Deleted again: Mount, Pull.")
+  eq(#game.account, 0)
+  ns.Import(EXAMPLE)
+  GetNumMacros = nil
+  eq(ns.Undo()[1], "This game client does not let addons change macros.")
+  eq(#ns.UndoStack(), 1)
+end)
+
+test("1.3: the undo list survives a reload and belongs to one character", function(wow)
+  local ns = boot(wow, { account = { { "Keep", 1, "/wave" } } })
+  ns.Import(EXAMPLE)
+  local saved = MacroShelfDB
+  local macros = { account = game.account, character = game.character }
+  ns = boot(wow, macros, saved)
+  undoable()
+  wow.player = "Ohm"
+  eq(ns.Undo()[1], "There is nothing to undo.", "another character has its own list")
+  wow.player = nil
+  eq(ns.Undo()[2], "Deleted again: Mount, Pull.")
+  eq(names(game.account), "Keep")
+end)
+
+test("1.3: the window's Undo button", function(wow)
+  local ns = boot(wow, { account = { { "Pull", 1, "x" } } })
+  wow.slash("/macroshelf")
+  local ui = ns.Window()
+  eq(ui.undoButton:GetText(), "Undo")
+  eq(ui.undoButton:IsEnabled(), false, "nothing to undo yet")
+  ui.backupButton:Click()
+  eq(ui.undoButton:IsEnabled(), true)
+  ui.undoButton:Click()
+  eq(ui.status:GetText(), "Undo: backup. Character backup put back as it was. Account backup put back as it was. Nothing more to undo.")
+  eq(MacroShelfDB.account, nil)
+  eq(ui.undoButton:IsEnabled(), false)
+  local from = #wow.chat
+  wow.slash("/mshelf help")
+  eq(has(chatSince(wow, from), GP .. "/macroshelf undo takes back the last change Macro Shelf made to your macros, backup or sets, one step at a time, up to 10 steps."), true)
+end)
+
+test("1.3 German client: undo answers in German", function(wow)
+  wow.locale = "deDE"
+  local ns = boot(wow, { account = { { "Pull", 1, "/old" } } })
+  undoable()
+  wow.slash("/macroshelf")
+  eq(ns.Window().undoButton:GetText(), "Rückgängig")
+  eq(ns.Undo()[1], "Es gibt nichts rückgängig zu machen.")
+  ns.SaveSetNow("raid")
+  ns.db.sets[2] = setWith("pvp", { { scope = "account", name = "Pull", icon = 1, body = "/new" }, { scope = "account", name = "Neu", icon = 1, body = "x" } })
+  ns.LoadSet("pvp", true)
+  game.combat = true
+  eq(ns.Undo()[1], "Im Kampf lässt sich das nicht rückgängig machen, Makros können dort nicht geändert werden. Versuch es nach dem Kampf noch einmal.")
+  game.combat = false
+  local lines = ns.Undo()
+  eq(lines[1], "Rückgängig: Laden von Set pvp.")
+  eq(lines[2], "Wieder gelöscht: Neu.")
+  eq(lines[3], "Text und Symbol zurückgesetzt: Pull.")
+  eq(lines[4], "Als Nächstes rückgängig: Speichern von Set raid vom 20.11.2026 18:00.")
+  eq(ns.Undo()[2], "Set raid ist wieder wie vorher.")
+  ns.Backup()
+  MacroShelfDB.account.at = 1
+  lines = ns.Undo()
+  eq(lines[1], "Rückgängig: Sicherung.")
+  eq(lines[2], "Die Sicherung der Charaktermakros ist wieder wie vorher.")
+  eq(lines[3], "Die Sicherung der allgemeinen Makros wurde inzwischen geändert und bleibt deshalb, wie sie ist.")
+  eq(lines[4], "Mehr gibt es nicht rückgängig zu machen.")
+  ns.Import("[macro] account 1 X\n>x\n[end]")
+  game.account[2][3] = "y"
+  eq(ns.Undo()[2], "Unverändert gelassen, inzwischen geändert oder entfernt: X.")
+  ns.SaveSetNow("raid")
+  ns.DeleteSetNow("raid", true)
+  ns.db.sets[1] = setWith("raid", {})
+  eq(ns.Undo()[2], "Set raid wurde inzwischen geändert und bleibt deshalb, wie es ist.")
+  ns.Backup()
+  MacroShelfDB.chars["Yubi-Silvermoon"].at = 1
+  eq(ns.Undo()[2], "Die Sicherung der Charaktermakros wurde inzwischen geändert und bleibt deshalb, wie sie ist.")
+  ns.Import("[macro] account 1 Z\n>x\n[end]")
+  ns.Import("[macro] account 1 Q\n>x\n[end]")
+  game.refuseDelete = true
+  eq(ns.Undo()[2], "Das Spiel hat abgelehnt: Q.")
+  game.refuseDelete = false
+  GetNumMacros = nil
+  eq(ns.Undo()[1], "Dieser Spielclient lässt Addons keine Makros ändern.")
+  eq(ns.ActionLabel({ action = "restore" }), "Wiederherstellung")
+  eq(ns.ActionLabel({ action = "import" }), "Import")
+  eq(ns.ActionLabel({ action = "delset", set = "x" }), "Löschen von Set x")
 end)
