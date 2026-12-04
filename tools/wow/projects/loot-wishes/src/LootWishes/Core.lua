@@ -4,17 +4,22 @@ local L = ns.L
 -- Pure bookkeeping: no frames, no events. Everything here runs outside the game in the tests.
 --
 -- wishes = { [itemID] = { id = 12345, name = "...", link = "|c...|Hitem:12345:...|h[...]|h|r",
---                         added = t, hits = n, last = t, got = t, list = "raid" } }
+--                         added = t, hits = n, last = t, got = t, list = "raid",
+--                         source = "Mythic+ Ara-Kara" } }
 -- An item matches by its item ID alone: every difficulty, upgrade level and bonus of it counts.
 --
 -- Since 1.2 there are several named lists: db.lists = { "main", "raid", ... } in the order they were
 -- made, db.active = the list /lw add, /lw list and /lw remove <number> use. Each wish sits on one list
 -- (w.list); a wish without a known list (saved by 1.0 or 1.1) belongs to the first list. All wishes stay
 -- in the one table db.wishes, so 1.0 and 1.1 data needs no moving and an older version still reads it.
+--
+-- Since 1.3 a wish can carry the player's own note where it drops (w.source, free text). It is never read
+-- from game data. A wish without a note (all wishes saved by 1.0 to 1.2) simply has no source.
 
 ns.MAX_WISHES = 500
 ns.MAX_LISTS = 10
 ns.MAX_NAME = 20 -- characters of a list name
+ns.MAX_SOURCE = 40 -- characters of a source note
 
 -- Game texts of a loot chat line, each with the English text as fallback for a client without it.
 -- Lines about the player: "You receive loot: %s." and its kin.
@@ -231,6 +236,7 @@ function ns.ListText(i, w, now)
     text = text .. L[" - not seen yet"]
   end
   if w.got then text = text .. L[", you got it"] end
+  if w.source then text = text .. string.format(L[" - source: %s"], w.source) end
   return text
 end
 
@@ -359,4 +365,53 @@ function ns.ListsLine(db, i)
   local text = string.format(L["%d. %s (%d items)"], i, name, ns.Count(ns.ListWishes(db, name)))
   if name == db.active then text = text .. L[" - new items go here"] end
   return text
+end
+
+-- ── where an item drops (1.3) ─────────────────────────────────────────────────────────────────
+
+-- A source note as it is kept: trimmed, inner spaces shortened to one, no control characters and no "|"
+-- (it would read as a chat code). → the text, nil when nothing is left, and true when it is longer than
+-- MAX_SOURCE characters.
+function ns.CleanSource(text)
+  if type(text) ~= "string" then return nil end
+  text = text:gsub("[%c|]", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")
+  if text == "" then return nil end
+  return text, length(text) > ns.MAX_SOURCE
+end
+
+-- Notes or clears the source of a wish. → "set", "cleared" or "long" (nothing changed).
+function ns.SetSource(w, text)
+  local clean, long = ns.CleanSource(text)
+  if not clean then
+    w.source = nil
+    return "cleared"
+  end
+  if long then return "long" end
+  w.source = clean
+  return "set"
+end
+
+-- Keeps only usable saved notes: a note that is no text, empty or too long (edited by hand) is dropped.
+function ns.SetupSources(db)
+  for _, w in pairs(db.wishes) do
+    local clean, long = ns.CleanSource(w.source)
+    if long then clean = nil end
+    w.source = clean
+  end
+end
+
+-- A chat text with the source of the wish behind it, when one is noted.
+function ns.WithSource(w, text)
+  if not w.source then return text end
+  return text .. " " .. string.format(L["(source: %s)"], w.source)
+end
+
+-- The item a /lw source text starts with and the rest: a shift-clicked link (its name may hold spaces) or
+-- the first word (an item ID, item:ID, a web address or a position on the list). → item text, rest.
+function ns.SplitItem(text)
+  text = type(text) == "string" and text or ""
+  local item, rest = text:match("^%s*(|c[^|]*|Hitem:%d+[^|]*|h.-|h|r)%s*(.-)%s*$")
+  if item then return item, rest end
+  item, rest = text:match("^%s*(%S+)%s*(.-)%s*$")
+  return item or "", rest or ""
 end

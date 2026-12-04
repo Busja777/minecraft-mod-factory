@@ -38,10 +38,11 @@ local function alert()
   if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
 end
 
--- Reports a hit on a wish in chat (with the link the game showed) and plays the alert.
+-- Reports a hit on a wish in chat (with the link the game showed, its list and its noted source) and plays
+-- the alert.
 function ns.Report(kind, w, link, who)
   ns.Record(w, kind, now())
-  ns.Print(ns.WithList(ns.db, w, ns.HitText(kind, ns.WishText(w, link), who)))
+  ns.Print(ns.WithSource(w, ns.WithList(ns.db, w, ns.HitText(kind, ns.WishText(w, link), who))))
   alert()
 end
 
@@ -151,11 +152,14 @@ end
 local function onLogin()
   LootWishesDB = LootWishesDB or {}
   local db = LootWishesDB
-  db.version = 2 -- 1.2: several lists; 1.0 and 1.1 saved version 1 and the same wishes table
+  -- 1.3: version 3, each wish may carry a source note; 1.2 saved version 2 (several lists), 1.0 and 1.1
+  -- saved version 1, all with the same wishes table
+  db.version = 3
   db.wishes = db.wishes or {}
   db.settings = db.settings or {}
   if db.settings.sound == nil then db.settings.sound = true end
   ns.SetupLists(db, L["main"])
+  ns.SetupSources(db)
   ns.db = db
 end
 

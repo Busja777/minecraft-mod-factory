@@ -9,7 +9,8 @@ local _, ns = ...
 -- No GlobalStrings constant is spliced into a sentence: every game term here sits inside one, and the
 -- German sentence needs its own article and case. They are written as the German client names them:
 -- Beute (LOOT), Händler (MERCHANT), Gegenstand (item, ITEMS "Gegenstände"), gewürfelt (ROLL "Würfeln"),
--- umschalt-klicken (shift-click), Chateingabe (the chat line), Wunschliste (wish list), Liste (list).
+-- umschalt-klicken (shift-click), Chateingabe (the chat line), Wunschliste (wish list), Liste (list),
+-- Mythisch+ (Mythic+), Quelle (source, the note where an item comes from).
 -- Slash commands and their words stay English: players type them as they are (/lw add, /lw sound off);
 -- only the hints in angle brackets are German (<Gegenstand>, <Gegenstand oder Nummer>).
 local L = setmetatable({}, { __index = function(_, key) return key end })
@@ -82,6 +83,17 @@ T.deDE = {
   ["%d. %s (%d items)"] = "%d. %s (%d Gegenstände)",
   [" - new items go here"] = " - neue Gegenstände kommen hierher",
   ["On your wish list: %s"] = "Auf deiner Wunschliste: %s",
+  -- 1.3: where an item drops. The note is the player's own text and is never translated.
+  ["/lw source <item or number> <text> notes where an item drops, for example Mythic+ Ara-Kara or a vendor, /lw source <item or number> clear removes the note."] =
+    "/lw source <Gegenstand oder Nummer> <Text> notiert, woher ein Gegenstand kommt, zum Beispiel Mythisch+ Ara-Kara oder ein Händler, /lw source <Gegenstand oder Nummer> clear löscht die Notiz.",
+  ["Source of %s: %s"] = "Quelle von %s: %s",
+  ["No source noted for %s. Add one with /lw source and the item or its number, then the text."] =
+    "Für %s ist keine Quelle notiert. Notiere eine mit /lw source, dem Gegenstand oder seiner Nummer und dann dem Text.",
+  ["Source of %s cleared."] = "Quelle von %s gelöscht.",
+  ["A source note is up to %d characters."] = "Eine Quelle hat höchstens %d Zeichen.",
+  ["(source: %s)"] = "(Quelle: %s)",
+  [" - source: %s"] = " - Quelle: %s",
+  ["Source: %s"] = "Quelle: %s",
 }
 
 local own = GetLocale and T[GetLocale()]
