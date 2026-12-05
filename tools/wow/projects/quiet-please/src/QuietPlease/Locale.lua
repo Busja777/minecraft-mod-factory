@@ -14,6 +14,9 @@ local _, ns = ...
 -- /quiet off, /quiet pets on); only the word for the label text in the help is German (Text).
 -- 1.2: list names are the player's own words and stay as typed (lower case); in the help the word for
 -- a name is German (Name). "Liste" stands without article before the name ("auf Liste raid").
+-- 1.3: a shared list has no words of any language (QuietPlease:1;L,raid;F,12345,label;E,1), so a list
+-- shared from a German client imports on an English one and back. "Import list" is the button's name and
+-- stands in the import hint as the button reads it (Liste importieren).
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -84,6 +87,34 @@ T.deDE = {
   ["List %s is on: %d sound files muted."] = "Liste %s ist an: %d Sounddateien stummgeschaltet.",
   ["List %s is on. It is muted when you type /quiet on."] =
     "Liste %s ist an. Sie wird stummgeschaltet, sobald du /quiet on eingibst.",
+  -- 1.3: sharing lists
+  ["Share a list: /quiet export shows your main list as one text to copy, /quiet export name one of your lists, /quiet import opens a box to paste such a text, /quiet import name puts its files on the list of that name."] =
+    "Listen teilen: /quiet export zeigt deine Hauptliste als einen Text zum Kopieren, /quiet export Name eine deiner Listen, /quiet import öffnet ein Feld, um so einen Text einzufügen, /quiet import Name setzt seine Dateien auf die Liste dieses Namens.",
+  ["Export"] = "Exportieren", ["Import"] = "Importieren", ["Import list"] = "Liste importieren",
+  ["Press Ctrl+C (Cmd+C on a Mac) to copy, then paste it into /quiet import on any account."] =
+    "Kopiere mit Strg+C (Mac: Cmd+C) und füge es auf einem beliebigen Account mit /quiet import ein.",
+  ["Paste a shared list here and press Import list. Your own files and labels are never changed or deleted."] =
+    "Füge hier eine geteilte Liste ein und klicke auf Liste importieren. Deine eigenen Dateien und Bezeichnungen werden nie geändert oder gelöscht.",
+  ["Paste a shared list here and press Import list. The files go to list %s. Your own files and labels are never changed or deleted."] =
+    "Füge hier eine geteilte Liste ein und klicke auf Liste importieren. Die Dateien kommen auf Liste %s. Deine eigenen Dateien und Bezeichnungen werden nie geändert oder gelöscht.",
+  ["Your main list is ready to copy: %d sound files."] = "Deine Hauptliste ist bereit zum Kopieren: %d Sounddateien.",
+  ["List %s is ready to copy: %d sound files."] = "Liste %s ist bereit zum Kopieren: %d Sounddateien.",
+  ["%d sound files are too many to share at once; a shared list holds at most %d."] =
+    "%d Sounddateien sind zu viele, um sie auf einmal zu teilen; eine geteilte Liste fasst höchstens %d.",
+  ["There is nothing to import. Paste a shared list into the box first."] =
+    "Es gibt nichts zu importieren. Füge zuerst eine geteilte Liste in das Feld ein.",
+  ["This is not a list from Quiet Please. Nothing was imported."] =
+    "Das ist keine Liste von Quiet Please. Es wurde nichts importiert.",
+  ["This list comes from a newer version of Quiet Please. Update the addon, then try again."] =
+    "Diese Liste stammt aus einer neueren Version von Quiet Please. Aktualisiere das Addon und versuche es dann noch einmal.",
+  ["The text is broken or incomplete. Nothing was imported. Copy the whole text again."] =
+    "Der Text ist beschädigt oder unvollständig. Es wurde nichts importiert. Kopiere den ganzen Text noch einmal.",
+  ["You have %d lists, the most there can be. Nothing was imported; delete a list, or import onto one of yours with /quiet import followed by its name."] =
+    "Du hast %d Listen, mehr geht nicht. Es wurde nichts importiert; lösche eine Liste oder importiere mit /quiet import und ihrem Namen auf eine deiner Listen.",
+  ["List %s started with %d sound files."] = "Liste %s mit %d Sounddateien angelegt.",
+  ["Added to list %s: %d sound files."] = "Zu Liste %s hinzugefügt: %d Sounddateien.",
+  ["Already on list %s, skipped: %d."] = "Schon auf Liste %s, übersprungen: %d.",
+  ["List %s is off, /quiet on %s mutes it."] = "Liste %s ist aus, /quiet on %s schaltet sie stumm.",
 }
 
 local own = GetLocale and T[GetLocale()]

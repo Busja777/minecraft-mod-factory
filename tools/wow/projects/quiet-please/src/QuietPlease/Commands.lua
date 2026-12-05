@@ -5,6 +5,7 @@ local L = ns.L
 -- 1.2: named lists. add, remove and label take a list name before the file IDs, /quiet list new,
 -- /quiet list delete and /quiet list <name> keep the lists, /quiet on <name> and /quiet off <name>
 -- switch one list. Without a name every command works on the main list, as in 1.1.
+-- 1.3: /quiet export [name] shows a list as one text to copy, /quiet import [name] opens a box to paste one.
 
 function ns.Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage("|cffffd100" .. L["Quiet Please"] .. ":|r " .. msg)
@@ -38,7 +39,8 @@ end
 
 local function help()
   ns.Print(L["/quiet add 12345 67890 mutes sound files by their file ID, /quiet remove 12345 unmutes them, /quiet list shows your list, /quiet label 12345 text names a file, /quiet play 12345 plays a file once, /quiet off unmutes all, /quiet on mutes them again, /quiet errors, /quiet emotes and /quiet pets switch those sounds on or off."]
-    .. " " .. L["Your own lists: /quiet list new name starts one, /quiet add name 12345 puts files on it, /quiet list name shows it, /quiet off name and /quiet on name switch it, /quiet list delete name deletes it."])
+    .. " " .. L["Your own lists: /quiet list new name starts one, /quiet add name 12345 puts files on it, /quiet list name shows it, /quiet off name and /quiet on name switch it, /quiet list delete name deletes it."]
+    .. " " .. L["Share a list: /quiet export shows your main list as one text to copy, /quiet export name one of your lists, /quiet import opens a box to paste such a text, /quiet import name puts its files on the list of that name."])
   status()
 end
 
@@ -280,6 +282,49 @@ local function toggle(t, word)
   end
 end
 
+-- 1.3: /quiet export (the main list) or /quiet export <name> (a named list).
+local function export(rest)
+  local word = rest:match("^(%S*)")
+  local ids, name = ns.db.ids, nil
+  if word ~= "" then
+    name = ns.ListName(word)
+    if not name or not ns.db.lists[name] then return noList(word:lower()) end
+    ids = ns.db.lists[name].ids
+  end
+  local text, count, total = ns.EncodeShare(ids, name)
+  if not text then
+    if count == "toomany" then
+      ns.Print(string.format(L["%d sound files are too many to share at once; a shared list holds at most %d."], total, ns.MAX_SHARE))
+    elseif name then
+      ns.Print(string.format(L["List %s is empty. Add a sound file with /quiet add %s followed by its file ID."], name, name))
+    else
+      ns.Print(L["Your list is empty. Add a sound file with /quiet add followed by its file ID."])
+    end
+    return
+  end
+  local msg
+  if name then
+    msg = string.format(L["List %s is ready to copy: %d sound files."], name, count)
+  else
+    msg = string.format(L["Your main list is ready to copy: %d sound files."], count)
+  end
+  ns.ShowExport(text, msg)
+end
+
+-- 1.3: /quiet import, or /quiet import <name> to put the files on the list of that name.
+local function import(rest)
+  local word = rest:match("^(%S*)")
+  local name
+  if word ~= "" then
+    name = ns.ListName(word)
+    if not name then
+      ns.Print(L["A list name is one word of up to 20 letters (a-z), digits, - or _, starting with a letter; new and delete cannot be names."])
+      return
+    end
+  end
+  ns.ShowImport(name)
+end
+
 SLASH_QUIETPLEASE1 = "/quietplease"
 SLASH_QUIETPLEASE2 = "/quiet"
 SlashCmdList.QUIETPLEASE = function(msg)
@@ -296,6 +341,10 @@ SlashCmdList.QUIETPLEASE = function(msg)
     label(rest)
   elseif cmd == "play" then
     play(rest)
+  elseif cmd == "export" then
+    export(rest)
+  elseif cmd == "import" then
+    import(rest)
   elseif cmd == "on" or cmd == "off" then
     local word = rest:match("^(%S*)")
     if word == "" then switchAll(cmd == "on") else switchList(word, cmd == "on") end
