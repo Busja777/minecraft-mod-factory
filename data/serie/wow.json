@@ -409,9 +409,9 @@
       "art": "RF",
       "was": "Automatische Screenshots bei Level-Up, Erfolg, seltener Beute",
       "updates": [
-        "ohne UI",
         "Zeitraffer",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Screenshot-Liste der letzten Momente"
       ]
     }
   ]

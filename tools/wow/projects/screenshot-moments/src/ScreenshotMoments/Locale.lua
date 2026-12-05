@@ -13,7 +13,9 @@ local _, ns = ...
 -- client keeps the English word), Ladebildschirm (loading screen).
 -- The folder name "Screenshots" stays: it is the folder on disk. The addon's name stays English.
 -- Slash commands and their words stay English: players type them as they are (/smo on, /smo off,
--- /smo test, /shotmoments) and so do the moment words (/smo level, /smo achievement, /smo loot).
+-- /smo test, /shotmoments) and so do the moment words (/smo level, /smo achievement, /smo loot) and
+-- /smo noui (1.3). "Interface" is the word German players use for the UI
+-- (the German client's old "Interface-Optionen").
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -55,6 +57,14 @@ T.deDE = {
     "Alle Screenshots sind noch aus, /smo on schaltet sie wieder ein.",
   ["/smo level, /smo achievement or /smo loot with on or off after it switches one moment, for example /smo loot off."] =
     "/smo level, /smo achievement oder /smo loot mit on oder off dahinter schaltet einen Moment ein oder aus, zum Beispiel /smo loot off.",
+  -- 1.3: screenshots without the interface
+  ["Without the interface"] = "Ohne Interface",
+  ["/smo noui on takes the screenshots without the interface, /smo noui off with it. In combat the interface always stays in the picture."] =
+    "/smo noui on macht die Screenshots ohne Interface, /smo noui off mit Interface. Im Kampf bleibt das Interface immer im Bild.",
+  ["The interface is hidden for each screenshot and comes back right after. In combat it stays in the picture."] =
+    "Das Interface wird für jeden Screenshot ausgeblendet und kommt gleich danach zurück. Im Kampf bleibt es im Bild.",
+  ["A test screenshot without the interface follows in a second."] =
+    "Ein Test-Screenshot ohne Interface folgt in einer Sekunde.",
 }
 
 local own = GetLocale and T[GetLocale()]
