@@ -14,7 +14,9 @@ local _, ns = ...
 -- Slash commands and their words stay English: players type them as they are (/chores add daily,
 -- /chores done weekly 2, /chores remove, /chores list); the task in the examples is free text, so it
 -- is German (Haustier füttern). 1.2: a template is a Vorlage; its name in the examples (Main) is
--- free text and stays, so the English and German examples read the same.
+-- free text and stays, so the English and German examples read the same. 1.3: the reminder is the
+-- Erinnerung, switched an/aus; counts take the singular for one task (1 tägliche Aufgabe) and the
+-- plural otherwise (3 tägliche Aufgaben, 0 never shows), the adjective is the same in both.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -70,6 +72,21 @@ T.deDE = {
   ["Templates for all your characters:"] = "Vorlagen für alle deine Charaktere:",
   ["%d. %s: %d daily, %d weekly tasks"] = "%d. %s: %d tägliche, %d wöchentliche Aufgaben",
   ["(from %s)"] = "(von %s)",
+  -- 1.3: the reminder (Erinnerung)
+  ["%d daily task"] = "%d tägliche Aufgabe", ["%d daily tasks"] = "%d tägliche Aufgaben",
+  ["%d weekly task"] = "%d wöchentliche Aufgabe", ["%d weekly tasks"] = "%d wöchentliche Aufgaben",
+  ["%s and %s"] = "%s und %s",
+  ["Still open: %s. /chores opens the list."] = "Noch offen: %s. /chores öffnet die Liste.",
+  ["Daily reset in %s. Still open: %s."] = "Tägliche Zurücksetzung in %s. Noch offen: %s.",
+  ["Weekly reset in %s. Still open: %s."] = "Wöchentliche Zurücksetzung in %s. Noch offen: %s.",
+  ["Reminder on: at login and %d minutes before each reset, the chat names your open tasks."] =
+    "Erinnerung an: Beim Einloggen und %d Minuten vor jeder Zurücksetzung nennt der Chat deine offenen Aufgaben.",
+  ["Reminder off. /chores remind on turns it back on."] = "Erinnerung aus. /chores remind on schaltet sie wieder an.",
+  ["/chores remind on or off: at login and %d minutes before each reset, the chat names your open tasks. Now: %s."] =
+    "/chores remind on oder off: Beim Einloggen und %d Minuten vor jeder Zurücksetzung nennt der Chat deine offenen Aufgaben. Jetzt: %s.",
+  ["on"] = "an", ["off"] = "aus",
+  ["Reminder on: /chores remind off"] = "Erinnerung an: /chores remind off",
+  ["Reminder off: /chores remind on"] = "Erinnerung aus: /chores remind on",
 }
 
 local own = GetLocale and T[GetLocale()]

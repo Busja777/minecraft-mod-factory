@@ -5,7 +5,7 @@ local L = ns.L
 -- button. The list scrolls when it is longer than the window.
 
 local GREY = "|cff9d9d9d"
-local SIZE = { 320, 380 }
+local SIZE = { 320, 394 }
 local WIDTH = 262  -- width of the scrolling content
 local ROW = 22     -- height of one task row
 local HEAD = 20    -- height of a list heading
@@ -93,7 +93,7 @@ local function create()
 
   local scroll = frameFrom("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
   scroll:SetPoint("TOPLEFT", 12, -32)
-  scroll:SetPoint("BOTTOMRIGHT", -32, 48)
+  scroll:SetPoint("BOTTOMRIGHT", -32, 62)
   local content = CreateFrame("Frame", nil, scroll)
   content:SetSize(WIDTH, 1)
   scroll:SetScrollChild(content)
@@ -115,6 +115,9 @@ local function create()
   f.templateHint = text(f, "GameFontDisableSmall", "CENTER")
   f.templateHint:SetPoint("BOTTOM", 0, 28)
   f.templateHint:SetText(L["Templates: /chores save, load or templates."])
+  -- 1.3: whether the reminder is on, and how to switch it; set in ns.Refresh.
+  f.remindHint = text(f, "GameFontDisableSmall", "CENTER")
+  f.remindHint:SetPoint("BOTTOM", 0, 42)
 
   f:SetScript("OnShow", function() ns.Refresh() end)
   return f
@@ -123,6 +126,7 @@ end
 function ns.Refresh()
   if not ui or not ui:IsShown() or not ns.db then return end
   local content, y, n = ui.content, -2, 0
+  ui.remindHint:SetText(ns.db.remind and L["Reminder on: /chores remind off"] or L["Reminder off: /chores remind on"])
   for _, kind in ipairs(ns.KINDS) do
     local h, list = ui.headings[kind], ns.List(kind)
     h.label:SetPoint("TOPLEFT", content, "TOPLEFT", 4, y)

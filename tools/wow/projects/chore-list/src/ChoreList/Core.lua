@@ -78,6 +78,13 @@ function ns.Normalize(db)
     db[field] = t
   end
   if type(db.point) ~= "table" then db.point = nil end
+  -- 1.3: the reminder is on unless the player turned it off; absent before 1.3, so it starts on.
+  db.remind = db.remind ~= false
+  local warned = type(db.warned) == "table" and db.warned or {}
+  for _, kind in ipairs(ns.KINDS) do
+    if type(warned[kind]) ~= "number" then warned[kind] = nil end
+  end
+  db.warned = warned
   return db
 end
 
@@ -303,4 +310,60 @@ function ns.DeleteTemplate(store, word)
   if not key then return nil end
   store.templates[key] = nil
   return t
+end
+
+-- 1.3: reminders ---------------------------------------------------------------------------------
+-- After login the chat names the tasks still open on this character, and WARN_BEFORE seconds before
+-- a reset it names the open tasks of the list that resets. db.remind switches both, db.warned[kind]
+-- is the reset that was warned about already (saved, so a /reload never warns twice).
+
+ns.REMIND_DELAY = 5        -- seconds after login before the reminder, so it is not lost in the login lines
+ns.WARN_BEFORE = 30 * 60   -- seconds before a reset
+
+function ns.OpenCount(list)
+  local done, total = ns.Counts(list)
+  return total - done
+end
+
+-- "1 daily task", "3 weekly tasks": singular for one, plural otherwise, in both languages.
+function ns.TaskCount(kind, n)
+  if kind == "daily" then return string.format(n == 1 and L["%d daily task"] or L["%d daily tasks"], n) end
+  return string.format(n == 1 and L["%d weekly task"] or L["%d weekly tasks"], n)
+end
+
+-- "3 daily tasks and 1 weekly task"; nil when nothing is open.
+function ns.OpenText(daily, weekly)
+  if daily > 0 and weekly > 0 then
+    return string.format(L["%s and %s"], ns.TaskCount("daily", daily), ns.TaskCount("weekly", weekly))
+  end
+  if daily > 0 then return ns.TaskCount("daily", daily) end
+  if weekly > 0 then return ns.TaskCount("weekly", weekly) end
+  return nil
+end
+
+-- The line after login; nil when every task is done or both lists are empty.
+function ns.LoginText(db)
+  local open = ns.OpenText(ns.OpenCount(db.daily), ns.OpenCount(db.weekly))
+  return open and string.format(L["Still open: %s. /chores opens the list."], open) or nil
+end
+
+-- Whether to warn now that the reset of kind is near: left seconds until it (nil when unknown), open
+-- tasks on that list. Records the reset it warns about, so it warns once per reset. Two readings of
+-- the same reset can differ by a moment (SAME_RESET).
+function ns.ShouldWarn(db, kind, now, left, open)
+  if not left or left <= 0 or left > ns.WARN_BEFORE or open <= 0 then return false end
+  local due, warned = now + left, db.warned[kind]
+  if warned and math.abs(due - warned) < ns.SAME_RESET then return false end
+  db.warned[kind] = due
+  return true
+end
+
+function ns.WarnText(kind, left, open)
+  local text = kind == "daily" and L["Daily reset in %s. Still open: %s."] or L["Weekly reset in %s. Still open: %s."]
+  return string.format(text, ns.FormatLeft(left), ns.TaskCount(kind, open))
+end
+
+function ns.RemindStateText(on)
+  if on then return string.format(L["Reminder on: at login and %d minutes before each reset, the chat names your open tasks."], ns.WARN_BEFORE / 60) end
+  return L["Reminder off. /chores remind on turns it back on."]
 end
