@@ -122,15 +122,17 @@
           "story": "Berry Beats sings along with her eyes closed, berry headphones on and an equalizer tee that jumps to every song."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Urban_Teen_Pack_V1_1_Complete.mcpack",
+      "status": "published",
       "note": "Three new teens roll in from the skate park with a backwards cap, a knit beanie and a pair of headphones that never come off.",
       "media": [
         "media/v1.1-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10064970,
+      "publishedAt": "2026-12-05T17:53:35.791Z",
+      "forged": true,
+      "changelog": "## V1.1 — Skate Park Squad\n\n3 new skins join the pack: Cobalt Kick, Olive Drift and Berry Beats.\n\nThree new teens roll in from the skate park with a backwards cap, a knit beanie and a pair of headphones that never come off.\n\nNew skins:\n- **Cobalt Kick** — Cobalt Kick wears his red cap backwards and his hoodie strings uneven, and he still lands every kickflip first try.\n- **Olive Drift** — Olive Drift keeps a mustard beanie over the ginger hair and an olive bomber zipped open, cruising wherever the wind goes.\n- **Berry Beats** — Berry Beats sings along with her eyes closed, berry headphones on and an equalizer tee that jumps to every song.\n\nThis download contains all 15 skins of the pack, so new players get everything in one file.\n\n![V1.1 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/urban-teen-pack/media/v1.1-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -220,5 +222,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo: a single blocky Minecraft-style teen with pale cream hair, a pink flower headband and pink eyes, wearing a chunky ribbed purple sweater, black trousers and white sneakers with a small purple stripe. A soft violet rim light outlines the figure against a dark navy-black urban night background with blurred streetlights. Dramatic lighting, crisp voxel detail, no text.",
-  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style teens standing side by side on a city street at dusk. On the left, a girl with cream hair and a pink flower headband in a ribbed purple sweater and black trousers. In the middle, a teen with cyan hair and cyan eyes in a navy sweater and black trousers, with cyan stripes on dark sneakers. On the right, a dark-skinned girl with black hair and a gold band with a pink gem, wearing an all-black sweater and trousers. Behind them are warm streetlights, brick walls and a purple-orange sky. Across the top, the title \"Urban Teen Pack\" in big, bold graffiti-style letters."
+  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style teens standing side by side on a city street at dusk. On the left, a girl with cream hair and a pink flower headband in a ribbed purple sweater and black trousers. In the middle, a teen with cyan hair and cyan eyes in a navy sweater and black trousers, with cyan stripes on dark sneakers. On the right, a dark-skinned girl with black hair and a gold band with a pink gem, wearing an all-black sweater and trousers. Behind them are warm streetlights, brick walls and a purple-orange sky. Across the top, the title \"Urban Teen Pack\" in big, bold graffiti-style letters.",
+  "collection": "media/collection.png"
 }

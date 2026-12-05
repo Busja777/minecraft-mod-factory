@@ -442,11 +442,17 @@
     "cfName": "Urban Teen Pack",
     "projectId": 1520582,
     "status": "published",
-    "version": "1.0",
-    "lastPublishedAt": "2026-04-21T09:02:16.457Z",
-    "nextUpdateDue": "2026-05-15T16:37:24.270Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.1",
+    "lastPublishedAt": "2026-12-05T17:53:35.791Z",
+    "nextUpdateDue": "2026-12-29T18:00:21.154Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10064970,
+        "version": "1.1",
+        "uploadedAt": "2026-12-05T17:53:35.791Z"
+      }
+    ],
     "game": "bedrock"
   },
   {
