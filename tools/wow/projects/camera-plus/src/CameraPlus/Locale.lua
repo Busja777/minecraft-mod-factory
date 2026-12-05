@@ -10,7 +10,7 @@ local _, ns = ...
 -- Factors keep the dot (2.6) in every language: they are what players type after /cplus far, which
 -- takes 2,6 as well.
 -- Slash commands and their words stay English: players type them as they are (/cplus far, /cplus off,
--- /cplus save 1, /cplus forget 1).
+-- /cplus save 1, /cplus forget 1, /cplus mount off). Reittier / aufsitzen / absitzen as the German client says.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -33,6 +33,19 @@ T.deDE = {
     "Das Spiel hat die Änderung nicht angenommen. Versuch es gleich noch einmal.",
   ["Use a number from %s to %s, for example /cplus far 2.2."] =
     "Nutze eine Zahl von %s bis %s, zum Beispiel /cplus far 2.2.",
+  -- 1.3: the camera on mounts
+  ["Maximum camera distance is off."] = "Die maximale Kameraentfernung ist aus.",
+  ["You are mounted: the camera stays at factor %s until you dismount."] =
+    "Du bist aufgesessen: Die Kamera bleibt bei Faktor %s, bis du absitzt.",
+  ["The camera on mounts is already off."] = "Die Kamera auf Reittieren ist schon aus.",
+  ["The camera on mounts is off. On a mount the camera follows your normal setting again."] =
+    "Die Kamera auf Reittieren ist aus. Auf einem Reittier gilt wieder deine normale Einstellung.",
+  ["On a mount the camera zooms out up to factor %s, on foot your normal setting applies."] =
+    "Auf einem Reittier zoomt die Kamera bis Faktor %s heraus, zu Fuß gilt deine normale Einstellung.",
+  ["Use a number from %s to %s or off, for example /cplus mount 2.6 or /cplus mount off."] =
+    "Nutze eine Zahl von %s bis %s oder off, zum Beispiel /cplus mount 2.6 oder /cplus mount off.",
+  ["On a mount: factor %s (in use now)."] = "Auf Reittieren: Faktor %s (gerade aktiv).",
+  ["On a mount: factor %s."] = "Auf Reittieren: Faktor %s.",
   -- the status
   ["Maximum camera distance: on, factor %s."] = "Max. Kameraentfernung: an, Faktor %s.",
   ["Maximum camera distance: off, the game's value is %s."] = "Max. Kameraentfernung: aus, der Wert des Spiels ist %s.",
@@ -55,8 +68,8 @@ T.deDE = {
   ["Load camera position %d"] = "Kameraposition %d laden",
   ["Save camera position %d"] = "Kameraposition %d speichern",
   -- help
-  ["/cplus far zooms out up to the game's limit (or /cplus far 2.2), /cplus off restores your old distance, /cplus save 1 saves the camera in slot 1 to 3, /cplus 1 brings it back, /cplus forget 1 empties a slot."] =
-    "/cplus far zoomt bis zur Grenze des Spiels heraus (oder /cplus far 2.2), /cplus off stellt deine alte Entfernung wieder her, /cplus save 1 speichert die Kamera auf Platz 1 bis 3, /cplus 1 holt sie zurück, /cplus forget 1 leert einen Platz.",
+  ["/cplus far zooms out up to the game's limit (or /cplus far 2.2), /cplus off restores your old distance, /cplus mount 2.6 sets the distance on mounts (/cplus mount off ends it), /cplus save 1 saves the camera in slot 1 to 3, /cplus 1 brings it back, /cplus forget 1 empties a slot."] =
+    "/cplus far zoomt bis zur Grenze des Spiels heraus (oder /cplus far 2.2), /cplus off stellt deine alte Entfernung wieder her, /cplus mount 2.6 legt die Entfernung auf Reittieren fest (/cplus mount off beendet das), /cplus save 1 speichert die Kamera auf Platz 1 bis 3, /cplus 1 holt sie zurück, /cplus forget 1 leert einen Platz.",
 }
 
 local own = GetLocale and T[GetLocale()]

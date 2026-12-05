@@ -5,10 +5,13 @@ local L = ns.L
 -- Emotes are typed as their chat command in the client's language, with or without the slash.
 -- 1.2: /emotebar page switches pages and starts or deletes one; add, remove and the buttons work on the
 -- page on show. With a single page every answer reads as in 1.0 and 1.1.
+-- 1.3: /emotebar random runs a random emote of the page on show (like the dice button), never the same
+-- one twice in a row; /emotebar random off and on hide and show the dice button.
 
 local function paged() return #ns.pages > 1 end
 
 local function help()
+  ns.Print(L["/emotebar random runs a random emote from the buttons on show, never the same one twice in a row. /emotebar random off hides the dice button, /emotebar random on shows it."])
   ns.Print(string.format(L["/emotebar page shows the next page, /emotebar page <number> shows that page, /emotebar page new starts a page (up to %d), /emotebar page delete deletes the page on show."], ns.MAX_PAGES))
   ns.Print(L["/emotebar shows or hides the bar, /emotebar add <emote> adds a button (for example /emotebar add wave), /emotebar remove <emote or number> removes one, /emotebar list lists them, /emotebar lock locks or unlocks the bar. Short form: /eb."])
 end
@@ -145,6 +148,23 @@ local function page(rest)
   end
 end
 
+local function random(rest)
+  local word = rest:lower()
+  if word == "" then
+    ns.RandomEmote() -- like a button: a run emote shows in chat by itself, only a problem is printed
+  elseif word == "on" then
+    ns.db.dice = true
+    ns.Refresh()
+    ns.Print(L["The dice button is shown. A click on it runs a random emote from the buttons on show."])
+  elseif word == "off" then
+    ns.db.dice = false
+    ns.Refresh()
+    ns.Print(L["The dice button is hidden. /emotebar random still runs a random emote."])
+  else
+    help()
+  end
+end
+
 SLASH_EMOTEBAR1 = "/emotebar"
 SLASH_EMOTEBAR2 = "/eb"
 SlashCmdList.EMOTEBAR = function(msg)
@@ -163,6 +183,8 @@ SlashCmdList.EMOTEBAR = function(msg)
     list()
   elseif cmd == "page" then
     page(rest)
+  elseif cmd == "random" then
+    random(rest)
   elseif cmd == "lock" then
     ns.db.locked = not ns.db.locked
     ns.Print(ns.db.locked and L["The bar is locked."] or L["The bar can be dragged."])

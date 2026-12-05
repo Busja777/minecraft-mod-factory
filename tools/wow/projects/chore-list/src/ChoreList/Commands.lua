@@ -3,10 +3,21 @@ local L = ns.L
 
 -- /chores opens the window; add, done, remove and list work from chat as well.
 -- 1.2: save, load, templates and delete handle the account-wide templates.
+-- 1.3: remind on/off switches the reminder of this character.
 
 local function help()
   ns.Print(L["/chores opens the list, /chores add daily Feed the pet adds a task (or weekly), /chores done daily 2 ticks a task off, /chores remove weekly 1 removes one, /chores list shows both lists in chat."])
   ns.Print(L["Templates for all your characters: /chores save Main saves both lists, /chores load Main adds them on another character, /chores templates lists them, /chores delete Main deletes one."])
+  ns.Print(string.format(L["/chores remind on or off: at login and %d minutes before each reset, the chat names your open tasks. Now: %s."],
+    ns.WARN_BEFORE / 60, ns.db.remind and L["on"] or L["off"]))
+end
+
+-- "on" or "off" switches the reminder; anything else shows whether it is on.
+local function remind(rest)
+  local w = rest:lower()
+  if w == "on" then ns.db.remind = true elseif w == "off" then ns.db.remind = false end
+  ns.Print(ns.RemindStateText(ns.db.remind))
+  ns.Refresh()
 end
 
 local function add(rest)
@@ -114,6 +125,8 @@ SlashCmdList.CHORELIST = function(msg)
     deleteTemplate(rest)
   elseif word == "templates" then
     listTemplates()
+  elseif word == "remind" then
+    remind(rest)
   else
     help()
   end

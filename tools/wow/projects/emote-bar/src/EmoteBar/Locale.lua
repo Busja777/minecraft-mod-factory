@@ -16,6 +16,8 @@ local _, ns = ...
 -- /emotebar remove, /emotebar list, /emotebar lock, /eb); only the hints in angle brackets are German
 -- (<Emote>, <Emote oder Nummer>, <Nummer>). The page words stay English too: /emotebar page new,
 -- /emotebar page delete confirm. The emote in the examples is the German client's own command (winken).
+-- 1.3: Zufalls-Emote (random emote), Würfel (dice; the dice button is "Würfel-Schaltfläche"). The words
+-- of /emotebar random on and /emotebar random off stay English as well.
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -79,6 +81,17 @@ T.deDE = {
   ["Page %d is not empty. /emotebar page delete confirm deletes it with its emotes."] =
     "Seite %d ist nicht leer. /emotebar page delete confirm löscht sie samt ihren Emotes.",
   ["Page %d deleted, now on page %d of %d."] = "Seite %d gelöscht, jetzt ist Seite %d von %d zu sehen.",
+  -- 1.3: a random emote
+  ["Random emote"] = "Zufalls-Emote",
+  ["Click for a random emote from the buttons on show, never the same one twice in a row."] =
+    "Klicken für ein zufälliges Emote der gezeigten Schaltflächen, nie zweimal hintereinander dasselbe.",
+  ["/emotebar random off hides this button."] = "/emotebar random off blendet diese Schaltfläche aus.",
+  ["/emotebar random runs a random emote from the buttons on show, never the same one twice in a row. /emotebar random off hides the dice button, /emotebar random on shows it."] =
+    "/emotebar random führt ein zufälliges Emote der gezeigten Schaltflächen aus, nie zweimal hintereinander dasselbe. /emotebar random off blendet die Würfel-Schaltfläche aus, /emotebar random on blendet sie ein.",
+  ["The dice button is shown. A click on it runs a random emote from the buttons on show."] =
+    "Die Würfel-Schaltfläche ist eingeblendet. Ein Klick darauf führt ein zufälliges Emote der gezeigten Schaltflächen aus.",
+  ["The dice button is hidden. /emotebar random still runs a random emote."] =
+    "Die Würfel-Schaltfläche ist ausgeblendet. /emotebar random führt weiterhin ein zufälliges Emote aus.",
 }
 
 local own = GetLocale and T[GetLocale()]

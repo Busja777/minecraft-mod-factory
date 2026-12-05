@@ -7,6 +7,7 @@ local L = ns.L
 --   Battle.net friends: BN_FRIEND_ACCOUNT_ONLINE.
 -- After login and after a reload the game fills its lists; the bell stays quiet for ns.QUIET seconds.
 -- 1.2: a favourite gets its own orange line, a louder bell and a notice in the middle of the screen.
+-- 1.3: during the player's quiet hours (local computer time, date("*t")) the line appears without a sound.
 -- No combat log. Anything the game hands out as a secret value is skipped.
 
 ns.state = ns.NewState()
@@ -28,6 +29,19 @@ ns.Read = read
 
 local function now()
   return read(GetTime) or 0
+end
+
+-- The minute of the day on the player's computer clock; nil when the client gives none.
+function ns.LocalMinute()
+  return ns.MinuteOf(read(date, "*t"))
+end
+
+-- The quiet hours run right now.
+function ns.QuietNow()
+  if not ns.db or not ns.db.quiet then return false end
+  local minute = ns.LocalMinute()
+  if not minute then return false end
+  return ns.InQuiet(ns.db.quiet, minute)
 end
 
 -- Plays the bell once (also the preview of /lb test); favourite: the louder favourite bell.
@@ -76,7 +90,7 @@ end
 -- plain is the name without link codes, for the notice on screen.
 function ns.Announce(kind, key, who, favourite, plain)
   if not ns.db then return end
-  local result, sound = ns.Decide(ns.state, ns.db.settings, kind, key, now(), favourite)
+  local result, sound = ns.Decide(ns.state, ns.db.settings, kind, key, now(), favourite, ns.QuietNow())
   if result ~= "ring" then return result end
   if sound then ns.PlayBell(favourite) end
   if favourite then
@@ -119,9 +133,10 @@ end
 local function onLogin()
   LoginBellDB = LoginBellDB or {}
   local db = LoginBellDB
-  db.version = 2 -- 1.2: favourites; everything saved by 1.0 and 1.1 stays as it is
+  db.version = 3 -- 1.3: quiet hours; 1.2: favourites; everything saved by 1.0 to 1.2 stays as it is
   db.settings = ns.Settings(db.settings)
   db.favorites = ns.Favorites(db.favorites)
+  db.quiet = ns.QuietHours(db.quiet)
   ns.db = db
   ns.Quiet(ns.state, now())
 end

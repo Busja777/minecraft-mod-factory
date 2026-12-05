@@ -290,8 +290,8 @@
       "was": "Maximale Kameraentfernung, gespeicherte Positionen",
       "updates": [
         "Sichtfeld",
-        "Kamera je Situation",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Zoom-Tempo einstellbar"
       ]
     },
     {
@@ -302,8 +302,8 @@
       "was": "Schaltet nervige Geräusche stumm",
       "updates": [
         "Profile",
-        "Listen teilen",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Lautstärke-Profile (Musik/Effekte je Ort)"
       ]
     },
     {
@@ -338,8 +338,8 @@
       "was": "Eigene Tages- und Wochenaufgaben mit Reset",
       "updates": [
         "alle Charaktere",
-        "Erinnerung beim Login",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Aufgaben umsortieren"
       ]
     },
     {
@@ -349,9 +349,9 @@
       "art": "RF",
       "was": "Ton, wenn Freunde oder Gilde online kommen",
       "updates": [
-        "Ruhezeiten",
         "Verlauf",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Liste der Online-Meldungen im Fenster"
       ]
     },
     {
@@ -362,8 +362,8 @@
       "was": "Leiste mit Lieblings-Emotes",
       "updates": [
         "eigene Texte",
-        "Zufalls-Emote",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Tastenbelegung für die Knöpfe"
       ]
     },
     {
@@ -409,9 +409,9 @@
       "art": "RF",
       "was": "Automatische Screenshots bei Level-Up, Erfolg, seltener Beute",
       "updates": [
-        "ohne UI",
         "Zeitraffer",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Screenshot-Liste der letzten Momente"
       ]
     }
   ]

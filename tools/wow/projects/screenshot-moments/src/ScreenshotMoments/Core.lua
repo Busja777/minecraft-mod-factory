@@ -167,6 +167,8 @@ function ns.Migrate(settings)
   for _, key in ipairs(ns.MOMENTS) do
     if type(settings.moments[key]) ~= "boolean" then settings.moments[key] = true end
   end
+  -- 1.3: screenshots without the interface, off until the player switches it on
+  if type(settings.noui) ~= "boolean" then settings.noui = false end
   return settings
 end
 
@@ -190,16 +192,36 @@ end
 -- Reads a slash command. → action, moment key, switch:
 --   "on", "off", "test", "help"          the commands of 1.0;
 --   "moment", key, true / false / nil    "/smo level off"; nil shows the moment's state;
+--   "noui", nil, true / false / nil      "/smo noui on" (1.3); nil shows the state;
 --   "help"                               also for a moment followed by an unknown word.
 function ns.ParseCommand(msg)
   local words = {}
   for w in tostring(msg or ""):lower():gmatch("%S+") do words[#words + 1] = w end
   local first, second = words[1] or "", words[2]
   if first == "on" or first == "off" or first == "test" then return first end
+  if first == "noui" then
+    if second == nil then return "noui", nil, nil end
+    if second == "on" then return "noui", nil, true end
+    if second == "off" then return "noui", nil, false end
+    return "help"
+  end
   local key = ns.MOMENT_WORDS[first]
   if not key then return "help" end
   if second == nil then return "moment", key, nil end
   if second == "on" then return "moment", key, true end
   if second == "off" then return "moment", key, false end
   return "help"
+end
+
+-- 1.3: screenshots without the interface ------------------------------------------------------------
+
+ns.UI_BACK = 2 -- seconds after which the interface comes back even when the game never answers
+
+-- True when the interface is hidden for this screenshot: the player wants it, the game is not in
+-- combat (hiding and showing UIParent is blocked then, so the screenshot keeps the interface) and the
+-- interface is on screen (one the player hid by key is left alone, and so is never shown by us).
+function ns.HideForShot(settings, inCombat, uiShown)
+  if type(settings) ~= "table" or settings.noui ~= true then return false end
+  if inCombat ~= false then return false end
+  return uiShown == true
 end

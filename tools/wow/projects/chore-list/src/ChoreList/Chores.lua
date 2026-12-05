@@ -3,6 +3,9 @@ local L = ns.L
 
 -- The character's lists in ChoreListCharDB (1.2: the templates account-wide in ChoreListDB) and the reset check: at login (a reset that passed
 -- while offline) and every few seconds while playing.
+-- 1.3: the reminder. Once per login (not after a /reload or a loading screen), REMIND_DELAY seconds
+-- after entering the world, so the reset check of PLAYER_LOGIN has already run and the count is right;
+-- and once per reset WARN_BEFORE seconds before it, checked with the reset check.
 
 local TICK = 10 -- seconds between two reset checks
 
@@ -67,13 +70,62 @@ local function onLogin()
   ns.CheckResets(true)
 end
 
+-- 1.3: the warnings before a reset, for each list with open tasks.
+function ns.CheckWarnings()
+  if not ns.db or not ns.db.remind then return end
+  local now = ns.Now()
+  if not now then return end
+  for _, kind in ipairs(ns.KINDS) do
+    local left, open = ns.SecondsLeft(kind), ns.OpenCount(ns.db[kind])
+    if ns.ShouldWarn(ns.db, kind, now, left, open) then ns.Print(ns.WarnText(kind, left, open)) end
+  end
+end
+
+local remindPending = false -- between entering the world and the login reminder: no warnings yet
+
+-- 1.3: the line after login. A reset that is near counts as warned: the line names those tasks already.
+function ns.Remind()
+  remindPending = false
+  if not ns.db or not ns.db.remind then return end
+  local text = ns.LoginText(ns.db)
+  if not text then return end
+  local now = ns.Now()
+  if now then
+    for _, kind in ipairs(ns.KINDS) do
+      ns.ShouldWarn(ns.db, kind, now, ns.SecondsLeft(kind), ns.OpenCount(ns.db[kind]))
+    end
+  end
+  ns.Print(text)
+end
+
+-- isInitialLogin is true only when logging in, isReloadingUi only after /reload; both false after a
+-- loading screen. When the game gives neither as true/false, the first entering counts as a login.
+local entered = false
+local function onEnteringWorld(isInitialLogin, isReloadingUi)
+  if entered then return end
+  entered = true
+  local login = isInitialLogin == true or (type(isInitialLogin) ~= "boolean" and type(isReloadingUi) ~= "boolean")
+  if not login then return end
+  if C_Timer and C_Timer.After then
+    remindPending = true
+    C_Timer.After(ns.REMIND_DELAY, ns.Remind)
+  else
+    ns.Remind()
+  end
+end
+
 local frame = CreateFrame("Frame")
 ns.eventFrame = frame
 
-frame:SetScript("OnEvent", function(_, event)
-  if event == "PLAYER_LOGIN" then onLogin() end
+frame:SetScript("OnEvent", function(_, event, ...)
+  if event == "PLAYER_LOGIN" then
+    onLogin()
+  elseif event == "PLAYER_ENTERING_WORLD" then
+    onEnteringWorld(...)
+  end
 end)
 frame:RegisterEvent("PLAYER_LOGIN")
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 
 local elapsed = 0
 frame:SetScript("OnUpdate", function(_, dt)
@@ -82,5 +134,6 @@ frame:SetScript("OnUpdate", function(_, dt)
   elapsed = 0
   if not ns.db then return end
   ns.CheckResets(false)
+  if not remindPending then ns.CheckWarnings() end
   if ns.Refresh then ns.Refresh() end -- the "resets in" line of the window
 end)

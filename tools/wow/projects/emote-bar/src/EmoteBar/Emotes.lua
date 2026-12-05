@@ -62,15 +62,38 @@ function ns.Click(i)
   end
 end
 
+-- 1.3: runs a random emote of the page on show, never the one picked the time before (while the page has
+-- two or more). The same way as a button, so it works in combat too. Returns the token, or nil and
+-- "empty" when the page has no emote. The last pick is kept for the session only.
+function ns.RandomEmote()
+  if not ns.db then return nil end
+  local token = ns.PickRandom(ns.Page(), ns.lastRandom, ns.Random)
+  if not token then
+    if #ns.pages > 1 then
+      ns.Print(string.format(L["Page %d is empty."], ns.db.page))
+    else
+      ns.Print(L["The bar is empty. Add an emote with /emotebar add wave."])
+    end
+    return nil, "empty"
+  end
+  if ns.Perform(token) then
+    ns.lastRandom = token
+  else
+    ns.Print(string.format(L["The game did not run %s right now."], ns.Command(ns.Index(), token)))
+  end
+  return token
+end
+
 local function onLogin()
   if type(EmoteBarDB) ~= "table" then EmoteBarDB = {} end
   local db = EmoteBarDB
-  db.version = 1 -- the format of 1.0 is unchanged; 1.2 only adds morePages and page
+  db.version = 1 -- the format of 1.0 is unchanged; 1.2 only adds morePages and page, 1.3 adds dice
   ns.pages = ns.CleanPages(db.emotes, db.morePages, ns.Index())
   ns.StorePages(db, ns.pages)
   db.page = ns.ClampPage(db.page, #ns.pages)
   db.locked = db.locked == true
   db.hidden = db.hidden == true
+  if type(db.dice) ~= "boolean" then db.dice = true end -- 1.3: the dice button, shown unless turned off
   if type(db.point) ~= "table" then db.point = nil end
   ns.db = db
   if ns.CreateBar then ns.CreateBar() end

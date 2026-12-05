@@ -3,7 +3,7 @@
 -- The stand-in client has no server time and no reset timers; these model them. The game's resets
 -- follow a fixed schedule: game.daily and game.weekly are the next reset times and move on by a
 -- day or a week once they have passed, the way the real counters start over.
-local STAND_IN = { "C_DateAndTime", "GetServerTime" }
+local STAND_IN = { "C_DateAndTime", "GetServerTime", "C_Timer" }
 local DAY, WEEK = 86400, 7 * 86400
 local game
 
@@ -11,6 +11,9 @@ local function client(wow, g)
   game = { daily = wow.now + 3 * 3600, weekly = wow.now + 2 * DAY + 3 * 3600 }
   for k, v in pairs(g or {}) do game[k] = v end
   GetServerTime = function() return game.server or wow.now end
+  -- 1.3: C_Timer.After keeps its callbacks in game.timers until the test runs them (run(game)).
+  game.timers = {}
+  C_Timer = not game.noCTimer and { After = function(seconds, fn) table.insert(game.timers, { seconds = seconds, fn = fn }) end } or nil
   if game.noTimers then C_DateAndTime = nil return end
   local function left(field, period)
     while game[field] <= wow.now do game[field] = game[field] + period end
@@ -59,6 +62,20 @@ local function texts(list)
   return table.concat(out, ", ")
 end
 
+-- 1.3: runs the waiting C_Timer callbacks; returns their delays.
+local function runTimers()
+  local list, delays = game.timers, {}
+  game.timers = {}
+  for i, t in ipairs(list) do delays[i] = t.seconds; t.fn() end
+  return table.concat(delays, ", ")
+end
+
+-- Enters the world the way the game does after PLAYER_LOGIN: (isInitialLogin, isReloadingUi).
+local function enter(wow, isInitialLogin, isReloadingUi)
+  wow.fire("PLAYER_ENTERING_WORLD", isInitialLogin, isReloadingUi)
+  return runTimers()
+end
+
 test("addon defines only its own globals", function(wow, installed, before)
   local ns = boot(wow)
   wow.slash("/chores add daily Feed the pet")
@@ -74,6 +91,9 @@ test("addon defines only its own globals", function(wow, installed, before)
   wow.slash("/chores templates")
   wow.slash("/chores load main")
   wow.slash("/chores delete 1")
+  wow.slash("/chores remind off")
+  wow.slash("/chores remind on")
+  enter(wow, true, false)
   pass(wow, ns, 4 * 3600)
   local allowed = { ChoreListDB = true, ChoreListCharDB = true, ChoreListFrame = true, SLASH_CHORELIST1 = true, SLASH_CHORELIST2 = true }
   for _, name in ipairs(STAND_IN) do installed[name] = true end
@@ -143,7 +163,7 @@ test("limits: 30 tasks per list, no duplicates, no empty task, unknown list show
   wow.slash("/chores add weekly    ")
   eq(last(wow), PREFIX .. "Write the task after the list, for example /chores add daily Feed the pet.")
   wow.slash("/chores add monthly Rent")
-  eq(wow.chat[#wow.chat - 1]:find("/chores opens the list", 1, true) ~= nil, true, "help")
+  eq(wow.chat[#wow.chat - 2]:find("/chores opens the list", 1, true) ~= nil, true, "help")
   eq(#ChoreListCharDB.weekly, 1)
   local list = {}
   eq(ns.AddTask(list, string.rep("x", 140)).text, string.rep("x", 100))
@@ -251,19 +271,21 @@ test("the daily reset while playing unchecks the daily list only, with one line 
   local before = #wow.chat
   pass(wow, ns, 3 * 3600 - 20)
   eq(texts(ChoreListCharDB.daily), "x A, - B", "not yet")
+  eq(wow.chat[before + 1], PREFIX .. "Daily reset in 30m. Still open: 1 daily task.", "1.3: the warning before")
   pass(wow, ns, 30)
   eq(texts(ChoreListCharDB.daily), "- A, - B")
   eq(texts(ChoreListCharDB.weekly), "x C")
-  eq(#wow.chat, before + 1)
+  eq(#wow.chat, before + 2)
   eq(last(wow), PREFIX .. "Daily reset: your daily chores are open again.")
   wow.slash("/chores done daily 2")
   pass(wow, ns, 3600)
   eq(texts(ChoreListCharDB.daily), "- A, x B", "ticked after the reset stays ticked")
-  -- A reset with nothing ticked says nothing.
+  -- A reset with nothing ticked says nothing (only the warning before it, 1.3).
   wow.slash("/chores done daily 2")
   before = #wow.chat
   pass(wow, ns, DAY)
-  eq(#wow.chat, before)
+  eq(#wow.chat, before + 1)
+  eq(last(wow), PREFIX .. "Daily reset in 30m. Still open: 2 daily tasks.")
 end)
 
 test("the weekly reset unchecks the weekly list", function(wow)
@@ -404,9 +426,10 @@ test("slash commands before login do nothing, unknown words show the help", func
   eq(ChoreListFrame, nil)
   wow.fire("PLAYER_LOGIN")
   wow.slash("/chores what")
-  eq(last(wow), PREFIX .. "Templates for all your characters: /chores save Main saves both lists, /chores load Main adds them on another character, /chores templates lists them, /chores delete Main deletes one.")
+  eq(last(wow), PREFIX .. "/chores remind on or off: at login and 30 minutes before each reset, the chat names your open tasks. Now: on.")
+  eq(wow.chat[#wow.chat - 1], PREFIX .. "Templates for all your characters: /chores save Main saves both lists, /chores load Main adds them on another character, /chores templates lists them, /chores delete Main deletes one.")
   eq(last(wow):find("|", #PREFIX + 1, true), nil, "help texts never use a pipe")
-  eq(wow.chat[#wow.chat - 1], PREFIX .. "/chores opens the list, /chores add daily Feed the pet adds a task (or weekly), /chores done daily 2 ticks a task off, /chores remove weekly 1 removes one, /chores list shows both lists in chat.")
+  eq(wow.chat[#wow.chat - 2], PREFIX .. "/chores opens the list, /chores add daily Feed the pet adds a task (or weekly), /chores done daily 2 ticks a task off, /chores remove weekly 1 removes one, /chores list shows both lists in chat.")
   eq(ns.db ~= nil, true)
 end)
 
@@ -421,7 +444,7 @@ end
 
 -- Every command in a text with its words: "/chores add daily, /chores done daily 2, /chores list".
 local WORDS = { add = true, done = true, remove = true, list = true, daily = true, weekly = true,
-  save = true, load = true, templates = true, delete = true }
+  save = true, load = true, templates = true, delete = true, remind = true, on = true, off = true }
 local function commands(text)
   local out = {}
   for rest in text:gmatch("/chores([^,%.]*)") do
@@ -503,16 +526,20 @@ test("German client: every answer to a command in German, the commands stay Engl
   eq(last(wow), PREFIX .. "Deine tägliche Liste ist voll (30 Aufgaben).")
   local help2 = PREFIX .. "Vorlagen für alle deine Charaktere: /chores save Main speichert beide Listen, /chores load Main fügt sie bei einem anderen Charakter hinzu, /chores templates zeigt alle, /chores delete Main löscht eine."
   local help = PREFIX .. "/chores öffnet die Liste, /chores add daily Haustier füttern fügt eine Aufgabe hinzu (oder weekly), /chores done daily 2 hakt eine Aufgabe ab, /chores remove weekly 1 entfernt eine, /chores list zeigt beide Listen im Chat."
+  local help3 = PREFIX .. "/chores remind on oder off: Beim Einloggen und 30 Minuten vor jeder Zurücksetzung nennt der Chat deine offenen Aufgaben. Jetzt: an."
   wow.slash("/chores hilfe")
-  eq(wow.chat[#wow.chat - 1], help)
-  eq(last(wow), help2)
+  eq(wow.chat[#wow.chat - 2], help)
+  eq(wow.chat[#wow.chat - 1], help2)
+  eq(last(wow), help3)
   before = #ChoreListCharDB.daily
   wow.slash("/chores hinzufügen täglich Kochen")
-  eq(wow.chat[#wow.chat - 1], help, "a German command word is no command word")
+  eq(wow.chat[#wow.chat - 2], help, "a German command word is no command word")
   wow.slash("/chores add täglich Kochen")
-  eq(wow.chat[#wow.chat - 1], help, "nor is a German list name")
+  eq(wow.chat[#wow.chat - 2], help, "nor is a German list name")
   wow.slash("/chores speichern Main")
-  eq(last(wow), help2, "nor is a German template command")
+  eq(wow.chat[#wow.chat - 1], help2, "nor is a German template command")
+  wow.slash("/chores erinnerung aus")
+  eq(last(wow), help3, "nor is a German reminder command")
   eq(#ChoreListCharDB.daily, before)
   for _, line in ipairs(wow.chat) do
     eq(line:find("|", #PREFIX + 1, true), nil, "no | in: " .. line)
@@ -565,7 +592,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     eq(commands(text), commands(key), "the command words stay: " .. key)
     eq(text:find("|", 1, true), nil, "no | in a German text: " .. key)
   end
-  eq(n, 40, "every text on screen has its German one")
+  eq(n, 55, "every text on screen has its German one")
 end)
 
 test("an English client keeps the English texts and words", function(wow)
@@ -824,6 +851,225 @@ test("German client: templates in German, names and tasks as typed", function(wo
   eq(last(wow), PREFIX .. "Du hast schon 20 Vorlagen. Lösche zuerst eine mit /chores delete.")
   wow.slash("/chores delete haupt")
   eq(last(wow), PREFIX .. "Vorlage gelöscht: haupt")
+  for _, line in ipairs(wow.chat) do
+    eq(line:find("|", #PREFIX + 1, true), nil, "no | in: " .. line)
+  end
+end)
+
+-- 1.3: the reminder ------------------------------------------------------------------------------------
+
+
+test("counts read right: one task, several tasks, both lists, nothing open", function(wow)
+  local ns = boot(wow)
+  eq(ns.TaskCount("daily", 1), "1 daily task")
+  eq(ns.TaskCount("daily", 3), "3 daily tasks")
+  eq(ns.TaskCount("weekly", 1), "1 weekly task")
+  eq(ns.TaskCount("weekly", 2), "2 weekly tasks")
+  eq(ns.OpenText(3, 1), "3 daily tasks and 1 weekly task")
+  eq(ns.OpenText(0, 2), "2 weekly tasks")
+  eq(ns.OpenText(1, 0), "1 daily task")
+  eq(ns.OpenText(0, 0), nil)
+  local db = ns.Normalize({ daily = { { text = "A", done = true }, { text = "B" } }, weekly = { { text = "C", done = true } } })
+  eq(ns.LoginText(db), "Still open: 1 daily task. /chores opens the list.")
+  db.weekly[1].done = false
+  eq(ns.LoginText(db), "Still open: 1 daily task and 1 weekly task. /chores opens the list.")
+  db.daily[2].done, db.weekly[1].done = true, true
+  eq(ns.LoginText(db), nil, "all done")
+  eq(ns.LoginText(ns.Normalize({})), nil, "empty lists")
+  eq(ns.OpenCount(db.daily), 0)
+end)
+
+test("after login the chat names the open tasks once, after the login lines", function(wow)
+  local ns = boot(wow)
+  wow.slash("/chores add daily A")
+  wow.slash("/chores add daily B")
+  wow.slash("/chores add daily C")
+  wow.slash("/chores add weekly D")
+  wow.slash("/chores add weekly E")
+  wow.slash("/chores done weekly 2")
+  ns = relog(wow, ns, 3600)
+  local before = #wow.chat
+  wow.fire("PLAYER_ENTERING_WORLD", true, false)
+  eq(#wow.chat, before, "nothing yet: it waits")
+  eq(runTimers(), "5")
+  eq(#wow.chat, before + 1)
+  eq(last(wow), PREFIX .. "Still open: 3 daily tasks and 1 weekly task. /chores opens the list.")
+  -- A loading screen later (both false) says nothing, nor does a second entering.
+  eq(enter(wow, false, false), "")
+  eq(enter(wow, true, false), "")
+  eq(#wow.chat, before + 1)
+end)
+
+test("after a reset while logged out the reminder counts the tasks it opened again", function(wow)
+  local ns = boot(wow)
+  wow.slash("/chores add daily A")
+  wow.slash("/chores add daily B")
+  wow.slash("/chores add weekly C")
+  wow.slash("/chores done daily 1")
+  wow.slash("/chores done daily 2")
+  wow.slash("/chores done weekly 1")
+  ns = relog(wow, ns, 5 * 3600) -- past the daily reset, before the weekly one
+  enter(wow, true, false)
+  eq(wow.chat[#wow.chat - 1], PREFIX .. "The daily reset came while you were away: your daily chores are open again.")
+  eq(last(wow), PREFIX .. "Still open: 2 daily tasks. /chores opens the list.")
+end)
+
+test("no reminder when everything is done, the lists are empty, after /reload or a loading screen", function(wow)
+  local ns = boot(wow)
+  local before = #wow.chat
+  enter(wow, true, false)
+  eq(#wow.chat, before, "empty lists")
+  wow.slash("/chores add daily A")
+  wow.slash("/chores done daily 1")
+  ns = relog(wow, ns, 60)
+  before = #wow.chat
+  enter(wow, true, false)
+  eq(#wow.chat, before, "all done")
+  wow.slash("/chores done daily 1")
+  ns = relog(wow, ns, 60)
+  enter(wow, false, true)
+  eq(#wow.chat, before + 1, "/reload: only the answer to the command")
+  ns = relog(wow, ns, 60)
+  enter(wow, false, false)
+  eq(#wow.chat, before + 1, "a loading screen")
+  ns = relog(wow, ns, 60)
+  enter(wow, true, false)
+  eq(last(wow), PREFIX .. "Still open: 1 daily task. /chores opens the list.")
+end)
+
+test("without C_Timer the reminder comes at once; without the event's flags the first entering counts", function(wow)
+  local ns = boot(wow, { noCTimer = true })
+  wow.slash("/chores add weekly Raid")
+  ns = relog(wow, ns, 60)
+  wow.fire("PLAYER_ENTERING_WORLD", true, false)
+  eq(last(wow), PREFIX .. "Still open: 1 weekly task. /chores opens the list.")
+  ns = relog(wow, ns, 60)
+  local before = #wow.chat
+  wow.fire("PLAYER_ENTERING_WORLD")
+  eq(#wow.chat, before + 1)
+  wow.fire("PLAYER_ENTERING_WORLD")
+  eq(#wow.chat, before + 1, "only once")
+end)
+
+test("/chores remind off and on, saved for the character, shown in the window and the help", function(wow)
+  local ns = boot(wow)
+  wow.slash("/chores add daily A")
+  wow.slash("/chores")
+  eq(ChoreListFrame.remindHint:GetText(), "Reminder on: /chores remind off")
+  wow.slash("/chores remind")
+  eq(last(wow), PREFIX .. "Reminder on: at login and 30 minutes before each reset, the chat names your open tasks.")
+  wow.slash("/chores remind OFF")
+  eq(last(wow), PREFIX .. "Reminder off. /chores remind on turns it back on.")
+  eq(ChoreListCharDB.remind, false)
+  eq(ChoreListFrame.remindHint:GetText(), "Reminder off: /chores remind on", "the open window follows")
+  wow.slash("/chores help")
+  eq(last(wow), PREFIX .. "/chores remind on or off: at login and 30 minutes before each reset, the chat names your open tasks. Now: off.")
+  ns = relog(wow, ns, 60)
+  local before = #wow.chat
+  enter(wow, true, false)
+  pass(wow, ns, 3 * 3600)
+  eq(#wow.chat, before, "off: no reminder at login, no warning before the reset")
+  eq(ChoreListCharDB.remind, false, "kept over a login")
+  wow.slash("/chores remind maybe")
+  eq(last(wow), PREFIX .. "Reminder off. /chores remind on turns it back on.", "anything else shows the state")
+  wow.slash("/chores remind on")
+  eq(ChoreListCharDB.remind, true)
+  eq(last(wow), PREFIX .. "Reminder on: at login and 30 minutes before each reset, the chat names your open tasks.")
+end)
+
+test("the warning before a reset: within 30 minutes, once per reset, only with open tasks", function(wow)
+  local ns = boot(wow)
+  local db = ns.Normalize({})
+  eq(ns.ShouldWarn(db, "daily", 1000, 1801, 2), false, "too early")
+  eq(ns.ShouldWarn(db, "daily", 1000, 1800, 0), false, "nothing open")
+  eq(db.warned.daily, nil)
+  eq(ns.ShouldWarn(db, "daily", 1000, nil, 2), false, "no reading")
+  eq(ns.ShouldWarn(db, "daily", 1000, 0, 2), false)
+  eq(ns.ShouldWarn(db, "daily", 1000, 1800, 2), true)
+  eq(db.warned.daily, 2800)
+  eq(ns.ShouldWarn(db, "daily", 1010, 1791, 2), false, "the same reset read a second late")
+  eq(ns.ShouldWarn(db, "weekly", 1010, 1790, 1), true, "the weekly list on its own")
+  eq(ns.ShouldWarn(db, "daily", 1000 + DAY, 1800, 2), true, "the next day's reset")
+  eq(ns.WarnText("daily", 1800, 2), "Daily reset in 30m. Still open: 2 daily tasks.")
+  eq(ns.WarnText("weekly", 600, 1), "Weekly reset in 10m. Still open: 1 weekly task.")
+end)
+
+test("while playing: one warning before each reset, none again after /reload", function(wow)
+  local ns = boot(wow)
+  wow.slash("/chores add daily A")
+  wow.slash("/chores add weekly B")
+  enter(wow, true, false)
+  local before = #wow.chat
+  pass(wow, ns, 2 * 3600 + 30 * 60)
+  eq(#wow.chat, before + 1)
+  eq(last(wow), PREFIX .. "Daily reset in 30m. Still open: 1 daily task.")
+  eq(ChoreListCharDB.warned.daily, game.daily)
+  ns = relog(wow, ns, 60)
+  enter(wow, false, true)
+  pass(wow, ns, 20 * 60)
+  eq(#wow.chat, before + 1, "no second warning after /reload")
+  -- The weekly reset falls on a daily reset: one line for each list.
+  pass(wow, ns, 2 * DAY) -- to 9 minutes before the weekly reset
+  eq(wow.chat[#wow.chat - 1], PREFIX .. "Daily reset in 30m. Still open: 1 daily task.")
+  eq(last(wow), PREFIX .. "Weekly reset in 30m. Still open: 1 weekly task.")
+end)
+
+test("logging in shortly before a reset: the login line, no warning right after it", function(wow)
+  local ns = boot(wow)
+  wow.slash("/chores add daily A")
+  ns = relog(wow, ns, 3 * 3600 - 10 * 60) -- ten minutes before the daily reset
+  local before = #wow.chat
+  wow.fire("PLAYER_ENTERING_WORLD", true, false)
+  pass(wow, ns, 20) -- the reset check runs before the reminder: no warning while it waits
+  eq(#wow.chat, before)
+  runTimers()
+  pass(wow, ns, 60)
+  eq(#wow.chat, before + 1)
+  eq(last(wow), PREFIX .. "Still open: 1 daily task. /chores opens the list.")
+end)
+
+test("lists and templates from 1.2 are kept, the reminder starts on, broken settings repaired", function(wow)
+  ChoreListCharDB = { version = 1, daily = { { text = "Feed the pet", done = true }, { text = "Mail" } }, weekly = { { text = "Raid" } },
+    due = { daily = wow.now + 3 * 3600 }, last = {}, point = { "TOPLEFT", "TOPLEFT", 100, -50 } }
+  ChoreListDB = { version = 1, templates = { main = { name = "Main", daily = { "Feed the pet" }, weekly = {}, from = "Yubi-Silvermoon" } } }
+  local ns = boot(wow)
+  eq(texts(ChoreListCharDB.daily), "x Feed the pet, - Mail")
+  eq(ChoreListCharDB.point[3], 100)
+  eq(ChoreListDB.templates.main.name, "Main")
+  eq(ChoreListCharDB.remind, true)
+  eq(next(ChoreListCharDB.warned), nil)
+  enter(wow, true, false)
+  eq(last(wow), PREFIX .. "Still open: 1 daily task and 1 weekly task. /chores opens the list.")
+  local db = ns.Normalize({ remind = "no", warned = { daily = "soon", weekly = 5 } })
+  eq(db.remind, true, "only a real false turns it off")
+  eq(db.warned.daily, nil)
+  eq(db.warned.weekly, 5)
+  eq(ns.Normalize({ remind = false }).remind, false)
+  eq(ns.Normalize({ warned = 7 }).warned.daily, nil)
+end)
+
+test("German client: the reminder in German, singular and plural", function(wow)
+  local ns = german(wow)
+  eq(ns.TaskCount("daily", 1), "1 tägliche Aufgabe")
+  eq(ns.TaskCount("daily", 2), "2 tägliche Aufgaben")
+  eq(ns.TaskCount("weekly", 1), "1 wöchentliche Aufgabe")
+  eq(ns.TaskCount("weekly", 4), "4 wöchentliche Aufgaben")
+  wow.slash("/chores add daily Haustier füttern")
+  wow.slash("/chores add daily Post holen")
+  wow.slash("/chores add weekly Weltboss")
+  ns = relog(wow, ns, 60)
+  enter(wow, true, false)
+  eq(last(wow), PREFIX .. "Noch offen: 2 tägliche Aufgaben und 1 wöchentliche Aufgabe. /chores öffnet die Liste.")
+  pass(wow, ns, 2 * 3600 + 30 * 60)
+  eq(last(wow), PREFIX .. "Tägliche Zurücksetzung in 30m. Noch offen: 2 tägliche Aufgaben.")
+  eq(ns.WarnText("weekly", 1800, 1), "Wöchentliche Zurücksetzung in 30m. Noch offen: 1 wöchentliche Aufgabe.")
+  wow.slash("/chores")
+  eq(ChoreListFrame.remindHint:GetText(), "Erinnerung an: /chores remind off")
+  wow.slash("/chores remind")
+  eq(last(wow), PREFIX .. "Erinnerung an: Beim Einloggen und 30 Minuten vor jeder Zurücksetzung nennt der Chat deine offenen Aufgaben.")
+  wow.slash("/chores remind off")
+  eq(last(wow), PREFIX .. "Erinnerung aus. /chores remind on schaltet sie wieder an.")
+  eq(ChoreListFrame.remindHint:GetText(), "Erinnerung aus: /chores remind on")
   for _, line in ipairs(wow.chat) do
     eq(line:find("|", #PREFIX + 1, true), nil, "no | in: " .. line)
   end

@@ -7,4 +7,5 @@
 Locale.lua
 Core.lua
 Mute.lua
+Share.lua
 Commands.lua

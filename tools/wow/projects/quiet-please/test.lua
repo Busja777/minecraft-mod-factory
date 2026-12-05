@@ -52,6 +52,8 @@ test("addon defines only its own globals", function(wow, installed, before)
   boot(wow)
   wow.slash("/quiet add 1 2")
   wow.slash("/quiet list")
+  wow.slash("/quiet export") -- 1.3: the share window has no global name
+  wow.slash("/quiet import")
   local allowed = { QuietPleaseDB = true, SLASH_QUIETPLEASE1 = true, SLASH_QUIETPLEASE2 = true }
   local standIn = { MuteSoundFile = true, UnmuteSoundFile = true, PlaySoundFile = true, C_CVar = true }
   for k in pairs(_G) do
@@ -381,7 +383,9 @@ test("German client: switching the list and the sound options in German", functi
   eq(last(wow), GP .. "Audiofehlermeldungen: aus, Begleiter-Sounds: an")
   eq(wow.chat[#wow.chat - 2], GP .. "/quiet add 12345 67890 schaltet Sounddateien über ihre Datei-ID stumm, /quiet remove 12345 macht sie wieder hörbar, /quiet list zeigt deine Liste, /quiet label 12345 Text benennt eine Datei, /quiet play 12345 spielt eine Datei einmal ab, /quiet off macht alle wieder hörbar, /quiet on schaltet sie wieder stumm, /quiet errors, /quiet emotes und /quiet pets schalten diese Sounds ein oder aus."
     -- 1.2: the help names the lists in the same line
-    .. " Eigene Listen: /quiet list new Name legt eine an, /quiet add Name 12345 setzt Dateien darauf, /quiet list Name zeigt sie, /quiet off Name und /quiet on Name schalten sie aus und ein, /quiet list delete Name löscht sie.")
+    .. " Eigene Listen: /quiet list new Name legt eine an, /quiet add Name 12345 setzt Dateien darauf, /quiet list Name zeigt sie, /quiet off Name und /quiet on Name schalten sie aus und ein, /quiet list delete Name löscht sie."
+    -- 1.3: and sharing lists
+    .. " Listen teilen: /quiet export zeigt deine Hauptliste als einen Text zum Kopieren, /quiet export Name eine deiner Listen, /quiet import öffnet ein Feld, um so einen Text einzufügen, /quiet import Name setzt seine Dateien auf die Liste dieses Namens.")
   MuteSoundFile = nil
   wow.slash("/quiet add 13")
   eq(last(wow), GP .. "Dieser Client kann keine Sounddateien stummschalten, die Liste wird nur gespeichert.")
@@ -411,7 +415,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     eq(select(2, key:gsub("/quiet", "")), select(2, text:gsub("/quiet", "")), "the commands stay: " .. key)
     eq(text:find("|", 1, true), nil, "no | in a German text: " .. key)
   end
-  eq(n, 48, "every text on screen has its German one") -- 1.2: 22 texts for the named lists
+  eq(n, 67, "every text on screen has its German one") -- 1.2: 22 texts for the named lists, 1.3: 19 for sharing
 end)
 
 test("an English client keeps the English texts, with the game's option names", function(wow)
@@ -747,4 +751,348 @@ test("German client: the named lists in German, the names as typed", function(wo
   for i = 1, 20 do wow.slash("/quiet list new l" .. i) end
   wow.slash("/quiet list new zu-viel")
   eq(last(wow), GP .. "Du hast 20 Listen, mehr geht nicht. Lösche eine mit /quiet list delete und ihrem Namen.")
+end)
+
+-- 1.3: sharing lists -----------------------------------------------------------------------------------
+
+local RAID_TEXT = "QuietPlease:1;L,raid;F,100,Boss gong;F,200,;F,569772,Murloc\\c loud;E,3"
+
+-- Saved data as 1.2 writes it: a main list and two named lists, one of them off.
+local function saved12()
+  return { version = 1, enabled = true, ids = { [10] = "Bell", [11] = true },
+    lists = { raid = { ids = { [100] = "Boss gong", [200] = true, [569772] = "Murloc, loud" }, on = true },
+      city = { ids = { [7] = true }, on = false } } }
+end
+
+-- Pastes text into the import box and presses "Import list"; returns the chat lines it printed.
+local function importText(wow, ns, text, name)
+  wow.slash("/quiet import" .. (name and (" " .. name) or ""))
+  local f = ns.ShareWindow()
+  f.box:SetText(text)
+  local from = #wow.chat
+  f.import:Click()
+  local out = {}
+  for i = from + 1, #wow.chat do out[#out + 1] = wow.chat[i] end
+  return out
+end
+
+test("share fields: \\, ; , and | are escaped and come back exactly", function(wow)
+  local ns = boot(wow)
+  eq(ns.EscapeField([[a\b;c,d|e]]), [[a\bb\sc\cd\pe]])
+  eq(ns.UnescapeField([[a\bb\sc\cd\pe]]), [[a\b;c,d|e]])
+  for _, s in ipairs({ "", "plain", [[\\]], ";;,,", "\\b", "Glocke, laut; sehr", "|cffff0000|r" }) do
+    eq(ns.UnescapeField(ns.EscapeField(s)), s, s)
+    eq(ns.EscapeField(s):find("[;,|]"), nil, "no separator survives: " .. s)
+  end
+  eq(ns.UnescapeField([[a\x]]), nil, "unknown escape")
+  eq(ns.UnescapeField([[a\]]), nil, "a \\ at the end")
+  eq(ns.UnescapeField([[\S]]), nil, "escapes are lower case")
+end)
+
+test("the shared text: name, files in order, labels escaped; empty and too long lists refused", function(wow)
+  local ns = boot(wow)
+  local db = saved12()
+  eq(ns.EncodeShare(db.lists.raid.ids, "raid"), RAID_TEXT)
+  eq(select(2, ns.EncodeShare(db.lists.raid.ids, "raid")), 3)
+  eq(ns.EncodeShare(db.ids), "QuietPlease:1;L,;F,10,Bell;F,11,;E,2", "the main list has no name")
+  eq(ns.EncodeShare({ [5] = "a\\b;c|d" }, "x"), "QuietPlease:1;L,x;F,5,a\\bb\\scd;E,1", "a | never reaches a label")
+  local text, why, n = ns.EncodeShare({})
+  eq(text, nil); eq(why, "empty"); eq(n, 0)
+  eq(select(2, ns.EncodeShare({ [1.5] = true, x = true })), "empty", "damaged entries are left out")
+  local many = {}
+  for i = 1, 500 do many[i] = string.rep("x", 60) end
+  text = ns.EncodeShare(many, "big")
+  eq(select(2, ns.EncodeShare(many, "big")), 500, "500 files fit")
+  eq(#text <= ns.MAX_SHARE_TEXT, true, "the longest list stays below the text limit")
+  eq(ns.DecodeShare(text).count, 500)
+  many[501] = true
+  text, why, n = ns.EncodeShare(many, "big")
+  eq(text, nil); eq(why, "toomany"); eq(n, 501)
+end)
+
+test("share round trip: names, files and labels come back, and export again gives the same text", function(wow)
+  local ns = boot(wow)
+  local ids = { [1] = "Semi; colon", [2] = "Back\\slash, comma", [3] = true, [2147483647] = "Largest ID", [42] = string.rep("y", 60) }
+  local text = ns.EncodeShare(ids, "pvp-2_x")
+  local decoded = ns.DecodeShare(text)
+  eq(decoded.name, "pvp-2_x")
+  eq(decoded.count, 5)
+  for id, label in pairs(ids) do eq(decoded.ids[id], label, tostring(id)) end
+  local lists = {}
+  local report = ns.MergeShare(lists, decoded)
+  eq(report.name, "pvp-2_x"); eq(report.created, true); eq(report.added, 5); eq(report.same, 0)
+  eq(lists["pvp-2_x"].on, true, "a new list is on")
+  eq(ns.EncodeShare(lists["pvp-2_x"].ids, "pvp-2_x"), text, "exporting the copy gives the same text")
+  local main = ns.DecodeShare(ns.EncodeShare({ [9] = true }))
+  eq(main.name, nil, "a shared main list has no name")
+  eq(ns.MergeShare(lists, main).name, "shared", "it goes to list shared")
+  eq(ns.MergeShare(lists, main, "Mine").name, "mine", "or to the name given")
+end)
+
+test("import refuses empty, foreign, newer, cut-off and changed texts as a whole", function(wow)
+  local ns = boot(wow)
+  local function why(text) return select(2, ns.DecodeShare(text)) end
+  eq(why(nil), "empty"); eq(why(""), "empty"); eq(why("  \n "), "empty"); eq(why({ secret = true }), "empty")
+  eq(why("hello"), "foreign")
+  eq(why("ZoneNotes:1;Z,m37,Elwynn Forest;N,-,1,Herbs;E,1"), "foreign", "another addon's export")
+  eq(why("quietplease:1;L,;F,1,;E,1"), "foreign", "the prefix is exact")
+  eq(why("QuietPlease:2;whatever comes in 2"), "newer")
+  eq(why("QuietPlease:10;"), "newer")
+  local broken = {
+    "QuietPlease:", "QuietPlease:1", "QuietPlease:1;", "QuietPlease:x;L,;F,1,;E,1", "QuietPlease:0;L,;F,1,;E,1",
+    RAID_TEXT:sub(1, -5), RAID_TEXT:sub(1, 30), RAID_TEXT:gsub("E,3", "E,2"), RAID_TEXT:gsub("E,3", "E,4"),
+    RAID_TEXT .. ";", RAID_TEXT .. ";E,3", RAID_TEXT .. ";F,300,", RAID_TEXT:gsub(";E,3", ""),
+    RAID_TEXT:gsub("F,200", "F,100"), RAID_TEXT:gsub("L,raid;", ""), RAID_TEXT:gsub("L,raid", "L,raid;L,pvp"),
+    "QuietPlease:1;L,;E,0", "QuietPlease:1;F,1,;L,;E,1", "QuietPlease:1;L;F,1,;E,1", "QuietPlease:1;L,,x;F,1,;E,1",
+    "QuietPlease:1;L,Raid;F,1,;E,1", "QuietPlease:1;L,2raid;F,1,;E,1", "QuietPlease:1;L,new;F,1,;E,1",
+    "QuietPlease:1;L," .. string.rep("a", 21) .. ";F,1,;E,1", "QuietPlease:1;L,a b;F,1,;E,1",
+    "QuietPlease:1;L,;F,0,;E,1", "QuietPlease:1;L,;F,-5,;E,1", "QuietPlease:1;L,;F,007,;E,1", "QuietPlease:1;L,;F,1.5,;E,1",
+    "QuietPlease:1;L,;F,abc,;E,1", "QuietPlease:1;L,;F,2147483648,;E,1", "QuietPlease:1;L,;F,12345678901,;E,1",
+    "QuietPlease:1;L,;F,,;E,1", "QuietPlease:1;L,;F,1;E,1", "QuietPlease:1;L,;F,1,a,b;E,1", "QuietPlease:1;L,;X,1;E,0",
+    "QuietPlease:1;L,;F,1,a\\x;E,1", [[QuietPlease:1;L,;F,1,a\;E,1]], "QuietPlease:1;L,;F,1,|cffff0000red|r;E,1",
+    "QuietPlease:1;L,;F,1,\\pcffff0000red;E,1", "QuietPlease:1;L,;F,1,   ;E,1", "QuietPlease:1;L,;F,1, padded;E,1",
+    "QuietPlease:1;L,;F,1,two  spaces;E,1", "QuietPlease:1;L,;F,1,tab\there;E,1",
+    "QuietPlease:1;L,;F,1," .. string.rep("z", 61) .. ";E,1",
+    "QuietPlease:1;L,;F,1,;E,x", "QuietPlease:1;L,;F,1,;E,", "QuietPlease:1;L,;F,1,;E,1,1",
+  }
+  local many = { "QuietPlease:1;L,big" }
+  for i = 1, 501 do many[#many + 1] = "F," .. i .. "," end
+  many[#many + 1] = "E,501"
+  broken[#broken + 1] = table.concat(many, ";")
+  broken[#broken + 1] = "QuietPlease:1;L,;F,1," .. string.rep("\\c", 40000) .. ";E,1"
+  for _, text in ipairs(broken) do eq(why(text), "broken", text) end
+  local lists = saved12().lists
+  eq(ns.ImportShare(lists, RAID_TEXT:sub(1, -5) .. "F,300,Hacked;E,5"), nil, "nothing half-read")
+  eq(ns.Count(lists.raid.ids), 3)
+  eq(ns.Count(lists), 2, "no list was added")
+end)
+
+test("import reads line breaks from wrapping, labels exactly as shared", function(wow)
+  local ns = boot(wow)
+  local decoded = ns.DecodeShare("\n  " .. RAID_TEXT:sub(1, 25) .. "\r\n" .. RAID_TEXT:sub(26) .. "  \n")
+  eq(decoded.count, 3)
+  eq(decoded.name, "raid")
+  eq(decoded.ids[569772], "Murloc, loud")
+  eq(decoded.ids[200], true, "an empty label is no label")
+  eq(ns.DecodeShare("QuietPlease:1;L,;F," .. ns.MAX_ID .. "," .. string.rep("z", 60) .. ";E,1").ids[ns.MAX_ID], string.rep("z", 60))
+end)
+
+test("import merges: the player's files, labels and switches stay, only missing files are added", function(wow)
+  local ns = boot(wow)
+  local lists = saved12().lists
+  local report = ns.ImportShare(lists, "QuietPlease:1;L,raid;F,100,Other name;F,300,New one;F,200,Now labelled;E,3")
+  eq(report.name, "raid"); eq(report.created, false); eq(report.added, 1); eq(report.same, 2)
+  eq(lists.raid.ids[100], "Boss gong", "a label is never changed")
+  eq(lists.raid.ids[200], true, "nor given to a file the player has")
+  eq(lists.raid.ids[300], "New one")
+  report = ns.ImportShare(lists, "QuietPlease:1;L,raid;F,400,;E,1", "city")
+  eq(report.name, "city"); eq(report.added, 1)
+  eq(lists.city.on, false, "an off list stays off")
+  eq(lists.raid.ids[400], nil, "the name given wins over the name in the text")
+  for i = 1, 18 do lists["l" .. i] = { ids = {}, on = true } end
+  local before = ns.Count(lists)
+  eq(before, 20)
+  eq(select(2, ns.ImportShare(lists, "QuietPlease:1;L,pvp;F,1,;E,1")), "full")
+  eq(ns.Count(lists), 20, "never more than 20 lists")
+  eq(lists.pvp, nil)
+  eq(ns.ImportShare(lists, "QuietPlease:1;L,pvp;F,1,;E,1", "l3").added, 1, "an existing list still takes files")
+  eq(select(2, ns.MergeShare({}, { ids = {} }, "new")), "name")
+end)
+
+test("/quiet export shows the main list as one selected text, read only", function(wow)
+  local ns = boot(wow, saved12())
+  wow.slash("/quiet export")
+  local f = ns.ShareWindow()
+  eq(f:IsShown(), true)
+  eq(f.title:GetText(), "Quiet Please: Export")
+  eq(f.box:GetText(), "QuietPlease:1;L,;F,10,Bell;F,11,;E,2")
+  eq(f.import:IsShown(), false)
+  eq(f.hint:GetText(), "Press Ctrl+C (Cmd+C on a Mac) to copy, then paste it into /quiet import on any account.")
+  eq(last(wow), GP .. "Your main list is ready to copy: 2 sound files.")
+  eq(f.status:GetText(), "Your main list is ready to copy: 2 sound files.")
+  f.box:SetText("typed over")
+  f.box.scripts.OnTextChanged(f.box, true)
+  eq(f.box:GetText(), "QuietPlease:1;L,;F,10,Bell;F,11,;E,2", "typing does not change the export")
+  f.box:SetText("set by the game")
+  f.box.scripts.OnTextChanged(f.box, false)
+  eq(f.box:GetText(), "set by the game", "only typing is undone")
+  f.box.scripts.OnEscapePressed(f.box)
+  eq(f:IsShown(), false, "Escape closes it")
+  wow.slash("/quiet export")
+  f.scripts.OnMouseUp(f, "RightButton")
+  eq(f:IsShown(), false, "a right-click closes it")
+  eq(f.template, "BasicFrameTemplateWithInset", "with the game's close button")
+  eq(rawget(f, "name"), nil, "the window has no global name")
+  eq(#game.calls, 5, "exporting mutes or unmutes nothing (5 files muted at login)")
+end)
+
+test("/quiet export <list>: one named list, and the refusals", function(wow)
+  local ns = boot(wow, saved12())
+  wow.slash("/quiet export RAID")
+  eq(ns.ShareWindow().box:GetText(), RAID_TEXT)
+  eq(last(wow), GP .. "List raid is ready to copy: 3 sound files.")
+  wow.slash("/quiet export city")
+  eq(ns.ShareWindow().box:GetText(), "QuietPlease:1;L,city;F,7,;E,1", "an off list can be shared")
+  wow.slash("/quiet export pvp")
+  eq(last(wow), GP .. "There is no list named pvp. Start one with /quiet list new pvp.")
+  wow.slash("/quiet list new pvp")
+  wow.slash("/quiet export pvp")
+  eq(last(wow), GP .. "List pvp is empty. Add a sound file with /quiet add pvp followed by its file ID.")
+  for i = 1, 501 do QuietPleaseDB.lists.pvp.ids[i] = true end
+  wow.slash("/quiet export pvp")
+  eq(last(wow), GP .. "501 sound files are too many to share at once; a shared list holds at most 500.")
+  eq(ns.ShareWindow().box:GetText(), "QuietPlease:1;L,city;F,7,;E,1", "the window is unchanged")
+end)
+
+test("/quiet export with an empty main list opens no window", function(wow)
+  local ns = boot(wow)
+  wow.slash("/quiet export")
+  eq(last(wow), GP .. "Your list is empty. Add a sound file with /quiet add followed by its file ID.")
+  eq(ns.ShareWindow(), nil)
+end)
+
+test("/quiet import: paste, press Import list, a new list is muted, a second press adds nothing", function(wow)
+  local ns = boot(wow, { ids = { [10] = true } })
+  wow.slash("/quiet import")
+  local f = ns.ShareWindow()
+  eq(f:IsShown(), true)
+  eq(f.title:GetText(), "Quiet Please: Import")
+  eq(f.box:GetText(), "")
+  eq(f.import:IsShown(), true)
+  eq(f.import:GetText(), "Import list")
+  eq(f.hint:GetText(), "Paste a shared list here and press Import list. Your own files and labels are never changed or deleted.")
+  f.box:SetText("my own words")
+  f.box.scripts.OnTextChanged(f.box, true)
+  eq(f.box:GetText(), "my own words", "the import box takes typing")
+  local out = importText(wow, ns, RAID_TEXT)
+  eq(#out, 2)
+  eq(out[1], GP .. "List raid started with 3 sound files.")
+  eq(out[2], GP .. "List raid is on: 3 sound files muted.")
+  eq(f.status:GetText(), "List raid started with 3 sound files. List raid is on: 3 sound files muted.")
+  eq(QuietPleaseDB.lists.raid.ids[569772], "Murloc, loud", "labels travel with the files")
+  eq(QuietPleaseDB.ids[100], nil, "the main list is never touched")
+  eq(game.muted[100], 1); eq(game.muted[569772], 1)
+  f.import:Click()
+  eq(wow.chat[#wow.chat - 1], GP .. "Added to list raid: 0 sound files.")
+  eq(last(wow), GP .. "Already on list raid, skipped: 3.", "the text stays, a second press adds nothing")
+  eq(game.muted[100], 1, "nothing muted twice")
+  wow.slash("/quiet list raid")
+  eq(wow.chat[#wow.chat - 3], GP .. "List raid: 3 sound files, on.")
+  eq(wow.chat[#wow.chat - 2], GP .. "100 - Boss gong")
+end)
+
+test("/quiet import <list>: files go to that list; off lists and /quiet off mute nothing", function(wow)
+  local ns = boot(wow, saved12())
+  local out = importText(wow, ns, "QuietPlease:1;L,raid;F,7,;F,8,Horn;E,2", "City")
+  eq(ns.ShareWindow().hint:GetText(), "Paste a shared list here and press Import list. The files go to list city. Your own files and labels are never changed or deleted.")
+  eq(out[1], GP .. "Added to list city: 1 sound files.")
+  eq(out[2], GP .. "Already on list city, skipped: 1.")
+  eq(out[3], GP .. "List city is off, /quiet on city mutes it.")
+  eq(game.muted[8], nil, "the list is off")
+  eq(QuietPleaseDB.lists.raid.ids[8], nil)
+  wow.slash("/quiet on city")
+  eq(game.muted[8], 1)
+  wow.slash("/quiet off")
+  out = importText(wow, ns, "QuietPlease:1;L,;F,9,;E,1")
+  eq(out[1], GP .. "List shared started with 1 sound files.")
+  eq(out[2], GP .. "List shared is on. It is muted when you type /quiet on.")
+  eq(game.muted[9], nil, "everything is switched off")
+  wow.slash("/quiet on")
+  eq(game.muted[9], 1)
+  wow.chat = {}
+  wow.slash("/quiet import 2bad")
+  eq(wow.chat[1], GP .. "A list name is one word of up to 20 letters (a-z), digits, - or _, starting with a letter; new and delete cannot be names.")
+  eq(ns.ShareWindow():IsShown(), true, "the window from before stays as it was")
+  eq(ns.ImportTarget(), nil, "the last /quiet import had no name")
+end)
+
+test("/quiet import tells why nothing was imported and changes nothing", function(wow)
+  local ns = boot(wow, saved12())
+  local before = ns.EncodeShare(QuietPleaseDB.lists.raid.ids, "raid")
+  eq(importText(wow, ns, "   ")[1], GP .. "There is nothing to import. Paste a shared list into the box first.")
+  eq(importText(wow, ns, "!WA:2!abc")[1], GP .. "This is not a list from Quiet Please. Nothing was imported.")
+  eq(importText(wow, ns, "QuietPlease:2;new things")[1], GP .. "This list comes from a newer version of Quiet Please. Update the addon, then try again.")
+  local out = importText(wow, ns, RAID_TEXT:sub(1, -4) .. "F,300,;E,5", "pvp")
+  eq(#out, 1)
+  eq(out[1], GP .. "The text is broken or incomplete. Nothing was imported. Copy the whole text again.")
+  eq(ns.ShareWindow().status:GetText(), "The text is broken or incomplete. Nothing was imported. Copy the whole text again.")
+  eq(ns.EncodeShare(QuietPleaseDB.lists.raid.ids, "raid"), before)
+  for i = 1, 18 do wow.slash("/quiet list new l" .. i) end
+  out = importText(wow, ns, "QuietPlease:1;L,pvp;F,5,;E,1")
+  eq(out[1], GP .. "You have 20 lists, the most there can be. Nothing was imported; delete a list, or import onto one of yours with /quiet import followed by its name.")
+  eq(QuietPleaseDB.lists.pvp, nil)
+  eq(game.muted[5], nil)
+  eq(importText(wow, ns, "QuietPlease:1;L,pvp;F,5,;E,1", "l1")[1], GP .. "Added to list l1: 1 sound files.")
+end)
+
+test("a list moves to another account: export on one, import on the other", function(wow)
+  local ns = boot(wow, saved12())
+  wow.slash("/quiet export raid")
+  local text = ns.ShareWindow().box:GetText()
+  local other = { version = 1, enabled = true, ids = { [100] = true }, lists = { raid = { ids = { [200] = "Mine" }, on = true } } }
+  ns = boot(wow, other)
+  importText(wow, ns, text)
+  eq(QuietPleaseDB, other, "the other account's saved table")
+  eq(QuietPleaseDB.lists.raid.ids[200], "Mine")
+  eq(QuietPleaseDB.lists.raid.ids[100], "Boss gong")
+  eq(QuietPleaseDB.ids[100], true)
+  eq(QuietPleaseDB.version, 1, "the saved table keeps its version")
+  eq(QuietPleaseDB.share, nil, "nothing about sharing is saved")
+end)
+
+test("saved data of 1.2 exports as it is and keeps working", function(wow)
+  local ns = boot(wow, saved12())
+  eq(game.muted[100], 1); eq(game.muted[7], nil)
+  wow.slash("/quiet export raid")
+  eq(ns.ShareWindow().box:GetText(), RAID_TEXT)
+  wow.slash("/quiet off raid")
+  eq(game.muted[100], nil)
+  wow.chat = {}
+  wow.slash("/quiet")
+  eq(wow.chat[1]:find("Share a list: /quiet export shows your main list as one text to copy", 1, true) ~= nil, true, "the help names sharing")
+end)
+
+test("commands before login: export and import do nothing", function(wow)
+  local ns = wow.load(ADDON_DIR, ADDON_NAME)
+  wow.slash("/quiet export")
+  wow.slash("/quiet import")
+  eq(#wow.chat, 0)
+  eq(ns.ShareWindow(), nil)
+  ns.ImportFromBox()
+  eq(#wow.chat, 0)
+end)
+
+test("German client: sharing in German, the shared text in no language", function(wow)
+  client(wow, "deDE")
+  local ns = boot(wow, saved12())
+  wow.slash("/quiet export raid")
+  local f = ns.ShareWindow()
+  eq(f.box:GetText(), RAID_TEXT, "the same text as on an English client")
+  eq(f.title:GetText(), "Quiet Please: Exportieren")
+  eq(f.hint:GetText(), "Kopiere mit Strg+C (Mac: Cmd+C) und füge es auf einem beliebigen Account mit /quiet import ein.")
+  eq(last(wow), GP .. "Liste raid ist bereit zum Kopieren: 3 Sounddateien.")
+  wow.slash("/quiet export")
+  eq(last(wow), GP .. "Deine Hauptliste ist bereit zum Kopieren: 2 Sounddateien.")
+  local out = importText(wow, ns, "QuietPlease:1;L,pvp;F,5,Horn;F,7,;E,2")
+  eq(f.title:GetText(), "Quiet Please: Importieren")
+  eq(f.import:GetText(), "Liste importieren")
+  eq(f.hint:GetText(), "Füge hier eine geteilte Liste ein und klicke auf Liste importieren. Deine eigenen Dateien und Bezeichnungen werden nie geändert oder gelöscht.")
+  eq(out[1], GP .. "Liste pvp mit 2 Sounddateien angelegt.")
+  eq(out[2], GP .. "Liste pvp ist an: 2 Sounddateien stummgeschaltet.")
+  out = importText(wow, ns, "QuietPlease:1;L,pvp;F,5,Horn;F,8,;E,2", "city")
+  eq(f.hint:GetText(), "Füge hier eine geteilte Liste ein und klicke auf Liste importieren. Die Dateien kommen auf Liste city. Deine eigenen Dateien und Bezeichnungen werden nie geändert oder gelöscht.")
+  eq(out[1], GP .. "Zu Liste city hinzugefügt: 2 Sounddateien.")
+  eq(out[2], GP .. "Liste city ist aus, /quiet on city schaltet sie stumm.")
+  out = importText(wow, ns, "QuietPlease:1;L,pvp;F,5,;E,1", "pvp")
+  eq(out[2], GP .. "Schon auf Liste pvp, übersprungen: 1.")
+  eq(importText(wow, ns, "")[1], GP .. "Es gibt nichts zu importieren. Füge zuerst eine geteilte Liste in das Feld ein.")
+  eq(importText(wow, ns, "hallo")[1], GP .. "Das ist keine Liste von Quiet Please. Es wurde nichts importiert.")
+  eq(importText(wow, ns, "QuietPlease:9;x")[1], GP .. "Diese Liste stammt aus einer neueren Version von Quiet Please. Aktualisiere das Addon und versuche es dann noch einmal.")
+  eq(importText(wow, ns, "QuietPlease:1;L,;E,0")[1], GP .. "Der Text ist beschädigt oder unvollständig. Es wurde nichts importiert. Kopiere den ganzen Text noch einmal.")
+  for i = 1, 17 do wow.slash("/quiet list new l" .. i) end
+  eq(importText(wow, ns, "QuietPlease:1;L,neu;F,1,;E,1")[1], GP .. "Du hast 20 Listen, mehr geht nicht. Es wurde nichts importiert; lösche eine Liste oder importiere mit /quiet import und ihrem Namen auf eine deiner Listen.")
+  QuietPleaseDB.lists.l1.ids = {}
+  for i = 1, 501 do QuietPleaseDB.lists.l1.ids[i] = true end
+  wow.slash("/quiet export l1")
+  eq(last(wow), GP .. "501 Sounddateien sind zu viele, um sie auf einmal zu teilen; eine geteilte Liste fasst höchstens 500.")
 end)

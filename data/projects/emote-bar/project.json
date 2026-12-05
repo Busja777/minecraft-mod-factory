@@ -28,6 +28,15 @@
       "file": "EmoteBar-1.2.zip",
       "changelog": "## Emote Bar 1.2\n\n- New: **several pages of emotes**, up to 5 pages with 12 emotes each. `/emotebar page new` starts an empty page and shows it, `/emotebar page delete` deletes the page on show; a page that still holds emotes is only deleted with `/emotebar page delete confirm`.\n- With two pages or more a small page button sits at the right end of the bar and shows where you are, for example \"2/3\". Click it for the next page, right-click it for the page before. It works in combat too.\n- `/emotebar page` shows the next page, `/emotebar page 3` shows page 3. The bar remembers the page you left it on.\n- `/emotebar add` and `/emotebar remove` work on the page on show, and the answers name the page, for example \"/bow added as button 1 on page 2.\" The same emote may sit on more than one page.\n- `/emotebar list` shows every page with its emotes. The bar keeps the size of its fullest page, so it does not jump while you page through.\n- Everything from 1.1 stays: your emotes become page 1, the lock, the hidden state and the bar's position are kept, with a single page the bar looks and answers as before, and the German texts now include the pages.",
       "status": "due"
+    },
+    {
+      "version": "1.3",
+      "file": "EmoteBar-1.3.zip",
+      "changelog": "## Emote Bar 1.3\n\n- New: **a random emote**. A small dice button sits at the right end of the bar, left of the page button when you have several pages. Click it and the bar runs one of the emotes on show, at your target if you have one. It works in combat too.\n- `/emotebar random` does the same from chat or a macro.\n- The random emote is never the same one twice in a row, as long as the page on show holds two emotes or more. It only picks from the page on show, so a page of silly emotes stays silly.\n- The dice button is on from the start. `/emotebar random off` hides it and the bar gets narrower again, `/emotebar random on` brings it back; `/emotebar random` works either way. The choice is saved for your whole account.\n- On an empty page the bar says so in chat instead of running an emote. The help and the tooltips explain the new button, in English and German.\n- Everything from 1.2 stays: your pages, the page on show, the lock, the hidden state and the bar's position are kept, the page button keeps its place at the right end, and every command of 1.2 answers as before.",
+      "status": "due",
+      "gameVersions": [
+        "12.1.5"
+      ]
     }
   ]
 }

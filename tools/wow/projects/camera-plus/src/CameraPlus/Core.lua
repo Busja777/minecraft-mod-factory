@@ -6,7 +6,8 @@ local _, ns = ...
 --   version = 1,
 --   on = true,          -- maximum camera distance switched on
 --   factor = 2.6,       -- the value Camera Plus keeps in the CVar while on
---   previous = "1.9",   -- the CVar as it was before switching on, restored when switched off
+--   previous = "1.9",   -- the CVar as it was before Camera Plus took it over, restored when it lets go
+--   mount = 2.6,        -- 1.3: the factor while mounted; nil = off (on a mount the normal setting applies)
 --   views = { ["Name-Realm"] = { [1] = true, [3] = true } }, -- slots this character has saved
 -- }
 
@@ -70,6 +71,21 @@ function ns.RestoreValue(previous, default)
   return ns.FormatFactor(ns.GAME_DEFAULT)
 end
 
+-- 1.3: "off" -> "off", a factor like ParseFactor ("" means the highest), anything else nil.
+function ns.ParseMount(text)
+  local lower = (text or ""):lower()
+  if lower == "off" then return "off" end
+  return ns.ParseFactor(lower)
+end
+
+-- 1.3: the factor Camera Plus keeps in the CVar right now, or nil when it leaves the CVar alone.
+-- On a mount with a mount factor that factor wins; otherwise the normal setting (/cplus far) when on.
+function ns.Target(db, mounted)
+  if mounted and db.mount then return db.mount end
+  if db.on then return db.factor end
+  return nil
+end
+
 -- "1" -> 2, 1 (the game's view number and the slot); nil for anything that is not slot 1 to 3.
 function ns.ViewFor(text)
   local slot = ns.ToNumber(text)
@@ -103,6 +119,8 @@ function ns.CleanSettings(db)
   local factor = ns.ToNumber(db.factor)
   db.factor = factor and ns.Clamp(factor) or ns.MAX_FACTOR
   if not ns.ToNumber(db.previous) then db.previous = nil end
+  local mount = ns.ToNumber(db.mount) -- 1.3; settings from 1.2 have none, so the mount factor starts off
+  db.mount = mount and ns.Clamp(mount) or nil
   if type(db.views) ~= "table" then db.views = {} end
   return db
 end

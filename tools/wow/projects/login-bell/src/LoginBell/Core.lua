@@ -19,7 +19,8 @@ ns.FAV_MAX = 50     -- names on the favourites list
 ns.FAV_LENGTH = 60  -- characters of one favourite (a name with its realm, or a Battle.net name)
 
 -- only (1.2): only favourites ring; everyone else stays quiet.
-ns.DEFAULTS = { sound = true, friends = true, guild = true, only = false }
+-- quietFav (1.3): favourites still ring during the quiet hours; off by default, so quiet hours are quiet.
+ns.DEFAULTS = { sound = true, friends = true, guild = true, only = false, quietFav = false }
 
 -- The system message the game shows when a friend or guild member logs in, as a GlobalStrings
 -- constant (in the player's language) with the English text as fallback.
@@ -137,13 +138,15 @@ function ns.Prune(state, now)
 end
 
 -- What happens when kind ("friend" or "guild") with key comes online at now; favourite is true for
--- a name on the favourites list.
+-- a name on the favourites list; hushed (1.3) is true while the player's quiet hours run.
 -- → "quiet" (startup), "off" (switched off), "cooldown" (rang a moment ago) or "ring";
 --   with "ring" the second value says whether to play the sound.
 -- A favourite rings even when its part (friends, guild) is switched off: the player chose that name.
 -- With "only" on, nobody else rings. A favourite's louder sound is not held back by a normal bell
 -- a moment before, only by another favourite's.
-function ns.Decide(state, settings, kind, key, now, favourite)
+-- During quiet hours the line still appears but no sound plays (a favourite's only with quietFav on);
+-- a held-back sound does not count as played, so it holds back no other sound.
+function ns.Decide(state, settings, kind, key, now, favourite, hushed)
   if now < state.quietUntil then return "quiet" end
   if not favourite then
     if settings.only then return "off" end
@@ -155,7 +158,9 @@ function ns.Decide(state, settings, kind, key, now, favourite)
   ns.Prune(state, now)
   state.last[key] = now
   local sound
-  if favourite then
+  if hushed and not (favourite and settings.quietFav) then
+    sound = false
+  elseif favourite then
     sound = settings.sound and (not state.lastFavSound or now - state.lastFavSound >= ns.SOUND_GAP) or false
     if sound then state.lastFavSound = now end
   else
@@ -291,4 +296,71 @@ function ns.BNetCandidates(info)
     out[#out + 1] = ns.FullName(game.characterName, game.realmName)
   end
   return out
+end
+
+-- Quiet hours (1.3) ------------------------------------------------------------------------------------
+--
+-- db.quiet = { start = minute of the day, stop = minute of the day } in the player's local time (the
+-- computer clock), 0 to 1439; nil when none are set. The start minute is quiet, the end minute is not:
+-- 23:00-07:00 is quiet from 23:00 up to 06:59 and rings again at 07:00. A range may cross midnight.
+
+ns.DAY = 1440 -- minutes
+
+local function isMinute(value)
+  return type(value) == "number" and not ns.IsSecret(value) and value >= 0 and value < ns.DAY and value == math.floor(value)
+end
+
+-- The saved quiet hours, or nil when there are none or they are broken.
+function ns.QuietHours(value)
+  if type(value) ~= "table" or not isMinute(value.start) or not isMinute(value.stop) or value.start == value.stop then
+    return nil
+  end
+  return value
+end
+
+-- "7", "07", "7:30", "07:30", "7.30" -> minute of the day. "24" and "24:00" are midnight. nil otherwise.
+function ns.ParseClock(text)
+  if type(text) ~= "string" or ns.IsSecret(text) then return nil end
+  text = text:gsub("^%s+", ""):gsub("%s+$", "")
+  local h, m = text:match("^(%d%d?)$"), "0"
+  if not h then h, m = text:match("^(%d%d?)[:%.](%d%d)$") end
+  if not h then return nil end
+  h, m = tonumber(h), tonumber(m)
+  if m > 59 or h > 24 or (h == 24 and m > 0) then return nil end
+  return (h * 60 + m) % ns.DAY
+end
+
+-- "23:00-07:00", "7-9", "22 - 6:30" (also with an en dash) -> start, stop.
+-- nil, "format" for anything else; nil, "same", minute when start and end are the same time.
+function ns.ParseQuiet(text)
+  if type(text) ~= "string" or ns.IsSecret(text) then return nil, "format" end
+  text = text:gsub("\226\128\147", "-"):gsub("\226\128\148", "-")
+  local a, b = text:match("^%s*([^%-]+)%-([^%-]+)$")
+  local start, stop = ns.ParseClock(a), ns.ParseClock(b)
+  if not start or not stop then return nil, "format" end
+  if start == stop then return nil, "same", start end
+  return start, stop
+end
+
+-- The minute of the day lies in the quiet hours (start included, end not).
+function ns.InQuiet(quiet, minute)
+  quiet = ns.QuietHours(quiet)
+  if not quiet or not isMinute(minute) then return false end
+  if quiet.start < quiet.stop then return minute >= quiet.start and minute < quiet.stop end
+  return minute >= quiet.start or minute < quiet.stop -- crosses midnight
+end
+
+-- The minute of the day from a date("*t") table; nil when it is not usable.
+function ns.MinuteOf(t)
+  if type(t) ~= "table" or ns.IsSecret(t) then return nil end
+  local h, m = t.hour, t.min
+  if type(h) ~= "number" or type(m) ~= "number" or ns.IsSecret(h) or ns.IsSecret(m) then return nil end
+  local minute = h * 60 + m
+  if not isMinute(minute) then return nil end
+  return minute
+end
+
+-- 420 -> "07:00".
+function ns.ClockText(minute)
+  return string.format("%02d:%02d", math.floor(minute / 60), minute % 60)
 end
