@@ -7,10 +7,14 @@ local L = ns.L
 -- 1.2: with two pages or more a small page button sits at the right end ("2/3"); a click shows the next
 -- page, a right-click the one before. It is a plain button as well, so paging works in combat too.
 -- The bar keeps the size of its fullest page, so it does not jump while paging.
+-- 1.3: a dice button sits at the right end of the top row, left of the page button when there is one.
+-- A click runs a random emote of the page on show (ns.RandomEmote), the same plain way as the emote
+-- buttons, so it works in combat too. /emotebar random off hides it; the bar is narrower by it then.
 
 local bar
 local buttons = {}
 local pager
+local dice
 
 local function savePosition(f)
   local point, _, relativePoint, x, y = f:GetPoint()
@@ -72,6 +76,34 @@ function ns.PagerClick(mouseButton)
   if not ns.db then return end
   ns.SetPage(ns.StepPage(ns.db.page, #ns.pages, mouseButton == "RightButton" and -1 or 1))
   if pager and GameTooltip.IsOwned and GameTooltip:IsOwned(pager) then ns.ShowPagerTooltip(pager) end
+end
+
+function ns.ShowDiceTooltip(owner)
+  GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+  GameTooltip:AddLine(L["Random emote"])
+  GameTooltip:AddLine(L["Click for a random emote from the buttons on show, never the same one twice in a row."], 1, 1, 1)
+  GameTooltip:AddLine(hint(), 0.6, 0.6, 0.6)
+  GameTooltip:AddLine(L["/emotebar random off hides this button."], 0.6, 0.6, 0.6)
+  GameTooltip:Show()
+end
+
+local function createDice()
+  local b = CreateFrame("Button", nil, bar, "UIPanelButtonTemplate")
+  b:SetSize(ns.DICE_WIDTH, ns.BUTTON_HEIGHT)
+  b:RegisterForDrag("LeftButton")
+  b:SetScript("OnClick", function() ns.RandomEmote() end)
+  b:SetScript("OnDragStart", startDrag)
+  b:SetScript("OnDragStop", stopDrag)
+  b:SetScript("OnEnter", function(self) ns.ShowDiceTooltip(self) end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  local icon = b:CreateTexture(nil, "ARTWORK")
+  icon:SetSize(16, 16)
+  icon:SetPoint("CENTER")
+  icon:SetTexture("Interface\\Icons\\INV_Misc_Dice_01")
+  icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.icon = icon
+  dice = b
+  return b
 end
 
 local function createPager()
@@ -146,15 +178,29 @@ function ns.Refresh()
   if not bar then return end
   local list, index = ns.Page(), ns.Index()
   local paged = #ns.pages > 1
+  local most = paged and ns.MostOnAPage(ns.pages) or #list
+  bar:SetSize(ns.BarSize(most, paged, ns.db.dice))
+  local right = -ns.PADDING -- the page button at the right end, the dice button left of it
   if paged then
-    bar:SetSize(ns.BarSize(ns.MostOnAPage(ns.pages), true))
     local b = pager or createPager()
     b:SetText(ns.db.page .. "/" .. #ns.pages)
     b:Show()
-  else
-    bar:SetSize(ns.BarSize(#list))
-    if pager then pager:Hide() end
+    right = right - ns.PAGER_WIDTH - ns.GAP
+  elseif pager then
+    pager:Hide()
   end
+  if ns.db.dice then
+    local d = dice or createDice()
+    d:ClearAllPoints()
+    d:SetPoint("TOPRIGHT", bar, "TOPRIGHT", right, -ns.PADDING)
+    d:Show()
+  elseif dice then
+    dice:Hide()
+  end
+  -- the name of an empty bar sits in the middle of the room for the emote buttons, clear of the others
+  local areaWidth, height = ns.BarSize(most)
+  bar.empty:ClearAllPoints()
+  bar.empty:SetPoint("CENTER", bar, "TOPLEFT", areaWidth / 2, -height / 2)
   for i = 1, math.max(#list, #buttons) do
     local token = list[i]
     if token then
@@ -172,3 +218,4 @@ end
 function ns.Bar() return bar end
 function ns.Buttons() return buttons end
 function ns.Pager() return pager end
+function ns.Dice() return dice end

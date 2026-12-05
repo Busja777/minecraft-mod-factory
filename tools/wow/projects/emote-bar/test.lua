@@ -432,7 +432,7 @@ local function placeholders(text)
 end
 
 -- Every command in a text with its words: "/emotebar add, /emotebar remove, /eb".
-local WORDS = { add = true, remove = true, list = true, lock = true, page = true }
+local WORDS = { add = true, remove = true, list = true, lock = true, page = true, random = true }
 local function commands(text)
   local out = {}
   for cmd, rest in text:gmatch("(/e[mb]%a*)([^,%.%(%)]*)") do
@@ -567,7 +567,7 @@ test("German texts keep every placeholder and command of the English text, in or
     eq(commands(text), commands(key), "the commands stay: " .. key)
     eq(text:find("|", 1, true), nil, "no | in a German text: " .. key)
   end
-  eq(n, 43, "every text on screen has its German one (24 in 1.1, 19 more for pages in 1.2)")
+  eq(n, 49, "every text on screen has its German one (24 in 1.1, 19 more for pages in 1.2, 6 for the random emote in 1.3)")
   eq(commands("/emotebar add <emote> adds, /emotebar list lists. Short form: /eb."), "/emotebar add, /emotebar list, /eb")
 end)
 
@@ -751,7 +751,7 @@ test("1.2: at most five pages of twelve emotes", function(wow)
   local size
   EmoteBarFrame.SetSize = function(_, w, h) size = { w, h } end
   wow.slash("/emotebar page 1")
-  local bw, bh = ns.BarSize(12, true)
+  local bw, bh = ns.BarSize(12, true, true)
   eq(size[1], bw, "page 1 with six emotes keeps the width of the full page 5")
   eq(size[2], bh)
 end)
@@ -1028,6 +1028,318 @@ test("1.2: addon defines only its own globals, also with pages", function(wow, i
   ns.Pager():Click()
   ns.Pager().scripts.OnEnter(ns.Pager())
   wow.slash("/emotebar page delete confirm")
+  local allowed = { EmoteBarDB = true, EmoteBarFrame = true, SLASH_EMOTEBAR1 = true, SLASH_EMOTEBAR2 = true,
+    C_ChatInfo = true, MAXEMOTEINDEX = true }
+  for k in pairs(_G) do
+    local fake = type(k) == "string" and k:match("^EMOTE%d+_[A-Z]+%d*$")
+    if not before[k] and not installed[k] and not allowed[k] and not fake then error("unexpected global " .. tostring(k)) end
+  end
+end)
+
+-- 1.3: a random emote ----------------------------------------------------------------------------------
+
+-- A random source that answers from a fixed list and records every n it was asked for.
+local function dice(ns, answers)
+  local asked = {}
+  local i = 0
+  ns.Random = function(n)
+    asked[#asked + 1] = n
+    i = i + 1
+    return answers[(i - 1) % #answers + 1]
+  end
+  return asked
+end
+
+local function emotes()
+  local out = {}
+  for _, p in ipairs(game.performed) do out[#out + 1] = p.emote end
+  return table.concat(out, ",")
+end
+
+test("1.3: core: a random pick never repeats the last one while there is another", function(wow)
+  local ns = boot(wow)
+  local list = { "WAVE", "HELLO", "THANK", "CHEER" }
+  local function always(r) return function() return r end end
+  eq(ns.PickRandom({}, nil, always(1)), nil, "an empty page gives nothing")
+  eq(ns.PickRandom(nil, nil, always(1)), nil)
+  eq(ns.PickRandom({ "WAVE" }, "WAVE", always(1)), "WAVE", "one emote: that one, every time")
+  eq(select(2, ns.PickRandom(list, nil, always(4))), 4, "without a last pick all four can come")
+  local asked
+  ns.PickRandom(list, "HELLO", function(n) asked = n; return 1 end)
+  eq(asked, 3, "the last pick is left out of the draw")
+  eq(ns.PickRandom(list, "HELLO", always(1)), "WAVE")
+  eq(ns.PickRandom(list, "HELLO", always(2)), "THANK", "positions after the last pick move up by one")
+  eq(ns.PickRandom(list, "HELLO", always(3)), "CHEER")
+  eq(ns.PickRandom(list, "CHEER", always(3)), "THANK")
+  eq(ns.PickRandom(list, "GONE", always(4)), "CHEER", "a last pick that is not on the page leaves out nothing")
+  for _, bad in ipairs({ 0, 5, 1.5, "2", false }) do
+    eq(ns.PickRandom(list, nil, always(bad)), "WAVE", "a wrong answer counts as 1: " .. tostring(bad))
+  end
+  eq(ns.PickRandom(list, "WAVE", always(0)), "HELLO")
+  eq(ns.PickRandom(list, nil, nil), "WAVE", "without a random source the first")
+  -- every emote can come, the last one never does
+  for last = 1, 4 do
+    local seen = {}
+    for r = 1, 3 do seen[ns.PickRandom(list, list[last], always(r))] = true end
+    eq(seen[list[last]], nil)
+    local n = 0
+    for _ in pairs(seen) do n = n + 1 end
+    eq(n, 3)
+  end
+  -- the game's own random source answers in 1..n
+  ns.Random = nil
+  boot(wow)
+  for n = 1, 5 do
+    local r = select(2, ns.PickRandom({ "A", "B", "C", "D", "E", "F" }, nil, function(k) return math.random(k) end))
+    assert(r >= 1 and r <= 6)
+  end
+end)
+
+test("1.3: /emotebar random runs a random emote of the bar, never the same twice in a row", function(wow)
+  local ns = boot(wow)
+  local asked = dice(ns, { 1, 1, 1, 5, 4, 2 })
+  for _ = 1, 6 do wow.slash("/emotebar random") end
+  eq(emotes(), "WAVE,HELLO,WAVE,LAUGH,CHEER,HELLO")
+  eq(table.concat(asked, ","), "6,5,5,5,5,5", "first all six, then all but the last")
+  eq(game.performed[1].target, nil, "at your target, like a button")
+  eq(#wow.chat, 0, "the emote shows in chat by itself, the addon prints nothing")
+  wow.slash("/eb RANDOM")
+  eq(#game.performed, 7, "/eb and any case work")
+  -- with the game's own random source: many picks, never twice the same in a row
+  ns.Random = function(n) return math.random(n) end
+  game.performed = {}
+  for _ = 1, 200 do wow.slash("/emotebar random") end
+  local seen = {}
+  for i, p in ipairs(game.performed) do
+    seen[p.emote] = true
+    if i > 1 then assert(p.emote ~= game.performed[i - 1].emote, "twice in a row: " .. p.emote) end
+  end
+  for _, token in ipairs(ns.db.emotes) do eq(seen[token], true, token .. " comes up") end
+end)
+
+test("1.3: the random emote comes from the page on show only", function(wow)
+  local ns = boot(wow)
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar add bow")
+  wow.slash("/emotebar add hug")
+  dice(ns, { 1 })
+  wow.slash("/emotebar random")
+  wow.slash("/emotebar random")
+  wow.slash("/emotebar random")
+  eq(emotes(), "BOW,HUG,BOW", "page 2: bow and hug take turns")
+  ns.Pager():Click()
+  wow.slash("/emotebar random")
+  eq(game.performed[4].emote, "WAVE", "page 1 now")
+  wow.slash("/emotebar random")
+  eq(game.performed[5].emote, "HELLO", "the last pick counts across pages")
+end)
+
+test("1.3: an empty page and a single emote", function(wow)
+  local ns = boot(wow, { saved = { emotes = { "WAVE" } } })
+  local asked = dice(ns, { 1 })
+  for _ = 1, 3 do ns.Dice():Click() end
+  eq(emotes(), "WAVE,WAVE,WAVE", "one emote comes every time")
+  eq(#asked, 0, "nothing to draw")
+  eq(#wow.chat, 0)
+  wow.slash("/emotebar remove wave")
+  wow.slash("/emotebar random")
+  eq(last(wow), "The bar is empty. Add an emote with /emotebar add wave.")
+  ns.Dice():Click()
+  eq(last(wow), "The bar is empty. Add an emote with /emotebar add wave.", "the dice button says so too")
+  eq(#game.performed, 3)
+  eq(ns.Dice():IsShown(), true, "the dice button stays, so the bar does not jump")
+  wow.slash("/emotebar add hug")
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar random")
+  eq(last(wow), "Page 2 is empty.")
+  eq(#game.performed, 3)
+end)
+
+test("1.3: the dice button sits at the end of the bar, left of the page button, and the bar makes room", function(wow)
+  local ns = boot(wow)
+  local d = ns.Dice()
+  eq(d:IsShown(), true, "shown from the start")
+  eq(d.template, "UIPanelButtonTemplate", "a plain button, no secure template")
+  eq(d.point[1], "TOPRIGHT")
+  eq(d.point[4], -4, "at the right end of the top row")
+  eq(d.point[5], -4)
+  eq(d.icon.kind, "Texture")
+  local sizes = {}
+  EmoteBarFrame.SetSize = function(_, w, h) sizes[#sizes + 1] = { w, h } end
+  ns.Refresh()
+  eq(sizes[#sizes][1], 4 * 2 + 6 * 72 + 5 * 2 + 2 + 26, "six buttons and the dice button")
+  eq(sizes[#sizes][2], 4 * 2 + 22)
+  eq(ns.BarSize(6, false, true), sizes[#sizes][1])
+  local w = ns.BarSize(12, true, true)
+  eq(w, 4 * 2 + 6 * 72 + 5 * 2 + 2 + 34 + 2 + 26, "page button and dice button side by side")
+  eq(select(2, ns.BarSize(12, true, true)), select(2, ns.BarSize(12)), "the height stays")
+  wow.slash("/emotebar page new")
+  eq(d.point[4], -(4 + 34 + 2), "with pages: left of the page button")
+  eq(ns.Pager().point[4], -4, "the page button keeps its place of 1.2")
+  eq(sizes[#sizes][1], ns.BarSize(6, true, true))
+  eq(EmoteBarFrame.empty.point[4], (4 * 2 + 6 * 72 + 5 * 2) / 2, "the name of an empty page sits over the emote room")
+  wow.slash("/emotebar page delete")
+  eq(d.point[4], -4, "one page again: back to the right end")
+  -- an empty bar: the name stays clear of the dice button
+  ns.pages[1] = {}
+  ns.db.emotes = ns.pages[1]
+  ns.Refresh()
+  eq(sizes[#sizes][1], 4 * 2 + 72 + 2 + 26)
+  eq(EmoteBarFrame.empty.point[4], (4 * 2 + 72) / 2)
+  eq(EmoteBarFrame.empty.point[5], -(4 * 2 + 22) / 2)
+end)
+
+test("1.3: the dice button runs a random emote, drags the bar and explains itself", function(wow)
+  local ns = boot(wow)
+  dice(ns, { 3, 3 })
+  local d = ns.Dice()
+  d:Click()
+  d:Click()
+  eq(emotes(), "THANK,CHEER")
+  eq(#wow.chat, 0)
+  d.scripts.OnEnter(d)
+  eq(wow.tooltip.owner, d)
+  eq(wow.tooltip.lines[1], "Random emote")
+  eq(wow.tooltip.lines[2], "Click for a random emote from the buttons on show, never the same one twice in a row.")
+  eq(wow.tooltip.lines[3], "Drag to move. /emotebar lock locks it.")
+  eq(wow.tooltip.lines[4], "/emotebar random off hides this button.")
+  d.scripts.OnLeave(d)
+  eq(wow.tooltip.shown, false)
+  local moved = 0
+  EmoteBarFrame.StartMoving = function() moved = moved + 1 end
+  d.scripts.OnDragStart(d)
+  EmoteBarFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 10, -20)
+  d.scripts.OnDragStop(d)
+  eq(moved, 1)
+  eq(table.concat(EmoteBarDB.point, ","), "TOPLEFT,TOPLEFT,10,-20")
+  wow.slash("/emotebar lock")
+  d.scripts.OnEnter(d)
+  eq(wow.tooltip.lines[3], "Locked. /emotebar lock unlocks it.")
+  d.scripts.OnDragStart(d)
+  eq(moved, 1, "locked: no move")
+end)
+
+test("1.3: /emotebar random off hides the dice button, on shows it, saved for the next login", function(wow)
+  local ns = boot(wow)
+  local sizes = {}
+  EmoteBarFrame.SetSize = function(_, w) sizes[#sizes + 1] = w end
+  wow.slash("/emotebar random off")
+  eq(last(wow), "The dice button is hidden. /emotebar random still runs a random emote.")
+  eq(ns.Dice():IsShown(), false)
+  eq(EmoteBarDB.dice, false)
+  eq(sizes[#sizes], ns.BarSize(6), "the bar of 1.2 again")
+  dice(ns, { 2 })
+  wow.slash("/emotebar random")
+  eq(emotes(), "HELLO", "the command still works")
+  ns = relog(wow, ns)
+  eq(ns.db.dice, false)
+  eq(ns.Dice(), nil, "a hidden dice button is not even made")
+  EmoteBarFrame.SetSize = function(_, w) sizes[#sizes + 1] = w end
+  wow.slash("/eb random ON")
+  eq(last(wow), "The dice button is shown. A click on it runs a random emote from the buttons on show.")
+  eq(ns.Dice():IsShown(), true)
+  eq(sizes[#sizes], ns.BarSize(6, false, true))
+  ns = relog(wow, ns)
+  eq(ns.Dice():IsShown(), true)
+  local chat = #wow.chat
+  wow.slash("/emotebar random please")
+  eq(#wow.chat, chat + 3, "an unknown word shows the help")
+  eq(ns.db.dice, true)
+  eq(#game.performed, 0, "and runs no emote (the login started a fresh record)")
+end)
+
+test("1.3: settings of 1.2 are kept, the dice button comes on top", function(wow)
+  local saved = { version = 1, emotes = { "BOW", "WAVE" }, morePages = { { "HUG" }, {} }, page = 2, locked = true, hidden = true, point = { "TOPLEFT", "TOPLEFT", 120, -80 } }
+  local ns = boot(wow, { saved = saved })
+  eq(#ns.pages, 3)
+  eq(pageText(ns, 1), "BOW,WAVE")
+  eq(pageText(ns, 2), "HUG")
+  eq(pageText(ns, 3), "")
+  eq(ns.db.page, 2)
+  eq(ns.db.locked, true)
+  eq(EmoteBarFrame:IsShown(), false, "a hidden bar stays hidden")
+  eq(EmoteBarFrame.point[4], 120)
+  eq(EmoteBarDB.version, 1, "1.0 to 1.2 still read the file")
+  eq(EmoteBarDB.dice, true, "the new button is on")
+  eq(ns.Dice():IsShown(), true)
+  wow.slash("/emotebar random")
+  eq(emotes(), "HUG", "a random emote of page 2")
+  for _, bad in ipairs({ "no", 0, {} }) do
+    ns.eventFrame.events, ns.eventFrame.scripts = {}, {}
+    EmoteBarDB = nil
+    ns = boot(wow, { saved = { emotes = { "WAVE" }, dice = bad } })
+    eq(ns.db.dice, true, "a broken value: " .. tostring(bad))
+  end
+end)
+
+test("1.3: the random emote works in combat and a refused one is reported", function(wow)
+  local ns = boot(wow)
+  InCombatLockdown = function() return true end
+  dice(ns, { 6, 5 })
+  ns.Dice():Click()
+  wow.slash("/emotebar random")
+  eq(emotes(), "LAUGH,DANCE")
+  for _, f in ipairs(wow.frames) do
+    eq(tostring(f.template or ""):find("Secure", 1, true), nil, "no secure template")
+  end
+  ns.eventFrame.events, ns.eventFrame.scripts = {}, {}
+  EmoteBarDB = nil
+  ns = boot(wow, { refuse = true })
+  dice(ns, { 2 })
+  ns.Dice():Click()
+  eq(last(wow), "The game did not run /hello right now.")
+  eq(ns.lastRandom, nil, "a refused emote does not count as the last one")
+end)
+
+test("1.3: help lists the random command first, in both languages", function(wow)
+  local ns = boot(wow)
+  wow.slash("/emotebar help")
+  eq(wow.chat[#wow.chat - 2], PREFIX .. "/emotebar random runs a random emote from the buttons on show, never the same one twice in a row. /emotebar random off hides the dice button, /emotebar random on shows it.")
+  assert(wow.chat[#wow.chat - 1]:find("/emotebar page new", 1, true), "the page help follows")
+  assert(last(wow):find("/emotebar add <emote>", 1, true), "the help of 1.1 last")
+  ns.eventFrame.events, ns.eventFrame.scripts = {}, {}
+  EmoteBarDB = nil
+  ns = german(wow)
+  wow.slash("/eb zufall")
+  eq(wow.chat[#wow.chat - 2], PREFIX .. "/emotebar random führt ein zufälliges Emote der gezeigten Schaltflächen aus, nie zweimal hintereinander dasselbe. /emotebar random off blendet die Würfel-Schaltfläche aus, /emotebar random on blendet sie ein.")
+  wow.slash("/eb random aus")
+  eq(ns.db.dice, true, "the words on and off stay English")
+end)
+
+test("1.3: German client: the dice button and the random answers in German", function(wow)
+  local ns = german(wow, { saved = { emotes = {} } })
+  local d = ns.Dice()
+  d.scripts.OnEnter(d)
+  eq(wow.tooltip.lines[1], "Zufalls-Emote")
+  eq(wow.tooltip.lines[2], "Klicken für ein zufälliges Emote der gezeigten Schaltflächen, nie zweimal hintereinander dasselbe.")
+  eq(wow.tooltip.lines[3], "Zum Verschieben ziehen. /emotebar lock sperrt die Leiste.")
+  eq(wow.tooltip.lines[4], "/emotebar random off blendet diese Schaltfläche aus.")
+  d:Click()
+  eq(last(wow), "Die Leiste ist leer. Füge ein Emote mit /emotebar add winken hinzu.")
+  wow.slash("/emotebar random off")
+  eq(last(wow), "Die Würfel-Schaltfläche ist ausgeblendet. /emotebar random führt weiterhin ein zufälliges Emote aus.")
+  wow.slash("/emotebar random on")
+  eq(last(wow), "Die Würfel-Schaltfläche ist eingeblendet. Ein Klick darauf führt ein zufälliges Emote der gezeigten Schaltflächen aus.")
+  wow.slash("/emotebar add winken")
+  wow.slash("/emotebar page new")
+  wow.slash("/emotebar random")
+  eq(last(wow), "Seite 2 ist leer.")
+  wow.slash("/emotebar page 1")
+  wow.slash("/emotebar random")
+  eq(game.performed[1].emote, "WAVE", "the token, as with the buttons")
+  for _, line in ipairs(wow.chat) do
+    eq(line:find("|", #PREFIX + 1, true), nil, "no | in: " .. line)
+  end
+end)
+
+test("1.3: addon defines only its own globals, also with the random emote", function(wow, installed, before)
+  local ns = boot(wow)
+  wow.slash("/emotebar random")
+  ns.Dice():Click()
+  ns.Dice().scripts.OnEnter(ns.Dice())
+  wow.slash("/emotebar random off")
+  wow.slash("/emotebar random on")
+  wow.slash("/emotebar random x")
   local allowed = { EmoteBarDB = true, EmoteBarFrame = true, SLASH_EMOTEBAR1 = true, SLASH_EMOTEBAR2 = true,
     C_ChatInfo = true, MAXEMOTEINDEX = true }
   for k in pairs(_G) do

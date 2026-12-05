@@ -290,8 +290,8 @@
       "was": "Maximale Kameraentfernung, gespeicherte Positionen",
       "updates": [
         "Sichtfeld",
-        "Kamera je Situation",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Zoom-Tempo einstellbar"
       ]
     },
     {
@@ -362,8 +362,8 @@
       "was": "Leiste mit Lieblings-Emotes",
       "updates": [
         "eigene Texte",
-        "Zufalls-Emote",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Tastenbelegung für die Knöpfe"
       ]
     },
     {

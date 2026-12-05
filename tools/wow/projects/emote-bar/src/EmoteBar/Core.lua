@@ -21,6 +21,7 @@ ns.BUTTON_HEIGHT = 22
 ns.GAP = 2
 ns.PADDING = 4
 ns.PAGER_WIDTH = 34 -- since 1.2: the page button at the right end, shown with two pages or more
+ns.DICE_WIDTH = 26 -- since 1.3: the dice button for a random emote, left of the page button
 
 function ns.IsSecret(value)
   return issecretvalue ~= nil and issecretvalue(value) and true or false
@@ -162,11 +163,13 @@ function ns.Grid(count)
   return cols, rows
 end
 
--- With pager the bar is wider by the page button (1.2); without it the size is the one of 1.0.
-function ns.BarSize(count, pager)
+-- With pager the bar is wider by the page button (1.2), with dice by the dice button (1.3); without
+-- both the size is the one of 1.0. Both sit in the top row, right of the emote buttons.
+function ns.BarSize(count, pager, dice)
   local cols, rows = ns.Grid(count)
   local w = ns.PADDING * 2 + cols * ns.BUTTON_WIDTH + (cols - 1) * ns.GAP
   if pager then w = w + ns.GAP + ns.PAGER_WIDTH end
+  if dice then w = w + ns.GAP + ns.DICE_WIDTH end
   local h = ns.PADDING * 2 + rows * ns.BUTTON_HEIGHT + (rows - 1) * ns.GAP
   return w, h
 end
@@ -246,4 +249,24 @@ function ns.DeletePage(pages, n)
   if #pages <= 1 then return "last" end
   table.remove(pages, n)
   return "deleted"
+end
+
+-- 1.3: a random emote --------------------------------------------------------------------------------------
+--
+-- The random source: random(n) returns a whole number in 1..n. The game's math.random does that; the tests
+-- put their own in ns.Random, so every pick is known in advance.
+ns.Random = function(n) return math.random(n) end
+
+-- A random emote of list that is not last (the emote picked the time before), as long as the list holds
+-- another one. Returns the token and its position, or nil for an empty list. With one emote that one is
+-- picked every time. A random source that answers outside 1..n counts as 1.
+function ns.PickRandom(list, last, random)
+  if type(list) ~= "table" or #list == 0 then return nil end
+  if #list == 1 then return list[1], 1 end
+  local skip = last ~= nil and ns.Position(list, last) or nil
+  local n = #list - (skip and 1 or 0)
+  local r = type(random) == "function" and random(n) or 1
+  if type(r) ~= "number" or r ~= math.floor(r) or r < 1 or r > n then r = 1 end
+  if skip and r >= skip then r = r + 1 end
+  return list[r], r
 end
