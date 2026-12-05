@@ -13,6 +13,7 @@ local _, ns = ...
 -- Slash commands and their words stay English: players type them as they are (/lb sound off,
 -- /lb friends, /lb guild on, /lb test, and since 1.2 /lb fav add Name, /lb only on).
 -- "Favorit" / "Favoriten" as the German client names favourites (FAVORITE / FAVORITES).
+-- 1.3: "Ruhezeit" for the quiet hours; the times are written as the player typed the command (23:00).
 local L = setmetatable({}, { __index = function(_, key) return key end })
 ns.L = L
 
@@ -51,6 +52,24 @@ T.deDE = {
   ["This is the favourite bell."] = "So klingt die Glocke für Favoriten.",
   ["This is the favourite bell. The sound is off, /lb sound switches it on."] =
     "So klingt die Glocke für Favoriten. Der Sound ist aus, /lb sound schaltet ihn ein.",
+  -- 1.3: quiet hours
+  ["/lb quiet 23:00-07:00 sets daily quiet hours without sound in your computer's time, /lb quiet off removes them, /lb quiet fav on lets favourites ring then."] =
+    "/lb quiet 23:00-07:00 legt eine tägliche Ruhezeit ohne Sound fest (Uhrzeit deines Computers), /lb quiet off entfernt sie, mit /lb quiet fav on klingeln Favoriten trotzdem.",
+  ["Quiet hours: %s to %s."] = "Ruhezeit: %s bis %s.",
+  ["Quiet hours: %s to %s, active now."] = "Ruhezeit: %s bis %s, gerade aktiv.",
+  ["Write quiet hours as start-end in your computer's time, for example /lb quiet 23:00-07:00 or /lb quiet 22-6. /lb quiet off removes them."] =
+    "Gib die Ruhezeit als Beginn-Ende in der Uhrzeit deines Computers an, zum Beispiel /lb quiet 23:00-07:00 oder /lb quiet 22-6. /lb quiet off entfernt sie.",
+  ["Favourites ring during quiet hours: %s."] = "Favoriten klingeln in der Ruhezeit: %s.",
+  ["No quiet hours set. /lb quiet 23:00-07:00 sets them."] = "Keine Ruhezeit festgelegt. /lb quiet 23:00-07:00 legt eine fest.",
+  ["Quiet hours removed. The bell rings at any time again."] = "Ruhezeit entfernt. Die Glocke klingelt wieder zu jeder Zeit.",
+  ["Quiet hours set: %s to %s. The bell stays silent then, the chat line still appears."] =
+    "Ruhezeit festgelegt: %s bis %s. Dann bleibt die Glocke stumm, die Zeile im Chat erscheint trotzdem.",
+  ["Start and end are the same (%s). Quiet hours need two different times."] =
+    "Beginn und Ende sind gleich (%s). Eine Ruhezeit braucht zwei verschiedene Uhrzeiten.",
+  ["Quiet hours run now (%s to %s), but favourites still ring."] =
+    "Gerade läuft die Ruhezeit (%s bis %s), aber Favoriten klingeln trotzdem.",
+  ["Quiet hours run now (%s to %s): people coming online show in chat without this sound."] =
+    "Gerade läuft die Ruhezeit (%s bis %s): Wer online kommt, erscheint ohne diesen Sound im Chat.",
 }
 
 local own = GetLocale and T[GetLocale()]
