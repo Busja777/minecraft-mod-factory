@@ -4,6 +4,9 @@ local L = ns.L
 -- Reads and writes the camera CVar, waits for the end of combat, saves and loads camera positions.
 
 ns.pending = nil   -- CVar value waiting for the end of combat
+ns.pendingSay = false -- tell the player when the waiting value is written (not for quiet mount switches)
+ns.mounted = false -- 1.3: the player is on a mount (last seen)
+ns.mountActive = false -- 1.3: the mount factor is in use (mounted with a mount factor set)
 local writing = false
 local watching = false -- changes from the game's settings are noticed only after the login has settled
 
@@ -42,12 +45,15 @@ function ns.InCombat()
 end
 
 -- Puts a value into the CVar now, or after combat. Returns "done", "queued" or "failed".
-function ns.Write(value)
+-- quiet: no "combat is over" message for this value (mount switches, login).
+function ns.Write(value, quiet)
   if ns.InCombat() then
     ns.pending = value
+    ns.pendingSay = ns.pendingSay or not quiet
     return "queued"
   end
   ns.pending = nil
+  ns.pendingSay = false
   if ns.Same(ns.ReadCVar(), value) then return "done" end
   if writeCVar(value) then return "done" end
   return "failed"
@@ -63,17 +69,45 @@ local function report(result, doneText)
   end
 end
 
-function ns.Enable(factor)
+-- Camera Plus holds the CVar (the normal setting is on, or the mount factor is in use).
+function ns.Holding()
+  return ns.Target(ns.db, ns.mountActive) ~= nil
+end
+
+-- Brings the CVar to what the settings want now. wasHolding: Camera Plus held the CVar before the change.
+-- Taking it over remembers the player's own value; letting go puts that value back.
+-- Returns the result of ns.Write (nil when nothing had to change) and the restored value, if any.
+local function settle(wasHolding, quiet)
   local db = ns.db
-  if not db.on then
+  local target = ns.Target(db, ns.mountActive)
+  if target == nil then
+    if not wasHolding then return nil end
+    local value = ns.RestoreValue(db.previous, gameDefault())
+    db.previous = nil
+    return ns.Write(value, quiet), value
+  end
+  if not wasHolding then
     -- A restore still waiting for the end of combat is the real value from before.
     local before = ns.pending or ns.ReadCVar()
     db.previous = ns.ToNumber(before) and before or nil
   end
+  return ns.Write(ns.FormatFactor(target), quiet)
+end
+
+local function mountNote()
+  if ns.mountActive then
+    ns.Print(string.format(L["You are mounted: the camera stays at factor %s until you dismount."], ns.FormatFactor(ns.db.mount)))
+  end
+end
+
+function ns.Enable(factor)
+  local db = ns.db
+  local was = ns.Holding()
   db.on = true
   db.factor = factor
-  local result = ns.Write(ns.FormatFactor(factor))
+  local result = settle(was)
   report(result, string.format(L["Maximum camera distance is on (factor %s). Scroll out to use it."], ns.FormatFactor(factor)))
+  mountNote()
 end
 
 function ns.Disable()
@@ -82,11 +116,53 @@ function ns.Disable()
     ns.Print(L["Maximum camera distance is already off."])
     return
   end
-  local value = ns.RestoreValue(db.previous, gameDefault())
   db.on = false
-  db.previous = nil
-  local result = ns.Write(value)
-  report(result, string.format(L["Maximum camera distance is off. The game's value %s is back."], ns.FormatFactor(ns.ToNumber(value))))
+  local result, value = settle(true)
+  if value then
+    report(result, string.format(L["Maximum camera distance is off. The game's value %s is back."], ns.FormatFactor(ns.ToNumber(value))))
+  else
+    report(result, L["Maximum camera distance is off."])
+    mountNote()
+  end
+end
+
+-- 1.3: the factor while mounted (a number), or "off".
+function ns.SetMount(factor)
+  local db = ns.db
+  if factor == "off" then
+    if not db.mount then
+      ns.Print(L["The camera on mounts is already off."])
+      return
+    end
+    local was = ns.Holding()
+    db.mount = nil
+    ns.mountActive = false
+    report(settle(was), L["The camera on mounts is off. On a mount the camera follows your normal setting again."])
+    return
+  end
+  local was = ns.Holding()
+  db.mount = factor
+  ns.mountActive = ns.mounted
+  report(settle(was), string.format(L["On a mount the camera zooms out up to factor %s, on foot your normal setting applies."], ns.FormatFactor(factor)))
+end
+
+-- 1.3: the player got on or off a mount (or the login settled): switch between the two factors. Quiet.
+local function mountedNow()
+  if not IsMounted then return false end
+  local mounted = IsMounted()
+  if ns.IsSecret(mounted) then return ns.mounted end
+  return mounted and true or false
+end
+
+function ns.SyncMount()
+  local db = ns.db
+  if not db then return end
+  local mounted = mountedNow()
+  if mounted == ns.mounted then return end
+  local was = ns.Holding()
+  ns.mounted = mounted
+  ns.mountActive = mounted and db.mount ~= nil
+  settle(was, true)
 end
 
 -- One key for both (1.2): switches on with the factor chosen last (2.6 unless /cplus far 2.2 picked
@@ -100,20 +176,26 @@ function ns.Toggle()
   end
 end
 
--- Keeps the CVar at the saved factor (login, after loading screens). Quiet.
+-- Keeps the CVar at the saved factor (after loading screens). Quiet.
 local function reapply()
   local db = ns.db
-  if db and db.on then ns.Write(ns.FormatFactor(db.factor)) end
+  if not db then return end
+  ns.SyncMount()
+  local target = ns.Target(db, ns.mountActive)
+  if target then ns.Write(ns.FormatFactor(target), true) end
 end
 
 -- The player moved the game's own camera distance slider while Camera Plus was on: leave their choice alone.
 local function onCVarUpdate(name)
   if not watching or writing or name ~= ns.CVAR then return end
   local db = ns.db
-  if not db or not db.on or ns.pending then return end
+  if not db or ns.pending then return end
+  local target = ns.Target(db, ns.mountActive)
+  if not target then return end
   local current = ns.ReadCVar()
-  if not current or ns.Same(current, ns.FormatFactor(db.factor)) then return end
+  if not current or ns.Same(current, ns.FormatFactor(target)) then return end
   db.on = false
+  ns.mountActive = false -- the mount factor waits for the next time the player mounts
   db.previous = nil
   ns.Print(L["The camera distance was changed in the game's settings. Camera Plus is off and keeps that value."])
 end
@@ -121,9 +203,10 @@ end
 local function onCombatEnd()
   local value = ns.pending
   if not value then return end
-  local result = ns.Write(value)
+  local say = ns.pendingSay
+  local result = ns.Write(value, true)
   if result == "done" then
-    ns.Print(L["Combat is over, the camera change is done."])
+    if say then ns.Print(L["Combat is over, the camera change is done."]) end
   elseif result == "failed" then
     ns.Print(L["The game did not accept the change. Try again in a moment."])
   end
@@ -182,9 +265,15 @@ function ns.ForgetSlot(text)
 end
 
 local function onLogin()
-  ns.db = ns.CleanSettings(CameraPlusDB)
-  CameraPlusDB = ns.db
-  reapply()
+  local db = ns.CleanSettings(CameraPlusDB)
+  ns.db = db
+  CameraPlusDB = db
+  -- A remembered old value without "on" means the mount factor was in use at logout (the game keeps the
+  -- CVar across sessions): Camera Plus still holds the CVar and puts that value back once on foot.
+  local was = db.on or db.previous ~= nil
+  ns.mounted = mountedNow()
+  ns.mountActive = ns.mounted and db.mount ~= nil
+  settle(was, true)
 end
 
 local frame = CreateFrame("Frame")
@@ -201,9 +290,12 @@ frame:SetScript("OnEvent", function(_, event, ...)
     onCombatEnd()
   elseif event == "CVAR_UPDATE" then
     onCVarUpdate(...)
+  elseif event == "PLAYER_MOUNT_DISPLAY_CHANGED" then
+    ns.SyncMount()
   end
 end)
 
-for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "CVAR_UPDATE" }) do
+for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "CVAR_UPDATE",
+  "PLAYER_MOUNT_DISPLAY_CHANGED" }) do
   pcall(frame.RegisterEvent, frame, event)
 end

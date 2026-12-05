@@ -22,6 +22,7 @@ local function client(g)
   InCombatLockdown = function() return game.combat end
   SaveView = function(view) table.insert(game.saved, view) end
   SetView = function(view) table.insert(game.loaded, view) end
+  IsMounted = function() return game.mounted end -- 1.3
 end
 
 local function boot(wow, g, saved)
@@ -46,9 +47,12 @@ test("addon defines only its own globals", function(wow, installed, before)
   boot(wow)
   wow.slash("/cplus far")
   wow.slash("/cplus save 1")
+  wow.slash("/cplus mount 2.4")
+  game.mounted = true
+  wow.fire("PLAYER_MOUNT_DISPLAY_CHANGED")
   wow.slash("/cplus")
   local allowed = { CameraPlusDB = true, SLASH_CAMERAPLUS1 = true, SLASH_CAMERAPLUS2 = true,
-    C_CVar = true, InCombatLockdown = true, SaveView = true, SetView = true, -- these four come from the test
+    C_CVar = true, InCombatLockdown = true, SaveView = true, SetView = true, IsMounted = true, -- these come from the test
     BINDING_HEADER_CAMERAPLUS = true, BINDING_NAME_CAMERAPLUS_TOGGLE = true, -- 1.2: names for Bindings.xml
     BINDING_NAME_CAMERAPLUS_LOAD1 = true, BINDING_NAME_CAMERAPLUS_LOAD2 = true, BINDING_NAME_CAMERAPLUS_LOAD3 = true,
     BINDING_NAME_CAMERAPLUS_SAVE1 = true, BINDING_NAME_CAMERAPLUS_SAVE2 = true, BINDING_NAME_CAMERAPLUS_SAVE3 = true }
@@ -348,7 +352,7 @@ test("German client: switching on and off, the status and the help in German", f
   wow.slash("/cplus")
   eq(wow.chat[1], GP .. "Max. Kameraentfernung: aus, der Wert des Spiels ist 1.5.")
   eq(wow.chat[2], GP .. "Gespeicherte Kamerapositionen: noch keine.")
-  eq(wow.chat[3], GP .. "/cplus far zoomt bis zur Grenze des Spiels heraus (oder /cplus far 2.2), /cplus off stellt deine alte Entfernung wieder her, /cplus save 1 speichert die Kamera auf Platz 1 bis 3, /cplus 1 holt sie zurück, /cplus forget 1 leert einen Platz.")
+  eq(wow.chat[3], GP .. "/cplus far zoomt bis zur Grenze des Spiels heraus (oder /cplus far 2.2), /cplus off stellt deine alte Entfernung wieder her, /cplus mount 2.6 legt die Entfernung auf Reittieren fest (/cplus mount off beendet das), /cplus save 1 speichert die Kamera auf Platz 1 bis 3, /cplus 1 holt sie zurück, /cplus forget 1 leert einen Platz.")
   wow.slash("/cplus far")
   eq(lastChat(wow), GP .. "Die maximale Kameraentfernung ist an (Faktor 2.6). Scrolle heraus, um sie zu nutzen.")
   wow.slash("/cplus far 2,2")
@@ -426,7 +430,7 @@ test("German texts keep every placeholder of the English text, in order", functi
     eq(select(2, key:gsub("/cplus", "")), select(2, text:gsub("/cplus", "")), "the commands stay: " .. key)
     eq(text:find("|", 1, true), nil, "no | in a German text: " .. key)
   end
-  eq(n, 27, "every text on screen has its German one")
+  eq(n, 35, "every text on screen has its German one (27 up to 1.2, 8 more in 1.3)")
 end)
 
 test("an English client keeps the English texts", function(wow)
@@ -627,4 +631,247 @@ test("English client: key binding names in English for every slot", function(wow
     eq(_G["BINDING_NAME_CAMERAPLUS_SAVE" .. slot], "Save camera position " .. slot)
   end
   eq(_G.BINDING_NAME_CAMERAPLUS_LOAD4, nil, "no key for a slot that does not exist")
+end)
+
+-- 1.3: the camera on mounts ----------------------------------------------------------------------------
+
+local function mountUp(wow) game.mounted = true; wow.fire("PLAYER_MOUNT_DISPLAY_CHANGED") end
+local function dismount(wow) game.mounted = false; wow.fire("PLAYER_MOUNT_DISPLAY_CHANGED") end
+
+test("mount factor: parsing, the factor in use, repaired settings", function(wow)
+  local ns = boot(wow)
+  eq(ns.ParseMount("off"), "off")
+  eq(ns.ParseMount("OFF"), "off")
+  eq(ns.ParseMount(""), 2.6)
+  eq(ns.ParseMount("2,2"), 2.2)
+  eq(ns.ParseMount("9"), 2.6)
+  eq(ns.ParseMount("fast"), nil)
+  eq(ns.Target({ on = false }, false), nil)
+  eq(ns.Target({ on = false, mount = 2.6 }, false), nil, "on foot the mount factor does nothing")
+  eq(ns.Target({ on = false, mount = 2.6 }, true), 2.6)
+  eq(ns.Target({ on = true, factor = 2, mount = 2.6 }, true), 2.6, "the mount factor wins on a mount")
+  eq(ns.Target({ on = true, factor = 2, mount = 2.6 }, false), 2)
+  eq(ns.Target({ on = true, factor = 2 }, true), 2, "without a mount factor the normal setting stays")
+  eq(ns.CleanSettings({ mount = 7 }).mount, 2.6)
+  eq(ns.CleanSettings({ mount = "1,5x" }).mount, nil)
+  eq(ns.CleanSettings({ mount = { secret = true } }).mount, nil)
+  eq(ns.CleanSettings({ mount = "2.3" }).mount, 2.3)
+end)
+
+test("/cplus mount 2.6: zooms out on a mount, back to the own value on foot, quietly", function(wow)
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.5" } })
+  wow.slash("/cplus mount 2.6")
+  eq(lastChat(wow), GP .. "On a mount the camera zooms out up to factor 2.6, on foot your normal setting applies.")
+  eq(CameraPlusDB.mount, 2.6)
+  eq(#game.sets, 0, "on foot nothing changes yet")
+  local chat = #wow.chat
+  mountUp(wow)
+  eq(cvar(), 2.6)
+  eq(CameraPlusDB.previous, "1.5")
+  eq(CameraPlusDB.on, false, "the normal setting stays off")
+  dismount(wow)
+  eq(cvar(), 1.5)
+  eq(CameraPlusDB.previous, nil)
+  wow.fire("PLAYER_MOUNT_DISPLAY_CHANGED")
+  eq(#game.sets, 2, "the same state twice writes once")
+  eq(#wow.chat, chat, "getting on and off a mount is quiet")
+end)
+
+test("mount factor and the normal setting together: each in its place", function(wow)
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.5" } })
+  wow.slash("/cplus far 2")
+  wow.slash("/cplus mount")
+  mountUp(wow)
+  eq(cvar(), 2.6)
+  dismount(wow)
+  eq(cvar(), 2)
+  eq(CameraPlusDB.previous, "1.5", "the value from before Camera Plus is kept")
+  wow.slash("/cplus off")
+  eq(cvar(), 1.5)
+  eq(lastChat(wow), GP .. "Maximum camera distance is off. The game's value 1.5 is back.")
+end)
+
+test("/cplus mount while mounted applies at once; /cplus mount off ends it", function(wow)
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.7" }, mounted = true })
+  wow.slash("/cplus mount 2.4")
+  eq(cvar(), 2.4)
+  wow.chat = {}
+  wow.slash("/cplus")
+  eq(wow.chat[2], GP .. "On a mount: factor 2.4 (in use now).")
+  wow.slash("/cplus mount off")
+  eq(cvar(), 1.7)
+  eq(CameraPlusDB.mount, nil)
+  eq(CameraPlusDB.previous, nil)
+  eq(lastChat(wow), GP .. "The camera on mounts is off. On a mount the camera follows your normal setting again.")
+  wow.slash("/cplus mount off")
+  eq(lastChat(wow), GP .. "The camera on mounts is already off.")
+  wow.slash("/cplus mount high")
+  eq(lastChat(wow), GP .. "Use a number from 1 to 2.6 or off, for example /cplus mount 2.6 or /cplus mount off.")
+  eq(#game.sets, 2)
+end)
+
+test("toggle key on a mount: the mount factor stays, the choice applies on foot", function(wow)
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.5" } }, { mount = 2.6 })
+  mountUp(wow)
+  press("CAMERAPLUS_TOGGLE")
+  eq(cvar(), 2.6)
+  eq(CameraPlusDB.on, true)
+  eq(wow.chat[#wow.chat - 1], GP .. "Maximum camera distance is on (factor 2.6). Scroll out to use it.")
+  eq(lastChat(wow), GP .. "You are mounted: the camera stays at factor 2.6 until you dismount.")
+  eq(CameraPlusDB.previous, "1.5", "not the mount factor")
+  wow.slash("/cplus far 2.1")
+  dismount(wow)
+  eq(cvar(), 2.1)
+  mountUp(wow)
+  press("CAMERAPLUS_TOGGLE")
+  eq(CameraPlusDB.on, false)
+  eq(wow.chat[#wow.chat - 1], GP .. "Maximum camera distance is off.")
+  eq(cvar(), 2.6)
+  dismount(wow)
+  eq(cvar(), 1.5, "the old distance once on foot")
+end)
+
+test("mount changes in combat wait for the end of the fight, quietly", function(wow)
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.5" } }, { mount = 2.5 })
+  mountUp(wow)
+  eq(cvar(), 2.5)
+  local chat = #wow.chat
+  game.combat = true
+  dismount(wow) -- knocked off the mount in a fight
+  eq(cvar(), 2.5, "nothing written in combat")
+  eq(ns.pending, "1.5")
+  game.combat = false
+  wow.fire("PLAYER_REGEN_ENABLED")
+  eq(cvar(), 1.5)
+  eq(#wow.chat, chat, "no messages for a mount switch")
+  -- a command in combat still answers, and the end of the fight says so
+  mountUp(wow)
+  game.combat = true
+  wow.slash("/cplus mount 2")
+  eq(lastChat(wow), GP .. "You are in combat. The camera changes when combat ends.")
+  dismount(wow)
+  eq(CameraPlusDB.previous, nil)
+  game.combat = false
+  wow.fire("PLAYER_REGEN_ENABLED")
+  eq(cvar(), 1.5)
+  eq(lastChat(wow), GP .. "Combat is over, the camera change is done.")
+end)
+
+test("a change from outside while on a mount is kept; the next mount uses the factor again", function(wow)
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.5" } }, { mount = 2.6 })
+  mountUp(wow)
+  game.cvars.cameraDistanceMaxZoomFactor = "1.800000"
+  wow.fire("CVAR_UPDATE", "cameraDistanceMaxZoomFactor", "1.800000")
+  eq(said(wow, "changed in the game's settings"), true)
+  eq(CameraPlusDB.mount, 2.6, "the mount factor is kept for next time")
+  local sets = #game.sets
+  dismount(wow)
+  eq(cvar(), 1.8, "the value from outside stays")
+  eq(#game.sets, sets)
+  mountUp(wow)
+  eq(cvar(), 2.6)
+  dismount(wow)
+  eq(cvar(), 1.8)
+end)
+
+test("reload or logout on a mount: the own value comes back on foot", function(wow)
+  -- the game keeps the CVar at the mount factor across the reload; the old value is in the saved settings
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "2.600000" }, mounted = true },
+    { version = 1, on = false, factor = 2.6, previous = "1.5", mount = 2.6, views = {} })
+  eq(cvar(), 2.6)
+  eq(CameraPlusDB.previous, "1.5", "not overwritten by the mount factor")
+  eq(#wow.chat, 0, "login is quiet")
+  dismount(wow)
+  eq(cvar(), 1.5)
+end)
+
+test("login on foot after logging out on a mount puts the own value back", function(wow)
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "2.600000" } },
+    { on = false, factor = 2.6, previous = "1.5", mount = 2.6 })
+  eq(cvar(), 1.5)
+  eq(CameraPlusDB.previous, nil)
+  mountUp(wow)
+  eq(cvar(), 2.6)
+end)
+
+test("saved settings from 1.2 keep working and take a mount factor", function(wow)
+  local old = { version = 1, on = true, factor = 2.3, previous = "1.7",
+    views = { ["Yubi-Silvermoon"] = { [1] = true } } }
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.9" } }, old)
+  eq(CameraPlusDB, old, "the same table")
+  eq(CameraPlusDB.mount, nil, "the mount factor starts off")
+  eq(cvar(), 2.3)
+  mountUp(wow)
+  eq(cvar(), 2.3, "on a mount the normal setting as in 1.2")
+  wow.slash("/cplus mount 2.6")
+  eq(cvar(), 2.6)
+  dismount(wow)
+  eq(cvar(), 2.3)
+  press("CAMERAPLUS_TOGGLE")
+  eq(cvar(), 1.7, "the old distance from 1.2 comes back")
+  press("CAMERAPLUS_LOAD1")
+  eq(game.loaded[1], 2)
+  eq(CameraPlusDB.version, 1)
+end)
+
+test("a client without IsMounted keeps the mount factor and never fails", function(wow)
+  local ns = boot(wow)
+  IsMounted = nil
+  wow.slash("/cplus mount 2.6")
+  wow.fire("PLAYER_MOUNT_DISPLAY_CHANGED")
+  wow.fire("PLAYER_ENTERING_WORLD", false, false)
+  eq(cvar(), 1.9)
+  eq(CameraPlusDB.mount, 2.6)
+end)
+
+test("a secret mount state is not used", function(wow)
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.5" } }, { mount = 2.6 })
+  game.mounted = { secret = true }
+  wow.fire("PLAYER_MOUNT_DISPLAY_CHANGED")
+  eq(cvar(), 1.5)
+  eq(ns.mounted, false)
+end)
+
+test("loading screen on a mount keeps the mount factor; the help names /cplus mount", function(wow)
+  local ns = boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.5" } }, { mount = 2.2 })
+  mountUp(wow)
+  game.cvars.cameraDistanceMaxZoomFactor = "1.9" -- the game may load its own value late
+  wow.fire("PLAYER_ENTERING_WORLD", false, false)
+  eq(cvar(), 2.2)
+  wow.chat = {}
+  wow.slash("/cplus")
+  eq(wow.chat[2], GP .. "On a mount: factor 2.2 (in use now).")
+  eq(lastChat(wow):find("/cplus mount 2.6 sets the distance on mounts (/cplus mount off ends it)", 1, true) ~= nil, true)
+  dismount(wow)
+  wow.chat = {}
+  wow.slash("/cplus")
+  eq(wow.chat[2], GP .. "On a mount: factor 2.2.")
+end)
+
+test("German client: the camera on mounts in German", function(wow)
+  wow.locale = "deDE"
+  boot(wow, { cvars = { cameraDistanceMaxZoomFactor = "1.5" } })
+  wow.slash("/cplus mount 2,4")
+  eq(lastChat(wow), GP .. "Auf einem Reittier zoomt die Kamera bis Faktor 2.4 heraus, zu Fuß gilt deine normale Einstellung.")
+  mountUp(wow)
+  eq(cvar(), 2.4)
+  wow.chat = {}
+  wow.slash("/cplus")
+  eq(wow.chat[2], GP .. "Auf Reittieren: Faktor 2.4 (gerade aktiv).")
+  press("CAMERAPLUS_TOGGLE")
+  eq(lastChat(wow), GP .. "Du bist aufgesessen: Die Kamera bleibt bei Faktor 2.4, bis du absitzt.")
+  press("CAMERAPLUS_TOGGLE")
+  eq(wow.chat[#wow.chat - 1], GP .. "Die maximale Kameraentfernung ist aus.")
+  wow.slash("/cplus mount weit")
+  eq(lastChat(wow), GP .. "Nutze eine Zahl von 1 bis 2.6 oder off, zum Beispiel /cplus mount 2.6 oder /cplus mount off.")
+  wow.slash("/cplus mount off")
+  eq(lastChat(wow), GP .. "Die Kamera auf Reittieren ist aus. Auf einem Reittier gilt wieder deine normale Einstellung.")
+  eq(cvar(), 1.5)
+  wow.slash("/cplus mount off")
+  eq(lastChat(wow), GP .. "Die Kamera auf Reittieren ist schon aus.")
+  wow.slash("/cplus mount 2")
+  dismount(wow)
+  wow.chat = {}
+  wow.slash("/cplus")
+  eq(wow.chat[2], GP .. "Auf Reittieren: Faktor 2.")
 end)
