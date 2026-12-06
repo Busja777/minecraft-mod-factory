@@ -107,14 +107,17 @@
           "story": "Cheesecake, the Quiet Baker, crowned with red berry glaze, stands creamy white upon a firm golden crust."
         }
       ],
-      "mcpack": "ComfortFood_Pack.mcpack",
-      "status": "due",
+      "mcpack": "FastFood_Pack_V1_2_Complete.mcpack",
+      "status": "published",
       "note": "The ovens open: Pelmeni, Pizza, Doughnut and Cheesecake rise from dough and glaze.",
       "media": [
         "media/v1.2-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null
+      "fileId": 10093354,
+      "publishedAt": "2026-12-06T18:58:35.123Z",
+      "sourceMcpack": "ComfortFood_Pack.mcpack",
+      "changelog": "## V1.2\n\n4 new skins join the pack: Pelmeni, Pizza, Doughnut and Cheesecake.\n\nThe ovens open: Pelmeni, Pizza, Doughnut and Cheesecake rise from dough and glaze.\n\nNew skins:\n- **Pelmeni** — Pelmeni, the Dumpling Monk, cloaked in soft cream dough and fresh green herbs, glides silently on white sour-cream legs.\n- **Pizza** — Pizza, the Molten Slice, bubbles with red sauce, white mozzarella and basil above a golden, crunchy crust body.\n- **Doughnut** — Doughnut, the Sprinkled Trickster, wears pink glaze scattered with rainbow sprinkles over a ring of golden fried dough.\n- **Cheesecake** — Cheesecake, the Quiet Baker, crowned with red berry glaze, stands creamy white upon a firm golden crust.\n\nThis download contains all 10 skins of the pack, so new players get everything in one file.\n\n![V1.2 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/be-your-fastfood/media/v1.2-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "U3",
@@ -192,5 +195,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo, a single blocky Minecraft-style figure shaped like a cheeseburger: golden sesame-bun head with light highlights, torso layered with a dark brown patty, bright green lettuce and red tomato, golden bun-coloured arms and legs, warm golden rim light and faint steam rising, standing in a dramatic pose against a dark navy night-kitchen background, cinematic lighting, no text.",
-  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style figures side by side in a dark neon-lit street-food alley at night with steam and grill smoke: left, a döner figure with a tan bread head striped green, red and purple, layered bread torso and pale silver-white foil legs; centre, a fries figure with a bright red carton body and legs, a crown of yellow fries on its head, yellow eyes and a yellow waist band; right, a cheeseburger figure with a golden bun head, brown patty, green lettuce and red tomato layers across the chest and golden bun legs. Warm orange and gold glow, big stylised bold letters reading \"BE YOUR FASTFOOD\" across the top."
+  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style figures side by side in a dark neon-lit street-food alley at night with steam and grill smoke: left, a döner figure with a tan bread head striped green, red and purple, layered bread torso and pale silver-white foil legs; centre, a fries figure with a bright red carton body and legs, a crown of yellow fries on its head, yellow eyes and a yellow waist band; right, a cheeseburger figure with a golden bun head, brown patty, green lettuce and red tomato layers across the chest and golden bun legs. Warm orange and gold glow, big stylised bold letters reading \"BE YOUR FASTFOOD\" across the top.",
+  "collection": "media/collection.png"
 }

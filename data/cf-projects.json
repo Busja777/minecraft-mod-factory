@@ -88,11 +88,17 @@
     "cfName": "BE YOUR FASTFOOD",
     "projectId": 1500364,
     "status": "published",
-    "version": "1.1",
-    "lastPublishedAt": "2026-04-22T20:18:17.877Z",
-    "nextUpdateDue": "2026-05-15T13:51:04.288Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.2",
+    "lastPublishedAt": "2026-12-06T18:58:35.124Z",
+    "nextUpdateDue": "2026-12-31T19:51:12.008Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10093354,
+        "version": "1.2",
+        "uploadedAt": "2026-12-06T18:58:35.124Z"
+      }
+    ],
     "game": "bedrock"
   },
   {
