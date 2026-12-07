@@ -434,11 +434,17 @@
     "cfName": "Cyber Runners",
     "projectId": 1522453,
     "status": "published",
-    "version": "1.0",
-    "lastPublishedAt": "2026-04-23T08:13:24.643Z",
-    "nextUpdateDue": "2026-05-17T22:38:24.201Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.1",
+    "lastPublishedAt": "2026-12-07T18:54:52.577Z",
+    "nextUpdateDue": "2027-01-01T05:02:44.943Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10119453,
+        "version": "1.1",
+        "uploadedAt": "2026-12-07T18:54:52.577Z"
+      }
+    ],
     "game": "bedrock"
   },
   {

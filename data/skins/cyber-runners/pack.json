@@ -110,15 +110,17 @@
           "story": "He grinds the old tram rails between the towers on mint-lit skates, goggles pushed up so the wind can never hide the city from him."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Cyber_Runners_V1_1_Complete.mcpack",
+      "status": "published",
       "note": "The runners take the city from above: a punk with a burning crest, a courier who has never lost a parcel and a skater who grinds the old rails between the towers.",
       "media": [
         "media/v1.1-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10119453,
+      "publishedAt": "2026-12-07T18:54:52.577Z",
+      "forged": true,
+      "changelog": "## V1.1 — Rooftop Relay\n\n3 new skins join the pack: Crest Dash, Parcel Bolt and Rail Grinder.\n\nThe runners take the city from above: a punk with a burning crest, a courier who has never lost a parcel and a skater who grinds the old rails between the towers.\n\nNew skins:\n- **Crest Dash** — His hot-pink crest is the last thing the rooftop drones see before he drops three floors and vanishes into the lime-lit alleys.\n- **Parcel Bolt** — She has carried a thousand amber parcels across the rooftops and never lost a single one, not even with the red alarms on her heels.\n- **Rail Grinder** — He grinds the old tram rails between the towers on mint-lit skates, goggles pushed up so the wind can never hide the city from him.\n\nThis download contains all 13 skins of the pack, so new players get everything in one file.\n\n![V1.1 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/cyber-runners/media/v1.1-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -205,5 +207,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo: a single blocky Minecraft-style cyber courier in matte black armour, boxy helmet framed in hot magenta with a wide glowing cyan stripe visor, cyan checkered side panel on the helmet, cyan and magenta light strips on chest, arms and boots, dramatic neon glow and rim light, dark navy background with faint digital haze, NO text.",
-  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style cyber runners side by side in matte black armour with boxy helmets and stripe visors. Left: magenta frame with a glowing cyan visor and cyan lights. Centre: electric yellow frame with a glowing purple visor and purple lights. Right: red frame with a glowing white-grey visor and silver lights. Checkered neon panels on their arms. Rainy cyberpunk city rooftops at night with neon signs and data streams behind them. Big stylised glowing neon title letters reading \"Cyber Runners\"."
+  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style cyber runners side by side in matte black armour with boxy helmets and stripe visors. Left: magenta frame with a glowing cyan visor and cyan lights. Centre: electric yellow frame with a glowing purple visor and purple lights. Right: red frame with a glowing white-grey visor and silver lights. Checkered neon panels on their arms. Rainy cyberpunk city rooftops at night with neon signs and data streams behind them. Big stylised glowing neon title letters reading \"Cyber Runners\".",
+  "collection": "media/collection.png"
 }
