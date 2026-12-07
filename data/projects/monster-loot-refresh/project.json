@@ -14,6 +14,12 @@
         "1.6.14",
         "1.6.15"
       ]
+    },
+    {
+      "version": "1.1",
+      "file": "MonsterLootRefresh-1.1.zip",
+      "changelog": "## Monster Loot Refresh 1.1\n\nChoose how often the extras drop.\n\n- New config option `ExtraDrops`: Fewer halves every extra chance, More doubles it. Normal (the default) keeps the chances of 1.0.\n- At More, a rock crab drops stone 60 % of the time instead of 30 %, a lava crab a magma geode 6 % instead of 3 %. At Fewer, a green slime drops copper ore 5 % instead of 10 %.\n- Change it in `config.json` or in Generic Mod Config Menu, if you have it installed.\n- Vanilla drops keep their chances at every setting.",
+      "status": "due"
     }
   ]
 }

@@ -1,8 +1,15 @@
 // Monster Loot Refresh: eleven common monsters of the regular Mines (floors 1 to 119) sometimes drop
 // one or two extra items that fit the monster and its floor: a little of the floor's own ore, its
 // geode, clay from the diggers, a cave carrot from the grubs, coal from the dust sprites. Every
-// vanilla drop stays exactly as it is; the pack only adds. Skull Cavern monsters, rare drops and a
-// config option are planned for later updates.
+// vanilla drop stays exactly as it is; the pack only adds. Skull Cavern monsters and rare drops are
+// planned for later updates.
+//
+// 1.1: a config option "ExtraDrops" (Fewer / Normal / More) scales every extra chance by 0.5, 1 or 2.
+// Normal (the default) is exactly 1.0. The option is a ConfigSchema field with AllowValues/Default
+// (Content Patcher author-guide/config.md, "Define your config") and selects one patch per monster
+// through "When" (author-guide.md#conditions), so exactly one Append runs per monster. Config menu
+// texts: i18n keys config.ExtraDrops.name / .description / .values.<value> in i18n/default.json
+// (config.md, "Translations"); the ConfigSchema Description is the English description text.
 //
 // How it works (Stardew Valley 1.6, documented on the wiki, not run in the game):
 // - Data/Monsters is a dictionary "<monster ID>": "<slash-delimited string>" in 1.6. Field 6 is
@@ -177,6 +184,40 @@ export const CODE_DROPS = {
 
 export const BALANCE = { maxPrice: 150, maxChance: 0.3, maxGoldPerKill: 6 };
 
+// 1.1: config levels → factor on every extra chance. BALANCE holds for Normal; Fewer and More scale
+// its limits by the same factor (More: at most 60 % and 12g per kill), so More stays an opt-in.
+export const LEVELS = { Fewer: 0.5, Normal: 1, More: 2 };
+export const DEFAULT_LEVEL = 'Normal';
+export const CONFIG = {
+  ExtraDrops: {
+    AllowValues: Object.keys(LEVELS).join(', '),
+    Default: DEFAULT_LEVEL,
+    Description: 'How often monsters drop the extra items of this pack. Fewer halves every extra chance, More doubles it. Vanilla drops never change.'
+  }
+};
+export const CONFIG_TEXT = {
+  ExtraDrops: {
+    name: 'Extra drops',
+    values: { Fewer: 'Fewer (half the chance)', Normal: 'Normal', More: 'More (double the chance)' }
+  }
+};
+
+// texts: field → { name, values }; the description is the ConfigSchema Description.
+export function configKeys(schema, texts) {
+  if (Object.keys(texts).sort().join() !== Object.keys(schema).sort().join()) throw new Error('config texts must cover exactly the ConfigSchema fields');
+  const keys = {};
+  for (const [field, def] of Object.entries(schema)) {
+    const t = texts[field];
+    const values = def.AllowValues.split(',').map(v => v.trim());
+    if (!values.includes(def.Default)) throw new Error(`config ${field}: default ${def.Default} is not allowed`);
+    if (Object.keys(t.values).sort().join() !== [...values].sort().join()) throw new Error(`config ${field}: labels must cover exactly ${values.join(', ')}`);
+    keys[`config.${field}.name`] = t.name;
+    keys[`config.${field}.description`] = def.Description;
+    for (const v of values) keys[`config.${field}.values.${v}`] = t.values[v];
+  }
+  return keys;
+}
+
 // ".1" like the vanilla strings
 export const chanceText = c => {
   if (!(c > 0 && c < 1)) throw new Error(`chance ${c} out of range`);
@@ -204,6 +245,7 @@ export default async function ({ items }) {
     return ids[name][0];
   };
 
+  if (LEVELS[DEFAULT_LEVEL] !== 1) throw new Error('the default level must be the 1.0 chances');
   const changes = [];
   for (const [key, m] of Object.entries(VANILLA)) {
     // 1. the vanilla string gives exactly the page's drops (which entry is which monster, unchanged in 1.6)
@@ -240,17 +282,26 @@ export default async function ({ items }) {
     }
     if (goldPerKill(m.add) > BALANCE.maxGoldPerKill + 1e-9) throw new Error(`${key}: extra drops worth ${goldPerKill(m.add)}g per kill`);
 
-    changes.push({
-      LogName: `Extra drops: ${key}`,
-      Action: 'EditData',
-      Target: 'Data/Monsters',
-      TextOperations: [{
-        Operation: 'Append',
-        Target: ['Fields', key, '6'],
-        Value: m.add.map(([name, chance]) => `${idOf(name)} ${chanceText(chance)}`).join(' '),
-        Delimiter: ' '
-      }]
-    });
+    for (const [level, factor] of Object.entries(LEVELS)) {
+      const add = m.add.map(([name, chance]) => [name, chance * factor]);
+      for (const [name, chance] of add) if (!(chance > 0 && chance <= BALANCE.maxChance * factor + 1e-9 && chance < 1)) throw new Error(`${key} ${level}: ${name} chance ${chance}`);
+      if (goldPerKill(add) > BALANCE.maxGoldPerKill * factor + 1e-9) throw new Error(`${key} ${level}: extra drops worth ${goldPerKill(add)}g per kill`);
+      changes.push({
+        LogName: `Extra drops (${level}): ${key}`,
+        Action: 'EditData',
+        Target: 'Data/Monsters',
+        TextOperations: [{
+          Operation: 'Append',
+          Target: ['Fields', key, '6'],
+          Value: add.map(([name, chance]) => `${idOf(name)} ${chanceText(chance)}`).join(' '),
+          Delimiter: ' '
+        }],
+        When: { ExtraDrops: level }
+      });
+    }
   }
-  return { 'content.json': { Format: '2.9.0', Changes: changes } };
+  return {
+    'content.json': { Format: '2.9.0', ConfigSchema: CONFIG, Changes: changes },
+    'i18n/default.json': configKeys(CONFIG, CONFIG_TEXT)
+  };
 }
