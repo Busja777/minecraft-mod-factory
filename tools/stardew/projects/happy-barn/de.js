@@ -15,6 +15,8 @@
 //   "Hühner, Enten, Hasen und Dinosaurier", "Ziegen", "Schafe", "Kühe", "Schweine", heading
 //   "Strauße"; "Freundschaft" and "Herzen" ("600 Freundschaft (3 Herzen)") from the same page.
 //   Level names Sanft / Großzügig as in Fish Pond Bounty's de.js.
+//   Since 1.2: one checkbox per animal group in the section "Tiere" (the German page name above),
+//   "normales Spiel" for the base game as in Generous Geodes' and Fish Pond Bounty's de.js.
 
 export const CONFIG_DE = {
   Production: {
@@ -25,5 +27,15 @@ export const CONFIG_DE = {
       Generous: 'Großzügig: Enten und Ziegen täglich, andere 1 Tag früher',
       Abundant: 'Üppig: wie Großzügig, Hasen, Strauße, Dinosaurier 2 Tage früher'
     }
-  }
+  },
+  Ducks: { name: 'Enten', description: 'Enten legen ihre Eier früher (ab Großzügig). Nimm das Häkchen weg, damit Enten wie im normalen Spiel bleiben.' },
+  Goats: { name: 'Ziegen', description: 'Ziegen geben ihre Milch früher (ab Großzügig). Nimm das Häkchen weg, damit Ziegen wie im normalen Spiel bleiben.' },
+  Sheep: { name: 'Schafe', description: 'Schafe bekommen ihre schnellere Wolle schon ab 1 Herz statt ab 4,5 Herzen (ab Großzügig). Nimm das Häkchen weg, damit Schafe wie im normalen Spiel bleiben.' },
+  Rabbits: { name: 'Hasen', description: 'Hasen produzieren auf jeder Stufe früher. Nimm das Häkchen weg, damit Hasen wie im normalen Spiel bleiben.' },
+  Ostriches: { name: 'Strauße', description: 'Strauße legen ihre Eier auf jeder Stufe früher. Nimm das Häkchen weg, damit Strauße wie im normalen Spiel bleiben.' },
+  Dinosaurs: { name: 'Dinosaurier', description: 'Dinosaurier legen ihre Eier auf jeder Stufe früher. Nimm das Häkchen weg, damit Dinosaurier wie im normalen Spiel bleiben.' }
+};
+
+export const SECTION_DE = {
+  Animals: { name: 'Tiere', description: 'Wähle, für welche Tiere die Stufe gilt. Ein Tier ohne Häkchen produziert wie im normalen Spiel.' }
 };

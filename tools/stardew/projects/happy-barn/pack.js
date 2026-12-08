@@ -41,6 +41,14 @@
 //   Patcher reads itself (config.md, "Translations": all keys optional, not case-sensitive). The
 //   ConfigSchema Description is also the English description text. German texts (since 1.1) are in
 //   de.js and go to i18n/de.json with the same keys.
+// - Since 1.2 every animal group has its own checkbox (ANIMALS below), grouped in the config section
+//   "Animals" (config.md, "Sections": the Section field, texts config.section.<section>.name /
+//   .description). A field with AllowValues "true, false" is a boolean and shown as a checkbox
+//   (config.md, AllowValues tip); default "true", so every animal changes as in 1.1 until the player
+//   unchecks it. An unchecked group keeps the base game's interval at every level. Each changed
+//   animal has its own patch per level with When { Production: <level>, <group>: "true" }; with
+//   every box checked the patches of a level add up to exactly the fields of 1.1 (checked below).
+//   Config fields a player's config.json does not have yet get their Default (config.md, Default).
 // - Not used on purpose: DeluxeProduceCareDivisor and DeluxeProduceLuckMultiplier. Modding:Animal
 //   data calls them "Quantity modifiers" but gives plain numbers as defaults (1200 and 0), so their
 //   type is not clear from the docs. DeluxeProduceMinimumFriendship (default 200) is clear, but the
@@ -52,7 +60,7 @@
 // Other packs of the series: Machine Tempo edits Data/Machines (cheese press, loom …) and Fish Pond
 // Bounty edits Data/FishPondData. This pack only edits Data/FarmAnimals.
 
-import { CONFIG_DE } from './de.js';
+import { CONFIG_DE, SECTION_DE } from './de.js';
 
 // Data/FarmAnimals key → vanilla produce interval in days, the wiki page that says it (revision)
 // and its sentence. fasterAt: the documented friendship for one day less (sheep only).
@@ -107,13 +115,28 @@ export function effectOf(level) {
   return out;
 }
 
+// Since 1.2: one checkbox per animal group (config field → Data/FarmAnimals IDs, English texts).
+// Every animal that some level changes is in exactly one group; daily animals are in none.
+export const SECTION = 'Animals';
+export const ANIMALS = {
+  Ducks: { ids: ['Duck'], name: 'Ducks', description: 'Ducks lay their eggs sooner (from Generous on). Uncheck to keep the base game for ducks.' },
+  Goats: { ids: ['Goat'], name: 'Goats', description: 'Goats give their milk sooner (from Generous on). Uncheck to keep the base game for goats.' },
+  Sheep: { ids: ['Sheep'], name: 'Sheep', description: 'Sheep get their faster wool at 1 heart instead of 4.5 hearts (from Generous on). Uncheck to keep the base game for sheep.' },
+  Rabbits: { ids: ['Rabbit'], name: 'Rabbits', description: 'Rabbits produce sooner at every level. Uncheck to keep the base game for rabbits.' },
+  Ostriches: { ids: ['Ostrich'], name: 'Ostriches', description: 'Ostriches lay their eggs sooner at every level. Uncheck to keep the base game for ostriches.' },
+  Dinosaurs: { ids: ['Dinosaur'], name: 'Dinosaurs', description: 'Dinosaurs lay their eggs sooner at every level. Uncheck to keep the base game for dinosaurs.' }
+};
+export const SECTION_TEXT = { name: 'Animals', description: 'Choose which animals the level applies to. An unchecked animal produces as in the base game.' };
+
 export const CONFIG = {
   Production: {
     AllowValues: Object.keys(LEVELS).join(', '),
     Default: DEFAULT,
     Description: 'How much sooner animals that do not produce every day make their produce. From Generous on, sheep get their faster wool at 1 heart instead of 4.5 hearts. Chickens, cows and pigs already produce every day and stay unchanged.'
-  }
+  },
+  ...Object.fromEntries(Object.entries(ANIMALS).map(([field, a]) => [field, { AllowValues: 'true, false', Default: 'true', Section: SECTION, Description: a.description }]))
 };
+const isBoolean = def => def.AllowValues === 'true, false';
 // Config menu texts: English name and value labels, the description is the ConfigSchema
 // Description. Every label starts with the level's name.
 export const CONFIG_TEXT = {
@@ -127,15 +150,30 @@ export const CONFIG_TEXT = {
   }
 };
 
-// texts: field → { name, description, values: { <AllowValues value>: label } }
-// → { 'config.<field>.name', 'config.<field>.description', 'config.<field>.values.<value>' }
-export function configKeys(schema, texts, lang) {
+// texts: field → { name, description, values: { <AllowValues value>: label } }; a boolean field
+// (checkbox) has no value labels. section: { <section>: { name, description } }
+// → { 'config.<field>.name', 'config.<field>.description', 'config.<field>.values.<value>',
+//     'config.section.<section>.name', 'config.section.<section>.description' }
+export function configKeys(schema, texts, lang, section = {}) {
   const keys = {};
   if (Object.keys(texts).sort().join() !== Object.keys(schema).sort().join()) throw new Error(`${lang}: config texts must cover exactly the ConfigSchema fields`);
+  const sections = [...new Set(Object.values(schema).map(d => d.Section).filter(Boolean))];
+  if (Object.keys(section).sort().join() !== sections.sort().join()) throw new Error(`${lang}: section texts must cover exactly ${sections.join(', ')}`);
+  for (const [name, t] of Object.entries(section)) {
+    if (!t.name?.trim() || !t.description?.trim()) throw new Error(`${lang} section ${name}: name or description missing`);
+    keys[`config.section.${name}.name`] = t.name;
+    keys[`config.section.${name}.description`] = t.description;
+  }
   for (const [field, def] of Object.entries(schema)) {
     const t = texts[field];
-    const values = def.AllowValues.split(',').map(v => v.trim());
     if (!t.name?.trim() || !t.description?.trim()) throw new Error(`${lang} config ${field}: name or description missing`);
+    if (isBoolean(def)) {
+      if (t.values) throw new Error(`${lang} config ${field}: a checkbox has no value labels`);
+      keys[`config.${field}.name`] = t.name;
+      keys[`config.${field}.description`] = t.description;
+      continue;
+    }
+    const values = def.AllowValues.split(',').map(v => v.trim());
     if (Object.keys(t.values).sort().join() !== [...values].sort().join()) throw new Error(`${lang} config ${field}: labels must cover exactly ${values.join(', ')}`);
     keys[`config.${field}.name`] = t.name;
     keys[`config.${field}.description`] = t.description;
@@ -153,6 +191,12 @@ export default async function () {
     if (!(Number.isInteger(a.days) && a.days >= 1)) throw new Error(`${id}: vanilla interval ${a.days}`);
     if (a.fasterAt && a.days !== 3) throw new Error(`${id}: only the 3-day sheep has a documented friendship bonus`);
   }
+  // every changed animal is in exactly one group, daily animals in none
+  const grouped = Object.values(ANIMALS).flatMap(a => a.ids);
+  if (new Set(grouped).size !== grouped.length) throw new Error('an animal is in two groups');
+  for (const id of grouped) if (!(id in VANILLA) || VANILLA[id].days === 1) throw new Error(`group animal ${id} is unknown or already daily`);
+  for (const level of Object.keys(LEVELS)) for (const id of Object.keys(fieldsOf(level))) if (!grouped.includes(id)) throw new Error(`${level}: ${id} has no checkbox`);
+  const groupOf = id => Object.keys(ANIMALS).find(field => ANIMALS[field].ids.includes(id));
   const changes = [];
   for (const level of Object.keys(LEVELS)) {
     const fields = fieldsOf(level);
@@ -164,17 +208,29 @@ export default async function () {
       if (a.days === 1) throw new Error(`${level} ${id}: daily animals stay unchanged`);
     }
     if (!Object.keys(fields).length) throw new Error(`${level} changes nothing`);
-    changes.push({
-      LogName: `Animal produce sooner (${level})`,
-      Action: 'EditData',
-      Target: 'Data/FarmAnimals',
-      Fields: fields,
-      When: { Production: level }
-    });
+    // one patch per animal: with every box checked the level's patches together set exactly
+    // fieldsOf(level), the fields of 1.1
+    const merged = {};
+    for (const [id, f] of Object.entries(fields)) {
+      const group = groupOf(id);
+      changes.push({
+        LogName: `${id} produce sooner (${level})`,
+        Action: 'EditData',
+        Target: 'Data/FarmAnimals',
+        Fields: { [id]: f },
+        When: { Production: level, [group]: 'true' }
+      });
+      merged[id] = f;
+    }
+    if (JSON.stringify(merged) !== JSON.stringify(fields)) throw new Error(`${level}: patches differ from 1.1`);
   }
-  const i18n = configKeys(CONFIG, { Production: { ...CONFIG_TEXT.Production, description: CONFIG.Production.Description } }, 'English');
+  const english = {
+    Production: { ...CONFIG_TEXT.Production, description: CONFIG.Production.Description },
+    ...Object.fromEntries(Object.entries(ANIMALS).map(([field, a]) => [field, { name: a.name, description: CONFIG[field].Description }]))
+  };
+  const i18n = configKeys(CONFIG, english, 'English', { [SECTION]: SECTION_TEXT });
   for (const level of Object.keys(LEVELS)) if (!i18n[`config.Production.values.${level}`].startsWith(`${level}:`)) throw new Error(`English label of ${level} must start with "${level}:"`);
-  const de = configKeys(CONFIG, CONFIG_DE, 'German');
+  const de = configKeys(CONFIG, CONFIG_DE, 'German', SECTION_DE);
   // the German texts say the same: every number of an English text is in its German text
   // (decimal comma), and they use the Du-form
   for (const key of Object.keys(i18n)) {
