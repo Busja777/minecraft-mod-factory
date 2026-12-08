@@ -1,9 +1,9 @@
 {
-  "checked": "2026-12-03",
+  "checked": "2026-12-08",
   "note": "Baseline for the radar: the newest versions seen per source. A change against this file is what the day-one machine reacts to.",
   "minecraftJava": {
     "release": "26.3",
-    "snapshot": "26.4-rc-1",
+    "snapshot": "26.4-rc-2",
     "source": "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
   },
   "minecraftBedrockSamples": {
