@@ -74,11 +74,17 @@
     "cfName": "Mutants Arrival",
     "projectId": 1501253,
     "status": "published",
-    "version": "1.1",
-    "lastPublishedAt": "2026-04-23T16:22:05.817Z",
-    "nextUpdateDue": "2026-05-16T12:14:53.318Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.2",
+    "lastPublishedAt": "2026-12-08T19:40:27.631Z",
+    "nextUpdateDue": "2027-01-02T06:38:39.570Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10144171,
+        "version": "1.2",
+        "uploadedAt": "2026-12-08T19:40:27.631Z"
+      }
+    ],
     "game": "bedrock"
   },
   {

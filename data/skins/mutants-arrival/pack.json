@@ -107,14 +107,17 @@
           "story": "Cream-white wool on one side, a tan face peeking out, and the shears always seem to go missing near him."
         }
       ],
-      "mcpack": "SteveHybrid3_Pack.mcpack",
-      "status": "due",
+      "mcpack": "Steve_Hybrid_Pack_V1_2_Complete.mcpack",
+      "status": "published",
       "note": "The farms are not safe anymore. Steve x Cow, Steve x Creeper, the tiny Steve x Baby Chicken and woolly Steve x Sheep have been spotted.",
       "media": [
         "media/v1.2-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null
+      "fileId": 10144171,
+      "publishedAt": "2026-12-08T19:40:27.631Z",
+      "sourceMcpack": "SteveHybrid3_Pack.mcpack",
+      "changelog": "## V1.2\n\n4 new skins join the pack: Steve x Cow, Steve x Creeper, Steve x Baby Chicken and Steve x Sheep.\n\nThe farms are not safe anymore. Steve x Cow, Steve x Creeper, the tiny Steve x Baby Chicken and woolly Steve x Sheep have been spotted.\n\nNew skins:\n- **Steve x Cow** — Black-and-white patches spread across his body, a pink muzzle grew in, and nobody dares to milk him.\n- **Steve x Creeper** — A mottled green half with a black, frowning face, and a quiet hiss follows him everywhere.\n- **Steve x Baby Chicken** — The smallest mutation: a fluffy bright-yellow half with a tiny orange beak and orange feet that patter close behind you.\n- **Steve x Sheep** — Cream-white wool on one side, a tan face peeking out, and the shears always seem to go missing near him.\n\nThis download contains all 10 skins of the pack, so new players get everything in one file.\n\n![V1.2 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/mutants-arrival/media/v1.2-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "U3",
@@ -197,5 +200,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo, a single blocky Minecraft-style figure split vertically down the middle: left half classic Steve with brown hair, blue eye, blue shirt and grey trousers; right half Ender Dragon with dark purple-black scales, a glowing violet eye, speckled purple glow across the body and pale bone-white horns and claws. Dramatic violet rim light and purple particles, deep dark background, no text.",
-  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style figures standing side by side, each split vertically down the middle, left half classic Steve (brown hair, blue eye, blue shirt, grey trousers). Left figure: right half Enderman, pitch black with glowing purple eyes and violet specks. Middle figure: right half mottled green Creeper with a black face. Right figure: right half Blaze, burning golden-yellow and orange with a fiery glow. Background: a smoking crater at night under a strange purple sky, with drifting embers and ender particles. Big stylised blocky title text \"MUTANTS ARRIVAL\" across the top."
+  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style figures standing side by side, each split vertically down the middle, left half classic Steve (brown hair, blue eye, blue shirt, grey trousers). Left figure: right half Enderman, pitch black with glowing purple eyes and violet specks. Middle figure: right half mottled green Creeper with a black face. Right figure: right half Blaze, burning golden-yellow and orange with a fiery glow. Background: a smoking crater at night under a strange purple sky, with drifting embers and ender particles. Big stylised blocky title text \"MUTANTS ARRIVAL\" across the top.",
+  "collection": "media/collection.png"
 }
