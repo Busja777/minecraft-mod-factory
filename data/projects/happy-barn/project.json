@@ -24,6 +24,16 @@
         "1.6.14",
         "1.6.15"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "HappyBarn-1.2.zip",
+      "changelog": "## Happy Barn 1.2\n\nChoose the animals yourself.\n\n- New config section \"Animals\" with a checkbox for each animal: ducks, goats, sheep, rabbits, ostriches and dinosaurs.\n- Uncheck an animal and it produces exactly as in the base game, whatever level you picked. For example, keep daily duck eggs but leave the dinosaurs on their normal 7 days.\n- All boxes start checked, so the pack works exactly as in 1.1 until you change something. Your chosen level stays as it is.\n- The new options are in English and German.",
+      "status": "due",
+      "gameVersions": [
+        "1.6.14",
+        "1.6.15"
+      ]
     }
   ]
 }

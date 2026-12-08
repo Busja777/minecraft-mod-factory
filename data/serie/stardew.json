@@ -348,9 +348,9 @@
       "art": "CP",
       "was": "Tiere geben öfter und mehr",
       "updates": [
-        "Regler je Tier",
         "Preise",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Deluxe-Erzeugnisse (erst, wenn Typ und Vanilla-Werte von DeluxeProduce… belegt sind, nicht raten)"
       ]
     },
     {
