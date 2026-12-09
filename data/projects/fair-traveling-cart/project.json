@@ -14,6 +14,12 @@
         "1.6.14",
         "1.6.15"
       ]
+    },
+    {
+      "version": "1.1",
+      "file": "FairTravelingCart-1.1.zip",
+      "changelog": "## Fair Traveling Cart 1.1\n\nChoose which goods get the cap.\n\n- New config section \"Goods\" with a checkbox for each kind of goods the cart sells: cooked dishes, crops and foraging, seeds and fertilizer, fish and beach forage, artisan goods, animal products, crafting, resources, tapper products, bait and tackle, and monster loot.\n- Uncheck a kind and the cart rolls its own prices for it again, whatever cap you picked. For example, cap seeds and resources but leave the cooked dishes to the merchant's luck.\n- All boxes start checked, so the pack works exactly as in 1.0 until you change something. Your chosen cap stays as it is.",
+      "status": "due"
     }
   ]
 }
