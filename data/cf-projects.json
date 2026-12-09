@@ -562,11 +562,17 @@
     "cfName": "Fantasy Academy Skins",
     "projectId": 1523336,
     "status": "published",
-    "version": "1.0",
-    "lastPublishedAt": "2026-04-24T07:10:22.420Z",
-    "nextUpdateDue": "2026-05-17T01:09:00.532Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.1",
+    "lastPublishedAt": "2026-12-09T17:04:26.448Z",
+    "nextUpdateDue": "2027-01-03T17:23:59.827Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10168709,
+        "version": "1.1",
+        "uploadedAt": "2026-12-09T17:04:26.448Z"
+      }
+    ],
     "game": "bedrock"
   }
 ]

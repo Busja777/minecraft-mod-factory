@@ -110,15 +110,17 @@
           "story": "The Moonvein astronomer climbs the north tower every clear night, her brass monocle fixed on the stars stitched into her hood."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Fantasy_Academy_Students_V1_1_Complete.mcpack",
+      "status": "published",
       "note": "The teachers step out of the staff room: an old fire professor with a beard down to his belt, the Stormleaf librarian who never lets a book go and the Moonvein astronomer who maps the night sky.",
       "media": [
         "media/v1.1-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10168709,
+      "publishedAt": "2026-12-09T17:04:26.448Z",
+      "forged": true,
+      "changelog": "## V1.1 — The Staff Room\n\n3 new skins join the pack: Flame Professor, Storm Librarian and Moon Astronomer.\n\nThe teachers step out of the staff room: an old fire professor with a beard down to his belt, the Stormleaf librarian who never lets a book go and the Moonvein astronomer who maps the night sky.\n\nNew skins:\n- **Flame Professor — Emberfell House** — The oldest teacher of Emberfell lights the classroom candles with a snap of his fingers and keeps his half-moon spectacles on the tip of his nose.\n- **Storm Librarian — Stormleaf House** — The Stormleaf librarian pins her shawl with a silver lightning bolt and hushes every whisper in the great library before it reaches the shelves.\n- **Moon Astronomer — Moonvein House** — The Moonvein astronomer climbs the north tower every clear night, her brass monocle fixed on the stars stitched into her hood.\n\nThis download contains all 13 skins of the pack, so new players get everything in one file.\n\n![V1.1 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/fantasy-academy-skins/media/v1.1-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -203,5 +205,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo, a single blocky Minecraft-style student character, the Moon Seer: dark skin, short black hair, silver blindfold marked with a glowing violet glyph, lavender academy robe with white front panel and purple emblem. Dramatic soft violet magical glow around the figure, floating star motes, deep dark navy background, centred composition, crisp voxel style, no text.",
-  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style academy students standing side by side: left, the Ember Apprentice with ginger hair and a red robe with gold trim and an orange flame emblem; centre, the Storm Scholar with brown hair, black spectacles and a navy blue robe with white stripes; right, the Moon Enchantress with white hair, violet eyes and a purple robe with a white front and yellow emblem. Behind them a towering fantasy academy castle at dusk, four house banners in red, blue, green and purple, glowing windows and drifting magical sparks. Title text \"Fantasy Academy\" in big stylised golden fantasy letters across the top."
+  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style academy students standing side by side: left, the Ember Apprentice with ginger hair and a red robe with gold trim and an orange flame emblem; centre, the Storm Scholar with brown hair, black spectacles and a navy blue robe with white stripes; right, the Moon Enchantress with white hair, violet eyes and a purple robe with a white front and yellow emblem. Behind them a towering fantasy academy castle at dusk, four house banners in red, blue, green and purple, glowing windows and drifting magical sparks. Title text \"Fantasy Academy\" in big stylised golden fantasy letters across the top.",
+  "collection": "media/collection.png"
 }
