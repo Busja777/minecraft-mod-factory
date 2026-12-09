@@ -1,7 +1,7 @@
 {
-  "checked": "2026-12-08",
-  "release": "26.3",
-  "snapshot": "26.4-rc-2",
+  "checked": "2026-12-09",
+  "release": "26.4",
+  "snapshot": null,
   "packs": {
     "actionbar-coords": {
       "kind": "data",
@@ -9,14 +9,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.3": {
-        "ok": true,
-        "loaded": true,
-        "files": 8,
-        "problems": [],
-        "more": 0
-      },
-      "26.4-rc-2": {
+      "26.4": {
         "ok": true,
         "loaded": true,
         "files": 8,
@@ -30,14 +23,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.3": {
-        "ok": true,
-        "loaded": true,
-        "files": 17,
-        "problems": [],
-        "more": 0
-      },
-      "26.4-rc-2": {
+      "26.4": {
         "ok": true,
         "loaded": true,
         "files": 17,
@@ -51,14 +37,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.3": {
-        "ok": true,
-        "loaded": true,
-        "files": 61,
-        "problems": [],
-        "more": 0
-      },
-      "26.4-rc-2": {
+      "26.4": {
         "ok": true,
         "loaded": true,
         "files": 61,
@@ -72,14 +51,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.3": {
-        "ok": true,
-        "loaded": false,
-        "files": 1,
-        "problems": [],
-        "more": 0
-      },
-      "26.4-rc-2": {
+      "26.4": {
         "ok": true,
         "loaded": false,
         "files": 1,
@@ -92,11 +64,7 @@
       "serves": [
         "26.4-snapshot-10"
       ],
-      "26.3": {
-        "ok": null,
-        "waiting": "26.4"
-      },
-      "26.4-rc-2": {
+      "26.4": {
         "ok": true,
         "loaded": true,
         "files": 18,
@@ -110,14 +78,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.3": {
-        "ok": true,
-        "loaded": true,
-        "files": 20,
-        "problems": [],
-        "more": 0
-      },
-      "26.4-rc-2": {
+      "26.4": {
         "ok": true,
         "loaded": true,
         "files": 20,
@@ -131,14 +92,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.3": {
-        "ok": true,
-        "loaded": true,
-        "files": 23,
-        "problems": [],
-        "more": 0
-      },
-      "26.4-rc-2": {
+      "26.4": {
         "ok": true,
         "loaded": true,
         "files": 23,
@@ -152,14 +106,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.3": {
-        "ok": true,
-        "loaded": true,
-        "files": 13,
-        "problems": [],
-        "more": 0
-      },
-      "26.4-rc-2": {
+      "26.4": {
         "ok": true,
         "loaded": true,
         "files": 13,
@@ -173,14 +120,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.3": {
-        "ok": true,
-        "loaded": true,
-        "files": 424,
-        "problems": [],
-        "more": 0
-      },
-      "26.4-rc-2": {
+      "26.4": {
         "ok": true,
         "loaded": true,
         "files": 424,
@@ -194,14 +134,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.3": {
-        "ok": true,
-        "loaded": true,
-        "files": 12,
-        "problems": [],
-        "more": 0
-      },
-      "26.4-rc-2": {
+      "26.4": {
         "ok": true,
         "loaded": true,
         "files": 12,
@@ -215,14 +148,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.3": {
-        "ok": true,
-        "loaded": true,
-        "files": 252,
-        "problems": [],
-        "more": 0
-      },
-      "26.4-rc-2": {
+      "26.4": {
         "ok": true,
         "loaded": true,
         "files": 252,
@@ -236,14 +162,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.3": {
-        "ok": true,
-        "loaded": true,
-        "files": 8,
-        "problems": [],
-        "more": 0
-      },
-      "26.4-rc-2": {
+      "26.4": {
         "ok": true,
         "loaded": true,
         "files": 8,
@@ -302,77 +221,5 @@
       "note": "a mod is compiled per Minecraft version; it needs its own build for a new one"
     }
   },
-  "next": {
-    "from": "26.3",
-    "to": "26.4-rc-2",
-    "adds": {
-      "item": [
-        "brittle_ice",
-        "calcite_pillar",
-        "calcite_slab",
-        "calcite_stairs",
-        "calcite_wall",
-        "chiseled_packed_ice",
-        "chiseled_soulshale",
-        "frostbite_spawn_egg",
-        "ice_ball",
-        "ice_crystal",
-        "icicle",
-        "music_disc_flurry",
-        "packed_ice_brick_slab",
-        "packed_ice_brick_stairs",
-        "packed_ice_brick_wall",
-        "packed_ice_bricks",
-        "polished_calcite",
-        "polished_calcite_brick_slab",
-        "polished_calcite_brick_stairs",
-        "polished_calcite_brick_wall",
-        "polished_calcite_bricks",
-        "polished_calcite_slab",
-        "polished_calcite_stairs",
-        "polished_calcite_wall",
-        "snow_brick_slab",
-        "snow_brick_stairs",
-        "snow_brick_wall",
-        "snow_bricks"
-      ],
-      "block": [
-        "brittle_ice",
-        "calcite_pillar",
-        "calcite_slab",
-        "calcite_stairs",
-        "calcite_wall",
-        "chiseled_packed_ice",
-        "chiseled_soulshale",
-        "ice_crystal",
-        "icicle",
-        "packed_ice_brick_slab",
-        "packed_ice_brick_stairs",
-        "packed_ice_brick_wall",
-        "packed_ice_bricks",
-        "polished_calcite",
-        "polished_calcite_brick_slab",
-        "polished_calcite_brick_stairs",
-        "polished_calcite_brick_wall",
-        "polished_calcite_bricks",
-        "polished_calcite_slab",
-        "polished_calcite_stairs",
-        "polished_calcite_wall",
-        "snow_brick_slab",
-        "snow_brick_stairs",
-        "snow_brick_wall",
-        "snow_bricks"
-      ],
-      "entity_type": [
-        "frostbite",
-        "ice_ball"
-      ],
-      "mob_effect": [
-        "freezing"
-      ],
-      "biome": [
-        "ice_caves"
-      ]
-    }
-  }
+  "next": null
 }
