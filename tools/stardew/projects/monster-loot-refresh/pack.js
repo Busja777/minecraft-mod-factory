@@ -11,6 +11,11 @@
 // texts: i18n keys config.ExtraDrops.name / .description / .values.<value> in i18n/default.json
 // (config.md, "Translations"); the ConfigSchema Description is the English description text.
 //
+// 1.2 (planned update "Deutsch (Einstellungstexte)"): the same keys in German in i18n/de.json (texts
+// in de.js). Content Patcher picks the file for the game language and falls back to default.json
+// (author-guide/translations.md). Every key of default.json needs its German text. Same drops, same
+// chances, same default; nothing else changes.
+//
 // How it works (Stardew Valley 1.6, documented on the wiki, not run in the game):
 // - Data/Monsters is a dictionary "<monster ID>": "<slash-delimited string>" in 1.6. Field 6 is
 //   "objects to drop": "a list of object ID numbers, each followed by the probability of that object
@@ -68,6 +73,8 @@
 // sprite has no name there ("Springobjects114.png <!--Ancient Seed without shadow-->", same
 // revision); https://stardewvalleywiki.com/Ancient_Seed (revision 195149) lists it as a 0.5 % drop
 // of Bug, Cave Fly and Grub, as the string has it.
+
+import { CONFIG_DE } from './de.js';
 
 const MONSTER_DATA = 'https://stardewvalleywiki.com/Modding:Monster_data (revision 186331, raw data as of 1.5.1)';
 const MINES = { page: 'The Mines', revid: 195228 };
@@ -202,7 +209,8 @@ export const CONFIG_TEXT = {
   }
 };
 
-// texts: field → { name, values }; the description is the ConfigSchema Description.
+// texts: field → { name, values, description? }; without a description the ConfigSchema
+// Description is used (English).
 export function configKeys(schema, texts) {
   if (Object.keys(texts).sort().join() !== Object.keys(schema).sort().join()) throw new Error('config texts must cover exactly the ConfigSchema fields');
   const keys = {};
@@ -212,10 +220,23 @@ export function configKeys(schema, texts) {
     if (!values.includes(def.Default)) throw new Error(`config ${field}: default ${def.Default} is not allowed`);
     if (Object.keys(t.values).sort().join() !== [...values].sort().join()) throw new Error(`config ${field}: labels must cover exactly ${values.join(', ')}`);
     keys[`config.${field}.name`] = t.name;
-    keys[`config.${field}.description`] = def.Description;
+    keys[`config.${field}.description`] = t.description ?? def.Description;
+    if (!keys[`config.${field}.name`]?.trim() || !keys[`config.${field}.description`]?.trim()) throw new Error(`config ${field}: name or description missing`);
     for (const v of values) keys[`config.${field}.values.${v}`] = t.values[v];
   }
   return keys;
+}
+
+// 1.2: German keys, exactly the keys of the English file, each with a German text of its own (a
+// German text equal to the English one is only allowed where the word is the same, like "Normal").
+export function germanKeys(schema, en, de) {
+  if (Object.values(de).some(t => !t.description)) throw new Error('de.js: every field needs a German description');
+  const english = configKeys(schema, en);
+  const german = configKeys(schema, de);
+  if (Object.keys(german).sort().join() !== Object.keys(english).sort().join()) throw new Error('de.js: the German keys must be exactly the English ones');
+  const same = Object.keys(german).filter(k => german[k] === english[k] && !/\.values\.Normal$/.test(k));
+  if (same.length) throw new Error(`de.js: not translated: ${same.join(', ')}`);
+  return german;
 }
 
 // ".1" like the vanilla strings
@@ -302,6 +323,7 @@ export default async function ({ items }) {
   }
   return {
     'content.json': { Format: '2.9.0', ConfigSchema: CONFIG, Changes: changes },
-    'i18n/default.json': configKeys(CONFIG, CONFIG_TEXT)
+    'i18n/default.json': configKeys(CONFIG, CONFIG_TEXT),
+    'i18n/de.json': germanKeys(CONFIG, CONFIG_TEXT, CONFIG_DE)
   };
 }

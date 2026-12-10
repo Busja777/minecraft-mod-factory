@@ -20,6 +20,12 @@
       "file": "MonsterLootRefresh-1.1.zip",
       "changelog": "## Monster Loot Refresh 1.1\n\nChoose how often the extras drop.\n\n- New config option `ExtraDrops`: Fewer halves every extra chance, More doubles it. Normal (the default) keeps the chances of 1.0.\n- At More, a rock crab drops stone 60 % of the time instead of 30 %, a lava crab a magma geode 6 % instead of 3 %. At Fewer, a green slime drops copper ore 5 % instead of 10 %.\n- Change it in `config.json` or in Generic Mod Config Menu, if you have it installed.\n- Vanilla drops keep their chances at every setting.",
       "status": "due"
+    },
+    {
+      "version": "1.2",
+      "file": "MonsterLootRefresh-1.2.zip",
+      "changelog": "## Monster Loot Refresh 1.2\n\nThe setting is now in German too.\n\n- The \"Extra drops\" setting has its name, description and the labels Fewer, Normal and More in German as well. Players with the game set to German see them in German in Generic Mod Config Menu; everyone else keeps English.\n- Same monsters, same extra drops, same chances, same default. Your setting carries over.",
+      "status": "due"
     }
   ]
 }
