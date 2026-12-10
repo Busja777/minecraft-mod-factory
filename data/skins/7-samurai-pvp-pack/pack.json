@@ -131,15 +131,17 @@
           "story": "Nobody sees him in the dark forest arena until the fireflies on his armour light up all at once."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "7_Samurai_V1_2_Complete.mcpack",
+      "status": "published",
       "note": "Three new samurai step onto the arena at night: a tide warrior with a dorsal-fin crest, a moon guard behind a silver visor and a firefly hunter who glows in the dark.",
       "media": [
         "media/v1.2-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10198715,
+      "publishedAt": "2026-12-10T18:51:37.042Z",
+      "forged": true,
+      "changelog": "## V1.2 — Tide and Moon\n\n3 new skins join the pack: Nami Tide, Tsuki Moon and Hotaru Firefly.\n\nThree new samurai step onto the arena at night: a tide warrior with a dorsal-fin crest, a moon guard behind a silver visor and a firefly hunter who glows in the dark.\n\nNew skins:\n- **Nami Tide** — He fights the way the sea moves, wave after wave, and his foam-white mask has never been seen dry.\n- **Tsuki Moon** — She only duels under a full moon, and the silver disc on her helm is the last light her rivals remember.\n- **Hotaru Firefly** — Nobody sees him in the dark forest arena until the fireflies on his armour light up all at once.\n\nThis download contains all 14 skins of the pack, so new players get everything in one file.\n\n![V1.2 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/7-samurai-pvp-pack/media/v1.2-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -225,5 +227,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo: a single blocky Minecraft-style samurai figure, Kage Shadow, in pitch-black obsidian armour with short purple horns on the helmet, a glowing red slit visor, and bright violet glowing bands across the chest, arms and shins, with grey gauntlets and boots. Dramatic purple rim light, faint violet embers drifting upward, deep dark background, low-angle heroic pose, pixel-texture detail, no text.",
-  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style samurai standing side by side. Left: Ryuu Dragon in red-orange armour with glowing gold bands and a radiant yellow chest emblem. Centre: Kage Shadow in black obsidian armour with purple horns, a red slit visor and glowing violet bands. Right: Kaen Void in dark teal armour with a glowing cyan face mask, purple shoulder accents and cream gauntlets and boots. Behind them is a misty mountain road at dusk lined with paper lanterns, a pale moon and drifting embers. Big stylised brush-stroke title letters read \"7 Samurai\" across the top."
+  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style samurai standing side by side. Left: Ryuu Dragon in red-orange armour with glowing gold bands and a radiant yellow chest emblem. Centre: Kage Shadow in black obsidian armour with purple horns, a red slit visor and glowing violet bands. Right: Kaen Void in dark teal armour with a glowing cyan face mask, purple shoulder accents and cream gauntlets and boots. Behind them is a misty mountain road at dusk lined with paper lanterns, a pale moon and drifting embers. Big stylised brush-stroke title letters read \"7 Samurai\" across the top.",
+  "collection": "media/collection.png"
 }
