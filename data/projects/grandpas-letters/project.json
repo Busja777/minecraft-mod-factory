@@ -24,6 +24,12 @@
         "1.6.14",
         "1.6.15"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "GrandpasLetters-1.2.zip",
+      "changelog": "## Grandpa's Letters 1.2\n\nLetters with or without keepsakes, your choice.\n\n- New config option \"Keepsakes in the letters\" (a checkbox, in English and German).\n- Uncheck it and Grandpa's seasonal letters arrive without the acorn, sunflower seed, maple seed or pine cone. The letters then leave out the line about the keepsake, so they never mention a gift that isn't there.\n- The box starts checked, so the letters stay exactly as in 1.1 until you change it. Dates and texts are otherwise unchanged.",
+      "status": "due"
     }
   ]
 }
