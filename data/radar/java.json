@@ -1,7 +1,7 @@
 {
-  "checked": "2026-12-09",
+  "checked": "2026-12-11",
   "release": "26.4",
-  "snapshot": null,
+  "snapshot": "26.4.1-rc-1",
   "packs": {
     "actionbar-coords": {
       "kind": "data",
@@ -10,6 +10,13 @@
         "26.3"
       ],
       "26.4": {
+        "ok": true,
+        "loaded": true,
+        "files": 8,
+        "problems": [],
+        "more": 0
+      },
+      "26.4.1-rc-1": {
         "ok": true,
         "loaded": true,
         "files": 8,
@@ -29,6 +36,13 @@
         "files": 17,
         "problems": [],
         "more": 0
+      },
+      "26.4.1-rc-1": {
+        "ok": true,
+        "loaded": true,
+        "files": 17,
+        "problems": [],
+        "more": 0
       }
     },
     "farmers-advancements": {
@@ -38,6 +52,13 @@
         "26.3"
       ],
       "26.4": {
+        "ok": true,
+        "loaded": true,
+        "files": 61,
+        "problems": [],
+        "more": 0
+      },
+      "26.4.1-rc-1": {
         "ok": true,
         "loaded": true,
         "files": 61,
@@ -57,6 +78,13 @@
         "files": 1,
         "problems": [],
         "more": 0
+      },
+      "26.4.1-rc-1": {
+        "ok": true,
+        "loaded": false,
+        "files": 1,
+        "problems": [],
+        "more": 0
       }
     },
     "ice-cave-advancements": {
@@ -65,6 +93,13 @@
         "26.4-snapshot-10"
       ],
       "26.4": {
+        "ok": true,
+        "loaded": true,
+        "files": 18,
+        "problems": [],
+        "more": 0
+      },
+      "26.4.1-rc-1": {
         "ok": true,
         "loaded": true,
         "files": 18,
@@ -84,6 +119,13 @@
         "files": 20,
         "problems": [],
         "more": 0
+      },
+      "26.4.1-rc-1": {
+        "ok": true,
+        "loaded": true,
+        "files": 20,
+        "problems": [],
+        "more": 0
       }
     },
     "ore-abundance": {
@@ -93,6 +135,13 @@
         "26.3"
       ],
       "26.4": {
+        "ok": true,
+        "loaded": true,
+        "files": 23,
+        "problems": [],
+        "more": 0
+      },
+      "26.4.1-rc-1": {
         "ok": true,
         "loaded": true,
         "files": 23,
@@ -112,6 +161,13 @@
         "files": 13,
         "problems": [],
         "more": 0
+      },
+      "26.4.1-rc-1": {
+        "ok": true,
+        "loaded": true,
+        "files": 13,
+        "problems": [],
+        "more": 0
       }
     },
     "stonecutter-woodworks": {
@@ -121,6 +177,13 @@
         "26.3"
       ],
       "26.4": {
+        "ok": true,
+        "loaded": true,
+        "files": 424,
+        "problems": [],
+        "more": 0
+      },
+      "26.4.1-rc-1": {
         "ok": true,
         "loaded": true,
         "files": 424,
@@ -140,6 +203,13 @@
         "files": 12,
         "problems": [],
         "more": 0
+      },
+      "26.4.1-rc-1": {
+        "ok": true,
+        "loaded": true,
+        "files": 12,
+        "problems": [],
+        "more": 0
       }
     },
     "uncraft-basics": {
@@ -154,6 +224,13 @@
         "files": 252,
         "problems": [],
         "more": 0
+      },
+      "26.4.1-rc-1": {
+        "ok": true,
+        "loaded": true,
+        "files": 252,
+        "problems": [],
+        "more": 0
       }
     },
     "villages-nearby": {
@@ -163,6 +240,13 @@
         "26.3"
       ],
       "26.4": {
+        "ok": true,
+        "loaded": true,
+        "files": 8,
+        "problems": [],
+        "more": 0
+      },
+      "26.4.1-rc-1": {
         "ok": true,
         "loaded": true,
         "files": 8,
@@ -221,5 +305,9 @@
       "note": "a mod is compiled per Minecraft version; it needs its own build for a new one"
     }
   },
-  "next": null
+  "next": {
+    "from": "26.4",
+    "to": "26.4.1-rc-1",
+    "adds": {}
+  }
 }
