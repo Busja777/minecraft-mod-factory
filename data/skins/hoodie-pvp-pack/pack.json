@@ -146,15 +146,17 @@
           "story": "Half teal, half night: she switches sides of the arena mid-fight and nobody can tell which team she is on."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "PvP_Hoodie_Pack_V1_1_Complete.mcpack",
+      "status": "published",
       "note": "Three new fighters pull their hoods up and keep their secrets: a masked raider, a fox with ears on his hood and a hoodie cut clean down the middle.",
       "media": [
         "media/v1.1-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10222509,
+      "publishedAt": "2026-12-11T18:49:35.471Z",
+      "forged": true,
+      "changelog": "## V1.1 — Hoods Up\n\n3 new skins join the pack: Bandit Shade, Copper Fox and Split Signal.\n\nThree new fighters pull their hoods up and keep their secrets: a masked raider, a fox with ears on his hood and a hoodie cut clean down the middle.\n\nNew skins:\n- **Bandit Shade** — Nobody has ever seen what is under the red bandana, only the cold blue eyes above it when he takes your bed.\n- **Copper Fox** — He stitched fox ears and a bushy tail onto his hoodie for a joke, and now the whole server is scared of the orange blur in the trees.\n- **Split Signal** — Half teal, half night: she switches sides of the arena mid-fight and nobody can tell which team she is on.\n\nThis download contains all 19 skins of the pack, so new players get everything in one file.\n\n![V1.1 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/hoodie-pvp-pack/media/v1.1-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -245,5 +247,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo: one blocky Minecraft-style character in a black hoodie with the hood up. Hidden in the hood's shadow, the face shows small glowing orange eyes. The hoodie's front and sleeves fade from black into fiery red, orange and yellow horizontal bands, like embers. Black pants, sneakers with an orange-yellow sole. Dramatic warm ember glow rising from below, dark navy-black background, floating sparks, cinematic lighting, NO text.",
-  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style characters side by side in a night-time PvP arena under floodlights. Left: a bright red hoodie with the hood up, a cream stripe across the chest, cream cuffs, dark grey pants and white sneakers. Centre: a dark charcoal hoodie with the hood up, a red bandana mask over the lower face, red sleeve bands and a red stripe down the dark pants. Right: a black hoodie with the hood up, small glowing orange eyes in the shadow, and the body fading from black into red, orange and yellow ember bands. Smoke, sparks and coloured rim light on a deep navy background. The title \"PvP Hoodie Pack\" in big, bold, stylised blocky letters across the top."
+  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style characters side by side in a night-time PvP arena under floodlights. Left: a bright red hoodie with the hood up, a cream stripe across the chest, cream cuffs, dark grey pants and white sneakers. Centre: a dark charcoal hoodie with the hood up, a red bandana mask over the lower face, red sleeve bands and a red stripe down the dark pants. Right: a black hoodie with the hood up, small glowing orange eyes in the shadow, and the body fading from black into red, orange and yellow ember bands. Smoke, sparks and coloured rim light on a deep navy background. The title \"PvP Hoodie Pack\" in big, bold, stylised blocky letters across the top.",
+  "collection": "media/collection.png"
 }

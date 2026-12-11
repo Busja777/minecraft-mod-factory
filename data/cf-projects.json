@@ -534,11 +534,17 @@
     "cfName": "Hoodie PVP pack",
     "projectId": 1525940,
     "status": "published",
-    "version": "1.0",
-    "lastPublishedAt": "2026-04-26T17:19:55.340Z",
-    "nextUpdateDue": "2026-05-19T02:37:45.689Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.1",
+    "lastPublishedAt": "2026-12-11T18:49:35.472Z",
+    "nextUpdateDue": "2027-01-04T09:56:04.846Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10222509,
+        "version": "1.1",
+        "uploadedAt": "2026-12-11T18:49:35.472Z"
+      }
+    ],
     "game": "bedrock"
   },
   {
