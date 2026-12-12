@@ -63,13 +63,15 @@
         }
       ],
       "mcpack": "Mongol_Warriors_V1_1.mcpack",
-      "status": "due",
+      "status": "published",
       "note": "The khans arrive. Golden Genghis Khan, masked Subutai and Kublai Khan in royal blue join the Horde.",
       "media": [
         "media/v1.1-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null
+      "fileId": 10253111,
+      "publishedAt": "2026-12-12T18:52:54.267Z",
+      "changelog": "## V1.1\n\n3 new skins join the pack: Genghis Khan, Subutai and Kublai Khan.\n\nThe khans arrive. Golden Genghis Khan, masked Subutai and Kublai Khan in royal blue join the Horde.\n\nNew skins:\n- **Genghis Khan** — Genghis Khan, white-bearded and robed in gold, is the founder of the Horde, and his gaze still commands the wind.\n- **Subutai** — Subutai wears a full steel mask and grey lamellar; he is the general who never lost a battle and never showed his face.\n- **Kublai Khan** — Kublai Khan, white-bearded in royal blue and gold, rules from a throne that reaches past every horizon.\n\nThis download contains all 5 skins of the pack, so new players get everything in one file.\n\n![V1.1 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/mongol-pvp/media/v1.1-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "U2",
@@ -204,5 +206,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo: Genghis Khan as a blocky Minecraft-style figure, white beard, gold fur-trimmed hat, shining gold lamellar robe with bright gold highlights, warm golden rim light, dramatic shadows, dark night steppe background with faint embers, no text",
-  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style Mongol warriors side by side. Left: Subutai in a full steel face-mask helmet and grey steel lamellar armour with a brown belt. Center: Genghis Khan with a white beard, gold fur hat and gold robe. Right: Kublai Khan with a white beard, black-and-gold hat and royal blue robe with gold trim and a gold emblem. Behind them is a vast steppe at sunset with yurts, horse banners and dust clouds. Big stylised title letters reading \"Mongol PVP\" in weathered gold and steel."
+  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style Mongol warriors side by side. Left: Subutai in a full steel face-mask helmet and grey steel lamellar armour with a brown belt. Center: Genghis Khan with a white beard, gold fur hat and gold robe. Right: Kublai Khan with a white beard, black-and-gold hat and royal blue robe with gold trim and a gold emblem. Behind them is a vast steppe at sunset with yurts, horse banners and dust clouds. Big stylised title letters reading \"Mongol PVP\" in weathered gold and steel.",
+  "collection": "media/collection.png"
 }

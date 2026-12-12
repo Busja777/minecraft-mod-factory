@@ -262,11 +262,17 @@
     "cfName": "Mongol PVP",
     "projectId": 1527952,
     "status": "published",
-    "version": "1.0",
-    "lastPublishedAt": "2026-04-28T16:24:01.793Z",
-    "nextUpdateDue": "2026-05-20T21:18:20.484Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.1",
+    "lastPublishedAt": "2026-12-12T18:52:54.267Z",
+    "nextUpdateDue": "2027-01-07T10:27:28.210Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10253111,
+        "version": "1.1",
+        "uploadedAt": "2026-12-12T18:52:54.267Z"
+      }
+    ],
     "game": "bedrock"
   },
   {
