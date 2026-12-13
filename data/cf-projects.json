@@ -364,11 +364,17 @@
     "cfName": "Crusaders Pack",
     "projectId": 1503139,
     "status": "published",
-    "version": "1.1",
-    "lastPublishedAt": "2026-04-28T20:21:54.947Z",
-    "nextUpdateDue": "2026-05-20T23:02:11.207Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.2",
+    "lastPublishedAt": "2026-12-13T18:15:47.618Z",
+    "nextUpdateDue": "2027-01-08T06:17:27.829Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10284254,
+        "version": "1.2",
+        "uploadedAt": "2026-12-13T18:15:47.618Z"
+      }
+    ],
     "game": "bedrock"
   },
   {

@@ -113,15 +113,17 @@
           "story": "A knight of the small Order of Mountjoy, named for the hill where pilgrims first see Jerusalem, in a red surcoat with a white cross and heraldic shoulder plates."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Crusaders_V1_2_Complete.mcpack",
+      "status": "published",
       "note": "Three more military orders ride to the Holy Land: the black-clad Knights of Saint Lazarus, the Sword Brothers of the far north and the Knights of Mountjoy in their red surcoats.",
       "media": [
         "media/v1.2-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10284254,
+      "publishedAt": "2026-12-13T18:15:47.618Z",
+      "forged": true,
+      "changelog": "## V1.2 — Brothers of the Orders\n\n3 new skins join the pack: Knight of Saint Lazarus, Sword Brother and Knight of Mountjoy.\n\nThree more military orders ride to the Holy Land: the black-clad Knights of Saint Lazarus, the Sword Brothers of the far north and the Knights of Mountjoy in their red surcoats.\n\nNew skins:\n- **Knight of Saint Lazarus** — Sworn to care for the sick as much as to fight, he wears the green cross of Saint Lazarus on black over blackened mail.\n- **Sword Brother** — He holds a stone fort on the cold northern frontier, the red sword and cross of his brotherhood on a white tabard.\n- **Knight of Mountjoy** — A knight of the small Order of Mountjoy, named for the hill where pilgrims first see Jerusalem, in a red surcoat with a white cross and heraldic shoulder plates.\n\nThis download contains all 11 skins of the pack, so new players get everything in one file.\n\n![V1.2 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/crusaders-pack/media/v1.2-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -208,5 +210,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo, a blocky Minecraft-style Crusader King: golden great helm with a crown rim and a thin black visor slit, red surcoat with a large golden diamond-shaped emblem, gold-tinted checkered chainmail on arms and legs, gold gauntlets, standing heroically, dramatic warm golden rim light, torch embers drifting, deep dark background, no text.",
-  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style figures side by side: left, a Templar Knight with a silver great helm with black visor slit, white surcoat with a red diamond cross and brown belt with gold buckle, grey checkered chainmail; centre, a Crusader King with a golden crowned helm, red surcoat with a golden diamond emblem and gold-tinted mail; right, a Hashshashin in a white head wrap showing only brown eyes, dark brown-black robes with a red sash. Background: a desert fortress at sunset, dust and torchlight, crimson banners on stone walls. Big stylised medieval title letters reading \"Crusaders\"."
+  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style figures side by side: left, a Templar Knight with a silver great helm with black visor slit, white surcoat with a red diamond cross and brown belt with gold buckle, grey checkered chainmail; centre, a Crusader King with a golden crowned helm, red surcoat with a golden diamond emblem and gold-tinted mail; right, a Hashshashin in a white head wrap showing only brown eyes, dark brown-black robes with a red sash. Background: a desert fortress at sunset, dust and torchlight, crimson banners on stone walls. Big stylised medieval title letters reading \"Crusaders\".",
+  "collection": "media/collection.png"
 }
