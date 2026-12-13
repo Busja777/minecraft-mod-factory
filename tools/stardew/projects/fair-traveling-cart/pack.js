@@ -69,6 +69,15 @@
 //   content.json" (author-guide.md), so the base patch always comes first.
 // - With every box checked, each object gets exactly the 1.0 cap (checked below): every capped ID
 //   is in exactly one modifier per cap, with the amount multiple × sell price.
+//
+// Since 1.2 (planned update "Deutsch", data/serie/stardew.json): every config text in German too,
+// in i18n/de.json (texts in de.js). Content Patcher picks the file for the game language and falls
+// back to default.json (author-guide/translations.md; config.md, "Translations"), as in Monster Loot
+// Refresh 1.2 and Honest Sell Prices. The German file has exactly the keys of the English one, every
+// text differs from the English one, the cap labels start with "<value>x" like the English ones,
+// and the texts use the Du-form (checked below). Same caps, same checkboxes, same defaults.
+
+import { CONFIG_DE, SECTION_DE } from './de.js';
 
 // kind (config field) → name → sell price (Traveling Cart page, Standard Stock tables, revision
 // 192698, one table per kind)
@@ -355,12 +364,18 @@ export default async function ({ items }) {
   }
   const english = Object.fromEntries(Object.keys(CONFIG).map(field => [field, { ...CONFIG_TEXT[field], description: CONFIG[field].Description }]));
   const i18n = configKeys(CONFIG, english, 'English', { [SECTION]: SECTION_TEXT });
+  const de = configKeys(CONFIG, CONFIG_DE, 'German', { [SECTION]: SECTION_DE });
+  if (Object.keys(de).sort().join() !== Object.keys(i18n).sort().join()) throw new Error('de.js: the German keys must be exactly the English ones');
+  const same = Object.keys(de).filter(k => de[k] === i18n[k]);
+  if (same.length) throw new Error(`de.js: not translated: ${same.join(', ')}`);
+  for (const [key, text] of Object.entries(de)) if (/\b(Sie|Ihnen|Ihr|Ihre)\b/.test(text)) throw new Error(`${key}: German config texts use the Du-form`);
   return {
     'content.json': {
       Format: '2.9.0',
       ConfigSchema: CONFIG,
       Changes: changes
     },
-    'i18n/default.json': i18n
+    'i18n/default.json': i18n,
+    'i18n/de.json': de
   };
 }
