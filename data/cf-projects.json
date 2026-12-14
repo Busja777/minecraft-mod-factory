@@ -114,11 +114,17 @@
     "cfName": "Black & Yellow",
     "projectId": 1506175,
     "status": "published",
-    "version": "1.1",
-    "lastPublishedAt": "2026-04-29T09:36:43.240Z",
-    "nextUpdateDue": "2026-05-21T21:12:34.158Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.2",
+    "lastPublishedAt": "2026-12-14T19:00:37.868Z",
+    "nextUpdateDue": "2027-01-09T08:57:05.377Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10309946,
+        "version": "1.2",
+        "uploadedAt": "2026-12-14T19:00:37.868Z"
+      }
+    ],
     "game": "bedrock"
   },
   {

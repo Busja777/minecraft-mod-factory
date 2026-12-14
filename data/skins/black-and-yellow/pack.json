@@ -120,13 +120,15 @@
         }
       ],
       "mcpack": "Black_and_Yellow_Skin_Pack_12.mcpack",
-      "status": "due",
+      "status": "published",
       "note": "The humming grows louder as the Swarm Queen wakes, guarded by the Yellow Witch and the one-eyed Gold Samurai.",
       "media": [
         "media/v1.2-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null
+      "fileId": 10309946,
+      "publishedAt": "2026-12-14T19:00:37.868Z",
+      "changelog": "## V1.2\n\n3 new skins join the pack: Yellow Witch, Swarm Queen and Gold Samurai.\n\nThe humming grows louder as the Swarm Queen wakes, guarded by the Yellow Witch and the one-eyed Gold Samurai.\n\nNew skins:\n- **Yellow Witch** — A yellow band circles the Yellow Witch's dark hood, and her one green eye knows which honey cures and which one curses.\n- **Swarm Queen** — With huge golden compound eyes and a body ringed in black and yellow, the Swarm Queen hears every wing in the hive.\n- **Gold Samurai** — The Gold Samurai keeps one yellow eye open beneath his grey kabuto, a golden crest glowing on his dark chest.\n\nThis download contains all 12 skins of the pack, so new players get everything in one file.\n\n![V1.2 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/black-and-yellow/media/v1.2-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "U3",
@@ -219,5 +221,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo, a single blocky Minecraft-style figure, the Venom Striker: dark grey cube helmet with one glowing yellow eye and a black pupil, a glowing golden sun emblem on a dark grey chest, arms and legs in black and gold stripes, strong golden glow and rim light, floating dust like pollen, deep black-navy background, dramatic and moody, no text",
-  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style figures side by side: left, the Bumblebee Warrior with a golden cube head, black visor slit and yellow eyes, black-outlined body in thick yellow and black stripes; center, the Thunder Knight with a dark grey helmet and grey visor, yellow shoulders and a glowing yellow lightning bolt on a black chest, legs striped black and gold; right, the Golden Reaper with a gold cube head holding one white cyclops eye with a black pupil, black body edged in gold. Background: a huge underground hive of black hexagons with glowing molten-gold veins, drifting golden sparks, dramatic lighting. Big stylised bold letters across the top reading \"Black & Yellow\", in glossy gold with black outlines and hazard-stripe accents"
+  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style figures side by side: left, the Bumblebee Warrior with a golden cube head, black visor slit and yellow eyes, black-outlined body in thick yellow and black stripes; center, the Thunder Knight with a dark grey helmet and grey visor, yellow shoulders and a glowing yellow lightning bolt on a black chest, legs striped black and gold; right, the Golden Reaper with a gold cube head holding one white cyclops eye with a black pupil, black body edged in gold. Background: a huge underground hive of black hexagons with glowing molten-gold veins, drifting golden sparks, dramatic lighting. Big stylised bold letters across the top reading \"Black & Yellow\", in glossy gold with black outlines and hazard-stripe accents",
+  "collection": "media/collection.png"
 }
