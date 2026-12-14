@@ -12,6 +12,9 @@
 //   Gus says on his German page (like More to Say's German lines)
 //   Seasons (194195) → Jahreszeiten (de 29775: Frühling, Sommer, Herbst, Winter)
 // No run of 6 or more words from the cached German wiki pages (checked once with a script).
+// 1.2: Jodi, Lewis, Leah and Emily keep their English names in the German game, like the senders
+// above (the German wiki was not reachable in the night session that wrote these letters, so no
+// revisions here). The new letters name no item and no place either.
 
 // season → [German letter text (signed), title]
 export const DE = {
@@ -22,7 +25,16 @@ export const DE = {
   fall: ['Hallo @,^^auf meinen Spaziergängen in diesem Herbst habe ich ein paar Dinge gesammelt und dabei an dich gedacht. Das Tal ist um diese Jahreszeit so großzügig, da wäre es doch falsch, nicht zu teilen.^^Gönn dir ab und zu eine Pause bei einer Tasse Tee, ja?^^   -Caroline',
     'Ein Herbstpaket von Caroline'],
   winter: ['Hallo @,^^der Winter ist da, und die Tiere und ich machen es uns gemütlich. Unter dem Schnee habe ich ein paar Leckereien für den Winter gefunden und das Beste davon für dich beiseitegelegt. So eine Nachbarschaft hat man schließlich nicht alle Tage.^^Lass den Ofen nicht ausgehen, und hol deine Tiere in den kalten Nächten herein.^^   -Marnie',
-    'Ein Winterpaket von Marnie']
+    'Ein Winterpaket von Marnie'],
+  // since 1.2
+  spring2: ['Hallo @,^^unser kleiner Garten hinter dem Haus hat uns diesen Frühling viel mehr geschenkt, als meine Familie essen kann, also habe ich dir etwas davon beiseitegelegt. Frisches Gemüse macht jedes Abendessen besser.^^Ich hoffe, die Farm meint es gut mit dir!^^   -Jodi',
+    'Ein Frühlingspaket von Jodi'],
+  summer2: ['Hallo @,^^der Sommer ist in vollem Gange, und die Stadt ist stolz, dass wieder jemand das alte Land bewirtschaftet. Nimm bitte ein paar Sachen aus meinem eigenen Garten an.^^Mach weiter so, und vergiss nicht, dich an den heißen Nachmittagen auszuruhen.^^   -Lewis',
+    'Ein Sommerpaket von Lewis'],
+  fall2: ['Hallo @,^^jemand hat mir eine Schnitzerei mit einem ganzen Korb Gemüse bezahlt, viel mehr, als ein Mensch allein essen kann. Ich teile lieber mit jemandem aus der Nachbarschaft, als etwas verderben zu lassen.^^Genieß die bunten Herbstfarben da draußen!^^   -Leah',
+    'Ein Herbstpaket von Leah'],
+  winter2: ['Hallo @!^^Ich habe die Küche für den Winter gefüllt und am Ende viel zu viel gekauft. Ich hatte so ein Gefühl, dass jemand draußen auf der Farm diesen Monat ein bisschen extra Wärme gebrauchen kann.^^Mach es dir gemütlich!^^   -Emily',
+    'Ein Winterpaket von Emily']
 };
 
 // season → its German name (Jahreszeiten, de 29775); every title names it

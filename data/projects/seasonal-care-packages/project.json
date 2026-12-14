@@ -24,6 +24,16 @@
         "1.6.14",
         "1.6.15"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "SeasonalCarePackages-1.2.zip",
+      "changelog": "## Seasonal Care Packages 1.2\n\nMore senders: a second parcel every season.\n\n- Four new letters, each on day 20 of its season: Jodi in spring, Lewis in summer, Leah in fall and Emily in winter.\n- Their parcels hold farm goods: parsnips, potatoes or kale from Jodi, tomatoes, corn or blueberries from Lewis, cranberries, eggplants or a yam from Leah, and eggs, milk or cheese from Emily. One of three, as before.\n- Same rules as the first four letters: a letter only comes once you have met its sender, each arrives once per save, and no parcel is worth more than 300g. No money.\n- The new letters are in English and German.\n- The letters from Evelyn, Gus, Caroline and Marnie stay as they are; a save that already got them does not get them again.",
+      "status": "due",
+      "gameVersions": [
+        "1.6.14",
+        "1.6.15"
+      ]
     }
   ]
 }
