@@ -63,13 +63,15 @@
         }
       ],
       "mcpack": "French_Medieval_V1_1.mcpack",
-      "status": "due",
+      "status": "published",
       "note": "Jeanne d'Arc rides out once more, joined by a silent Templier and a watchful Arbaletrier on the walls.",
       "media": [
         "media/v1.1-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null
+      "fileId": 10333544,
+      "publishedAt": "2026-12-15T17:03:55.827Z",
+      "changelog": "## V1.1\n\n3 new skins join the pack: Jeanne d'Arc, Templier and Arbaletrier.\n\nJeanne d'Arc rides out once more, joined by a silent Templier and a watchful Arbaletrier on the walls.\n\nNew skins:\n- **Jeanne d'Arc** — The maid in white armour and olive skirt, a white band in her hair, still riding toward a siege the world forgot.\n- **Templier** — Behind a sealed steel great helm and a white surcoat with a blood-red cross, the Templar keeps secrets older than the crown.\n- **Arbaletrier** — A bearded crossbowman in a quilted golden gambeson, his steel hat pulled low, who never misses from the castle walls.\n\nThis download contains all 5 skins of the pack, so new players get everything in one file.\n\n![V1.1 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/medieval-french/media/v1.1-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "U2",
@@ -150,5 +152,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo, a blocky Minecraft-style medieval French king, the Roi de France: bright golden crown, grey beard, royal blue robe covered in small gold fleur-de-lis dots, white ermine collar and cuffs with black spots, red belt, dark red shoes. Dramatic warm golden glow rimming the crown and shoulders, candlelit throne-room haze, very dark background, cinematic lighting, no text.",
-  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style medieval French characters standing side by side: left, the Chevalier with a silver steel mail hood, grey face guard, blue tabard bearing a gold emblem, grey armoured sleeves and brown gauntlets; centre, the Roi de France with a golden crown, grey beard, royal blue robe with gold fleur-de-lis dots, white ermine collar with black spots and a red belt; right, Jeanne d'Arc with a white headband, brown hair, white armour with a small gold buckle and an olive-khaki skirt. Behind them a misty medieval French castle at dusk with blue-and-gold fleur-de-lis banners and torchlight. Big stylised gold-and-blue medieval lettering reading \"Medieval French\"."
+  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style medieval French characters standing side by side: left, the Chevalier with a silver steel mail hood, grey face guard, blue tabard bearing a gold emblem, grey armoured sleeves and brown gauntlets; centre, the Roi de France with a golden crown, grey beard, royal blue robe with gold fleur-de-lis dots, white ermine collar with black spots and a red belt; right, Jeanne d'Arc with a white headband, brown hair, white armour with a small gold buckle and an olive-khaki skirt. Behind them a misty medieval French castle at dusk with blue-and-gold fleur-de-lis banners and torchlight. Big stylised gold-and-blue medieval lettering reading \"Medieval French\".",
+  "collection": "media/collection.png"
 }

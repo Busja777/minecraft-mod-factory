@@ -174,11 +174,17 @@
     "cfName": "Medieval french",
     "projectId": 1529626,
     "status": "published",
-    "version": "1.0",
-    "lastPublishedAt": "2026-04-30T13:42:48.863Z",
-    "nextUpdateDue": "2026-05-23T05:06:18.735Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.1",
+    "lastPublishedAt": "2026-12-15T17:03:55.827Z",
+    "nextUpdateDue": "2027-01-09T10:18:31.855Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10333544,
+        "version": "1.1",
+        "uploadedAt": "2026-12-15T17:03:55.827Z"
+      }
+    ],
     "game": "bedrock"
   },
   {
