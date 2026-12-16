@@ -60,11 +60,17 @@
     "cfName": "Symbolic Glow",
     "projectId": 1508319,
     "status": "published",
-    "version": "1.1",
-    "lastPublishedAt": "2026-05-01T10:57:03.317Z",
-    "nextUpdateDue": "2026-05-23T17:49:24.556Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.2",
+    "lastPublishedAt": "2026-12-16T17:49:14.665Z",
+    "nextUpdateDue": "2027-01-09T03:11:35.066Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10360923,
+        "version": "1.2",
+        "uploadedAt": "2026-12-16T17:49:14.665Z"
+      }
+    ],
     "game": "bedrock"
   },
   {

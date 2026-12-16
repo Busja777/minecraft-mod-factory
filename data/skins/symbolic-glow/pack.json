@@ -102,13 +102,15 @@
         }
       ],
       "mcpack": "SymbolGlowSkins_v3.mcpack",
-      "status": "due",
+      "status": "published",
       "note": "New marks light up the night: a pink Hash, a sky-blue At and a pale white Star.",
       "media": [
         "media/v1.2-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null
+      "fileId": 10360923,
+      "publishedAt": "2026-12-16T17:49:14.665Z",
+      "changelog": "## V1.2\n\n3 new skins join the pack: Symbol Hash, Symbol At and Symbol Star.\n\nNew marks light up the night: a pink Hash, a sky-blue At and a pale white Star.\n\nNew skins:\n- **Symbol Hash** — A hot-pink hash mark burns on its chest, tagging every place the shadows have already claimed.\n- **Symbol At** — Sky-blue eyes and a glowing blue @: it always knows exactly where you're standing.\n- **Symbol Star** — Pale white eyes and a white star on its chest, like a fallen star still glowing faintly in the dark.\n\nThis download contains all 9 skins of the pack, so new players get everything in one file.\n\n![V1.2 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/symbolic-glow/media/v1.2-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "U3",
@@ -235,5 +237,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo: a single blocky Minecraft-style humanoid figure made entirely of pitch-black voxels, two small glowing cyan square eyes, and a pixelated glowing cyan question mark on its chest radiating a soft neon glow, dramatic rim light, dark navy-black background, centered composition, no text",
-  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style figures standing side by side, all made of pitch-black voxels with no armour. Left: glowing cyan eyes and a pixelated cyan question mark on the chest. Middle: glowing green eyes and a pixelated green plus sign. Right: glowing red eyes and a pixelated red exclamation mark. Their neon glow lights a dark, misty night scene with faint floating pixel symbols in the background. The title \"SYMBOLIC GLOW\" sits above them in big stylised neon pixel letters."
+  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style figures standing side by side, all made of pitch-black voxels with no armour. Left: glowing cyan eyes and a pixelated cyan question mark on the chest. Middle: glowing green eyes and a pixelated green plus sign. Right: glowing red eyes and a pixelated red exclamation mark. Their neon glow lights a dark, misty night scene with faint floating pixel symbols in the background. The title \"SYMBOLIC GLOW\" sits above them in big stylised neon pixel letters.",
+  "collection": "media/collection.png"
 }
