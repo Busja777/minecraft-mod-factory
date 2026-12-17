@@ -304,9 +304,9 @@
       "art": "CP",
       "was": "6 neue Sonderaufträge rund um den Hof",
       "updates": [
-        "Angeln und Bergbau",
         "Belohnungen",
-        "Feinschliff nach Kommentaren"
+        "Feinschliff nach Kommentaren",
+        "Bergbau-Auftrag mit früherem Erz (Kupfer oder Eisen), sobald die deutschen Namen aus dem Wiki belegt sind"
       ],
       "banner": {
         "from": "chatgpt",

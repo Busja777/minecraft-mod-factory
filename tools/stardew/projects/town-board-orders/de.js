@@ -20,6 +20,9 @@
 //   Foraging (195239) → Sammeln (de 29787: "Gesammelte Gegenstände"; Jahreszeiten de 29775:
 //   "gesammelte Gegenstände")
 //   The Farm (195355) → Der Hof (de 30166)
+// Since 1.2 (Willy and Clint; names as in Villager Birthday Reminders' de.js, which cites their pages):
+//   Fish (195502) → Fisch (de 30174, as in Calmer Fish's de.js)
+//   Gold Bar (192803) → Goldbarren (de 30310, as in Villager Birthday Reminders' de.js)
 // No run of 6 or more words from the cached German wiki pages (checked once with a script), among
 // them the German quest page Aufträge (rev 30389) with the game's own special orders.
 
@@ -54,5 +57,15 @@ export const DE = {
     name: 'Geschenke des Waldes',
     text: 'Ich male ein Stillleben von allem, was uns das Tal umsonst schenkt. Beeren, Pilze, Wurzeln, wildes Grün ... alles, was du da draußen findest. Kannst du mir 15 gesammelte Gegenstände bringen? Was das Malen übersteht, koche ich hinterher.',
     goal: 'Bring Leah 15 gesammelte Gegenstände'
+  },
+  Fish: {
+    name: 'Frischer Fang für die Theke',
+    text: 'Ahoi! Meine Theke sieht diese Woche ziemlich leer aus, und ein alter Fischer kann nur so viele Leinen auswerfen. Bring mir 10 Fische, die du selbst gefangen hast, ganz egal welche. Die Leute hier wissen gern, dass ihr Abendessen aus unseren eigenen Gewässern kommt.',
+    goal: 'Bring Willy 10 Fische'
+  },
+  GoldBars: {
+    name: 'Gold für die Schmiede',
+    text: 'Äh, hallo. Ich habe einen großen Auftrag für feine Metallarbeit, und mit dem Laden komme ich selbst nicht an das tiefe Erz. Kannst du mir 5 Goldbarren bringen? Ich bezahle dich gut dafür. Du würdest mir ... wirklich helfen.',
+    goal: 'Bring Clint 5 Goldbarren'
   }
 };
