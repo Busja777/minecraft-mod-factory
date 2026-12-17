@@ -68,15 +68,17 @@
           "story": "Wounded and unable to ride, the old king of the Grail castle passes his days fishing on the river, waiting for the knight who will ask the right question."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Knights_of_the_Round_Table_V1_1_Complete.mcpack",
+      "status": "published",
       "note": "Galahad does not ride alone: Sir Percival from the Welsh woods, steadfast Sir Bors and the wounded Fisher King who keeps the Grail castle join the quest for the Holy Grail.",
       "media": [
         "media/v1.1-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10387443,
+      "publishedAt": "2026-12-17T17:22:11.924Z",
+      "forged": true,
+      "changelog": "## V1.1 — The Grail Quest\n\n3 new skins join the pack: Sir Percival, Sir Bors and The Fisher King.\n\nGalahad does not ride alone: Sir Percival from the Welsh woods, steadfast Sir Bors and the wounded Fisher King who keeps the Grail castle join the quest for the Holy Grail.\n\nNew skins:\n- **Sir Percival** — Raised in the Welsh woods far from any court, he rode to Camelot with a hunting spear and became one of the three knights to see the Holy Grail.\n- **Sir Bors** — Steadfast Sir Bors bears a red bend on ermine, and of the three Grail knights he alone came home to Camelot to tell the tale.\n- **The Fisher King** — Wounded and unable to ride, the old king of the Grail castle passes his days fishing on the river, waiting for the knight who will ask the right question.\n\nThis download contains all 6 skins of the pack, so new players get everything in one file.\n\n![V1.1 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/knights-of-the-round-table/media/v1.1-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -161,5 +163,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo, a single blocky Minecraft-style figure of King Arthur: golden crown with a red jewel, brown beard, blue eyes, royal blue tunic with a golden cross emblem, gold shoulder plates and gold belt, blue trousers, grey boots. He stands heroically, lit by warm golden candlelight with a dramatic gold rim light, dark navy background with faint drifting embers, no text.",
-  "coverPrompt": "Wide cinematic cover with three blocky Minecraft-style knights side by side. Left: King Arthur with a golden crown and red jewel, brown beard, blue eyes, royal blue tunic with a gold cross, gold shoulder plates and belt, grey boots. Centre: Sir Lancelot with a grey steel cap with a red stripe, brown moustache, red surcoat with a white cross, grey plate armour, red bands on his legs, dark brown boots. Right: Sir Galahad with a gold circlet and red jewel, green eyes, white robe with a red cross, gold shoulder plates, belt and boots. Behind them is a candlelit Camelot hall with a huge round wooden table, banners and warm golden light. Big stylised medieval golden letters at the top read \"Knights of the Round Table\"."
+  "coverPrompt": "Wide cinematic cover with three blocky Minecraft-style knights side by side. Left: King Arthur with a golden crown and red jewel, brown beard, blue eyes, royal blue tunic with a gold cross, gold shoulder plates and belt, grey boots. Centre: Sir Lancelot with a grey steel cap with a red stripe, brown moustache, red surcoat with a white cross, grey plate armour, red bands on his legs, dark brown boots. Right: Sir Galahad with a gold circlet and red jewel, green eyes, white robe with a red cross, gold shoulder plates, belt and boots. Behind them is a candlelit Camelot hall with a huge round wooden table, banners and warm golden light. Big stylised medieval golden letters at the top read \"Knights of the Round Table\".",
+  "collection": "media/collection.png"
 }

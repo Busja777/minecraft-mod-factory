@@ -550,11 +550,17 @@
     "cfName": "Knights of the Round Table",
     "projectId": 1533648,
     "status": "published",
-    "version": "1.0",
-    "lastPublishedAt": "2026-05-04T13:48:45.607Z",
-    "nextUpdateDue": "2026-05-29T03:13:55.227Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.1",
+    "lastPublishedAt": "2026-12-17T17:22:11.924Z",
+    "nextUpdateDue": "2027-01-12T04:57:48.735Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10387443,
+        "version": "1.1",
+        "uploadedAt": "2026-12-17T17:22:11.924Z"
+      }
+    ],
     "game": "bedrock"
   },
   {
