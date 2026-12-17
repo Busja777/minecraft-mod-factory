@@ -48,6 +48,15 @@
 //   game language and falls back to default.json (author-guide/translations.md); the strings in
 //   Strings/SpecialOrderStrings are i18n tokens, so they follow the game language too. Same orders,
 //   same counts and rewards; the English texts stay as in 1.0.
+// - 1.2, fishing and mining: two more orders, so the board also asks for what the river and the mines
+//   give. Willy wants 10 fish (category_fish, the tag of object category -4 "Fish" on
+//   Modding:Items#Categories, the same table as category_milk and category_flowers). Clint wants 5
+//   gold bars (item_gold_bar: item_<name> is added automatically for every item, Modding:Context_tags,
+//   like item_cheese; Gold Bar is (O)336 in items.json). Same objective types (Deliver), same reward
+//   shapes and the same checks as the six farm orders.
+//   Gold ore comes from the deeper mines, so Clint's order waits for year 2 (Condition "YEAR 2":
+//   year 2 or later, the YEAR query of lib.js QUERIES, used the same way by Joja Junk Mail 1.3).
+//   Willy's fish need no gate, the rod is there from the first week.
 
 import { DE } from './de.js';
 
@@ -57,7 +66,9 @@ export const OBJECTIVES = ['Collect', 'Deliver', 'Fish', 'Gift', 'JKScore', 'Rea
 export const STATS = ['CheeseMade', 'GoatCheeseMade', 'PreservesMade', 'ChickenEggsLayed', 'DuckEggsLayed', 'CowMilkProduced', 'GoatMilkProduced'];
 // Context tags this pack may use, each documented on Modding:Context_tags / Modding:Items or used by
 // a vanilla order on Modding:Special_orders.
-export const TAGS = ['item_cheese', 'item_goat_cheese', 'jelly_item', 'pickle_item', 'egg_item', 'category_milk', 'category_flowers', 'forage_item'];
+export const TAGS = ['item_cheese', 'item_goat_cheese', 'jelly_item', 'pickle_item', 'egg_item', 'category_milk', 'category_flowers', 'forage_item', 'category_fish', 'item_gold_bar'];
+// Conditions that are not a farm stat (since 1.2): year 2 or later, documented YEAR query.
+export const YEAR_GATES = ['YEAR 2'];
 
 const stat = name => `PLAYER_STAT Host ${name} 1`;
 const anyOf = (...queries) => `ANY ${queries.map(q => `"${q}"`).join(' ')}`;
@@ -110,6 +121,20 @@ export const ORDERS = {
     name: "Gifts of the Forest",
     text: "I'm painting a still life of everything the valley gives us for free. Berries, mushrooms, roots, wild greens... anything you find out there. Could you bring me 15 foraged things? I'll cook whatever survives the painting.",
     goal: "Bring Leah 15 foraged items",
+  },
+  Fish: {
+    requester: 'Willy', duration: 'TwoWeeks', money: 1500,
+    objective: ['Deliver', 10, 'category_fish'],
+    name: "Fresh Catch for the Counter",
+    text: "Ahoy! My counter's looking mighty empty this week, and an old fisherman can only cast so many lines. Bring me 10 fish you caught yourself, any kind will do. The town likes to know their supper came out of our own waters.",
+    goal: "Bring Willy 10 fish",
+  },
+  GoldBars: {
+    requester: 'Clint', duration: 'TwoWeeks', money: 2500, condition: 'YEAR 2',
+    objective: ['Deliver', 5, 'item_gold_bar'],
+    name: "Gold for the Forge",
+    text: "Uh, hi. I've got a big order for fine metalwork, and I can't get down to the deep ore myself with the shop to run. Could you bring me 5 gold bars? I'll pay you well for them. You'd... really be helping me out.",
+    goal: "Bring Clint 5 gold bars",
   }
 };
 
@@ -126,7 +151,9 @@ export function checkOrder(key, o, npcs) {
   for (const t of tags.split(/[,/]/).map(s => s.trim().replace(/^!/, ''))) if (!TAGS.includes(t)) throw new Error(`${where}: tag ${t} is not in the documented list`);
   if (!(Number.isInteger(o.money) && o.money >= 500 && o.money <= 3000)) throw new Error(`${where}: money ${o.money} (fair: 500 to 3000)`);
   if (o.tags && !/^!?season_(spring|summer|fall|winter)$/.test(o.tags)) throw new Error(`${where}: RequiredTags ${o.tags}`);
-  if (o.condition) {
+  if (o.condition && YEAR_GATES.includes(o.condition)) {
+    // documented YEAR query, see the 1.2 note at the top
+  } else if (o.condition) {
     const queries = o.condition.startsWith('ANY ') ? [...o.condition.slice(4).matchAll(/"([^"]+)"/g)].map(m => m[1]) : [o.condition];
     for (const q of queries) {
       const [name, player, statKey, min] = q.split(' ');
@@ -204,7 +231,7 @@ export default async function ({ npcs }) {
       ]
     };
   }
-  if (Object.keys(orders).length !== 6) throw new Error('the pack has six orders');
+  if (Object.keys(orders).length !== 8) throw new Error('the pack has eight orders (six farm orders since 1.0, fishing and mining since 1.2)');
   if (Object.keys(DE).sort().join() !== Object.keys(ORDERS).sort().join()) throw new Error('de.js must have exactly the orders of ORDERS');
   if (Object.keys(de).sort().join() !== Object.keys(i18n).sort().join()) throw new Error('i18n/de.json must have exactly the keys of default.json');
   return {
@@ -212,7 +239,7 @@ export default async function ({ npcs }) {
       Format: '2.9.0',
       Changes: [
         { LogName: 'Town board order texts', Action: 'EditData', Target: 'Strings/SpecialOrderStrings', Entries: strings },
-        { LogName: 'Six farm orders on the town board', Action: 'EditData', Target: 'Data/SpecialOrders', Entries: orders }
+        { LogName: 'Eight orders on the town board', Action: 'EditData', Target: 'Data/SpecialOrders', Entries: orders }
       ]
     },
     'i18n/default.json': i18n,

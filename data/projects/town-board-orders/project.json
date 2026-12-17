@@ -24,6 +24,16 @@
         "1.6.14",
         "1.6.15"
       ]
+    },
+    {
+      "version": "1.2",
+      "file": "TownBoardOrders-1.2.zip",
+      "changelog": "## Town Board Orders 1.2\n\nFishing and mining orders.\n\n- Willy asks for 10 fish you caught yourself, any kind. Pays 1,500g and a heart of friendship with Willy.\n- Clint asks for 5 gold bars for a big metalwork order. Pays 2,500g and a heart of friendship with Clint. His order shows up from your second year on, once the deeper mines are within reach.\n- Both new orders are in English and German and can come back after they are done, like the six farm orders.\n- The six farm orders are unchanged.",
+      "status": "due",
+      "gameVersions": [
+        "1.6.14",
+        "1.6.15"
+      ]
     }
   ]
 }
