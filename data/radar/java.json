@@ -1,7 +1,7 @@
 {
-  "checked": "2026-12-17",
-  "release": "26.4",
-  "snapshot": "26.4.1-rc-4",
+  "checked": "2026-12-18",
+  "release": "26.4.1",
+  "snapshot": null,
   "packs": {
     "actionbar-coords": {
       "kind": "data",
@@ -9,14 +9,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.4": {
-        "ok": true,
-        "loaded": true,
-        "files": 8,
-        "problems": [],
-        "more": 0
-      },
-      "26.4.1-rc-4": {
+      "26.4.1": {
         "ok": true,
         "loaded": true,
         "files": 8,
@@ -30,14 +23,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.4": {
-        "ok": true,
-        "loaded": true,
-        "files": 17,
-        "problems": [],
-        "more": 0
-      },
-      "26.4.1-rc-4": {
+      "26.4.1": {
         "ok": true,
         "loaded": true,
         "files": 17,
@@ -51,14 +37,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.4": {
-        "ok": true,
-        "loaded": true,
-        "files": 61,
-        "problems": [],
-        "more": 0
-      },
-      "26.4.1-rc-4": {
+      "26.4.1": {
         "ok": true,
         "loaded": true,
         "files": 61,
@@ -72,14 +51,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.4": {
-        "ok": true,
-        "loaded": false,
-        "files": 1,
-        "problems": [],
-        "more": 0
-      },
-      "26.4.1-rc-4": {
+      "26.4.1": {
         "ok": true,
         "loaded": false,
         "files": 1,
@@ -92,14 +64,7 @@
       "serves": [
         "26.4-snapshot-10"
       ],
-      "26.4": {
-        "ok": true,
-        "loaded": true,
-        "files": 18,
-        "problems": [],
-        "more": 0
-      },
-      "26.4.1-rc-4": {
+      "26.4.1": {
         "ok": true,
         "loaded": true,
         "files": 18,
@@ -113,14 +78,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.4": {
-        "ok": true,
-        "loaded": true,
-        "files": 20,
-        "problems": [],
-        "more": 0
-      },
-      "26.4.1-rc-4": {
+      "26.4.1": {
         "ok": true,
         "loaded": true,
         "files": 20,
@@ -134,14 +92,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.4": {
-        "ok": true,
-        "loaded": true,
-        "files": 23,
-        "problems": [],
-        "more": 0
-      },
-      "26.4.1-rc-4": {
+      "26.4.1": {
         "ok": true,
         "loaded": true,
         "files": 23,
@@ -155,14 +106,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.4": {
-        "ok": true,
-        "loaded": true,
-        "files": 13,
-        "problems": [],
-        "more": 0
-      },
-      "26.4.1-rc-4": {
+      "26.4.1": {
         "ok": true,
         "loaded": true,
         "files": 13,
@@ -176,14 +120,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.4": {
-        "ok": true,
-        "loaded": true,
-        "files": 424,
-        "problems": [],
-        "more": 0
-      },
-      "26.4.1-rc-4": {
+      "26.4.1": {
         "ok": true,
         "loaded": true,
         "files": 424,
@@ -197,14 +134,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.4": {
-        "ok": true,
-        "loaded": true,
-        "files": 12,
-        "problems": [],
-        "more": 0
-      },
-      "26.4.1-rc-4": {
+      "26.4.1": {
         "ok": true,
         "loaded": true,
         "files": 12,
@@ -218,14 +148,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.4": {
-        "ok": true,
-        "loaded": true,
-        "files": 252,
-        "problems": [],
-        "more": 0
-      },
-      "26.4.1-rc-4": {
+      "26.4.1": {
         "ok": true,
         "loaded": true,
         "files": 252,
@@ -239,14 +162,7 @@
         "1.21.1",
         "26.3"
       ],
-      "26.4": {
-        "ok": true,
-        "loaded": true,
-        "files": 8,
-        "problems": [],
-        "more": 0
-      },
-      "26.4.1-rc-4": {
+      "26.4.1": {
         "ok": true,
         "loaded": true,
         "files": 8,
@@ -305,9 +221,5 @@
       "note": "a mod is compiled per Minecraft version; it needs its own build for a new one"
     }
   },
-  "next": {
-    "from": "26.4",
-    "to": "26.4.1-rc-4",
-    "adds": {}
-  }
+  "next": null
 }
