@@ -442,11 +442,17 @@
     "cfName": "Basketball skins",
     "projectId": 1535492,
     "status": "published",
-    "version": "1.0",
-    "lastPublishedAt": "2026-05-06T14:07:01.363Z",
-    "nextUpdateDue": "2026-05-29T14:15:18.048Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.1",
+    "lastPublishedAt": "2026-12-18T17:32:02.567Z",
+    "nextUpdateDue": "2027-01-10T21:27:11.929Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10416450,
+        "version": "1.1",
+        "uploadedAt": "2026-12-18T17:32:02.567Z"
+      }
+    ],
     "game": "bedrock"
   },
   {

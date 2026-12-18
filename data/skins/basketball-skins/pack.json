@@ -68,15 +68,17 @@
           "story": "The bearded giant of the Red Mesa Coyotes plants himself under the basket like a canyon wall, and nothing gets past him."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Basketball_Skin_Pack_V1_1_Complete.mcpack",
+      "status": "published",
       "note": "The new season tips off under the city lights, and three new players walk onto the court: a high-flying dunker, an ice-cold shooter and a centre nobody can move.",
       "media": [
         "media/v1.1-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10416450,
+      "publishedAt": "2026-12-18T17:32:02.567Z",
+      "forged": true,
+      "changelog": "## V1.1 — Tip-Off Night\n\n3 new skins join the pack: Comet Flyer, Frost Guard and Canyon Center.\n\nThe new season tips off under the city lights, and three new players walk onto the court: a high-flying dunker, an ice-cold shooter and a centre nobody can move.\n\nNew skins:\n- **Comet Flyer** — The star of the Harbor City Comets jumps so high that the crowd swears his teal sleeve leaves a trail across the rim.\n- **Frost Guard** — The point guard of the Glacier Bay Lynx never blinks behind his sport goggles, and his free throws are as cold as the bay in January.\n- **Canyon Center** — The bearded giant of the Red Mesa Coyotes plants himself under the basket like a canyon wall, and nothing gets past him.\n\nThis download contains all 6 skins of the pack, so new players get everything in one file.\n\n![V1.1 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/basketball-skins/media/v1.1-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -173,5 +175,6 @@
     "26.10"
   ],
   "logoPrompt": "Square logo: a blocky Minecraft-style basketball player with dark brown skin, short black hair and a black beard, wearing a black jersey with a crimson-and-gold circular C emblem on the chest, gold trim on the collar and shorts, a gold chain, black shorts and black sneakers with gold accents. He holds an orange basketball. Dramatic warm gold rim light and a soft spotlight from above, dark empty gym background with faint court lines, cinematic, NO text.",
-  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style basketball players standing side by side on a moody night court lit by flickering arena lights. Left: bearded player with dark brown skin in a cream/pale gold jersey with a purple number 23, purple trim, a white arm sleeve on one arm, pale gold shorts and purple sneakers. Center: player with brown skin in a bright yellow-gold jersey with a white number 24, one purple sleeve, purple trim on the shorts, black-and-white sneakers. Right: bearded player with dark brown skin and black hair in a black jersey with a crimson-and-gold C emblem, gold trim, a gold chain, black shorts and black sneakers with gold accents. Background: an old gym opening onto a cracked outdoor blacktop under the moon, a hoop and scoreboard glowing faintly. Big stylised title text \"BASKETBALL SKINS\" in bold sporty letters at the top."
+  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style basketball players standing side by side on a moody night court lit by flickering arena lights. Left: bearded player with dark brown skin in a cream/pale gold jersey with a purple number 23, purple trim, a white arm sleeve on one arm, pale gold shorts and purple sneakers. Center: player with brown skin in a bright yellow-gold jersey with a white number 24, one purple sleeve, purple trim on the shorts, black-and-white sneakers. Right: bearded player with dark brown skin and black hair in a black jersey with a crimson-and-gold C emblem, gold trim, a gold chain, black shorts and black sneakers with gold accents. Background: an old gym opening onto a cracked outdoor blacktop under the moon, a hoop and scoreboard glowing faintly. Big stylised title text \"BASKETBALL SKINS\" in bold sporty letters at the top.",
+  "collection": "media/collection.png"
 }
