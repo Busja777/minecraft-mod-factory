@@ -17,12 +17,21 @@
 //   Flavoured goods: Wine (192625) → Wein (de 29990) · Juice (190319) → Saft (de 29582) ·
 //     Jellies and Pickles (191929) → Gelees und Eingelegtes (de 30213: "Gelee", "Eingelegtes") ·
 //     Dried Fruit (189759) → Trockenfrüchte (de 27160) · Honey (193293) → Honig (de 29352)
+//   1.1, fruit trees: Fruit Trees → Obstbäume (de: "Obstbaum") · Apple → Apfel · Apricot → Aprikose ·
+//     Cherry → Kirsche · Orange → Orange · Peach → Pfirsich · Pomegranate → Granatapfel
+//     (German names as in the item lists of de.stardewvalleywiki.com; not re-read for 1.1, the
+//     wiki could not be reached)
 //   Gus: villager names stay English in German.
 
 export const CONFIG_DE = {
   Crops: {
     name: 'Preise für Nutzpflanzen',
     description: 'Verkaufspreis von Nutzpflanzen (Gemüse, Früchte und Blumen vom Feld) in Prozent des normalen Preises. Wein, Saft, Gelee, Eingelegtes, Trockenfrüchte und Honig von Blumen richten sich nach dem Preis der Nutzpflanze und ändern sich mit. 100 ist das normale Spiel.',
+    values: { 75: '75 %', 100: '100 % (normal)', 125: '125 %', 150: '150 %' }
+  },
+  FruitTrees: {
+    name: 'Preise für Obst von Bäumen',
+    description: 'Verkaufspreis von Obst der Obstbäume (Apfel, Aprikose, Kirsche, Orange, Pfirsich, Granatapfel) in Prozent des normalen Preises. Wein, Saft, Gelee und Trockenfrüchte daraus ändern sich mit. 100 ist das normale Spiel.',
     values: { 75: '75 %', 100: '100 % (normal)', 125: '125 %', 150: '150 %' }
   },
   AnimalProducts: {
