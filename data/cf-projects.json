@@ -522,11 +522,17 @@
     "cfName": "Cosy Sleeper",
     "projectId": 1544656,
     "status": "published",
-    "version": "1.0",
-    "lastPublishedAt": "2026-05-16T09:51:47.950Z",
-    "nextUpdateDue": "2026-06-09T12:21:19.680Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.1",
+    "lastPublishedAt": "2026-12-19T18:43:36.799Z",
+    "nextUpdateDue": "2027-01-14T00:08:18.338Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10450353,
+        "version": "1.1",
+        "uploadedAt": "2026-12-19T18:43:36.799Z"
+      }
+    ],
     "game": "bedrock"
   },
   {

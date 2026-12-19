@@ -86,15 +86,17 @@
           "story": "She counts sheep every night until she is the sheep, curled up in a woolly onesie with floppy grey ears."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Cosy_Sleeper_V1_1_Complete.mcpack",
+      "status": "published",
       "note": "The lamps go off and three new sleepyheads shuffle into the pack: a stargazer in a drooping nightcap, a very tired pyjama fan and a little sheep who counts herself to sleep.",
       "media": [
         "media/v1.1-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10450353,
+      "publishedAt": "2026-12-19T18:43:36.799Z",
+      "forged": true,
+      "changelog": "## V1.1 — Lights Out\n\n3 new skins join the pack: Starry Nightcap, Mint Stripe Pyjamas and Counting Sheep.\n\nThe lamps go off and three new sleepyheads shuffle into the pack: a stargazer in a drooping nightcap, a very tired pyjama fan and a little sheep who counts herself to sleep.\n\nNew skins:\n- **Starry Nightcap** — She falls asleep counting the yellow stars on her midnight pyjamas, and the pompom of her nightcap always ends up on her ear.\n- **Mint Stripe Pyjamas** — He has worn his mint striped pyjamas for three lazy days in a row, and his bed hair has stopped listening to the comb.\n- **Counting Sheep** — She counts sheep every night until she is the sheep, curled up in a woolly onesie with floppy grey ears.\n\nThis download contains all 9 skins of the pack, so new players get everything in one file.\n\n![V1.1 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/cosy-sleeper/media/v1.1-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -177,5 +179,6 @@
     "26.13"
   ],
   "logoPrompt": "Square logo, a single blocky Minecraft-style character in a fuzzy, textured red wool hooded onesie covering the whole body. Only a small skin-toned face shows through the hood, with wide dark eyes, rosy pink cheeks and a big open grin full of white teeth. Soft warm candle-like glow around the character's edges as if lit by a bedside lamp, dark midnight-blue background with faint drifting dust motes, cosy and a little mysterious, centred composition, no text.",
-  "coverPrompt": "Wide cinematic cover image, three blocky Minecraft-style characters standing side by side, each in a fuzzy, textured hooded wool onesie covering the whole body with only a small skin-toned face visible: left, a bright red sweater with wide eyes, rosy cheeks and a toothy grin; centre, a golden yellow sweater with both eyes peacefully closed and a small smile; right, a violet purple sweater with light blue tears under its eyes and an open mouth. Background: a dim moonlit Minecraft bedroom with wool beds, a glowing lantern and stars through the window, warm soft light. Title text \"Cosy Sleeper\" in big rounded, stitched wool-yarn style letters across the top."
+  "coverPrompt": "Wide cinematic cover image, three blocky Minecraft-style characters standing side by side, each in a fuzzy, textured hooded wool onesie covering the whole body with only a small skin-toned face visible: left, a bright red sweater with wide eyes, rosy cheeks and a toothy grin; centre, a golden yellow sweater with both eyes peacefully closed and a small smile; right, a violet purple sweater with light blue tears under its eyes and an open mouth. Background: a dim moonlit Minecraft bedroom with wool beds, a glowing lantern and stars through the window, warm soft light. Title text \"Cosy Sleeper\" in big rounded, stitched wool-yarn style letters across the top.",
+  "collection": "media/collection.png"
 }
