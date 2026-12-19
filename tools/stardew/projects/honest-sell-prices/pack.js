@@ -84,6 +84,22 @@
 //   Krobus' Void Egg (5,000g) and Marnie's Golden Egg (100,000g) make mayonnaise worth far less.
 //   Cactus Fruit (Sandy, 150g) already makes more valuable wine and jelly in the normal game; the
 //   pack keeps its price as it is, so that does not grow.
+//
+// 1.1: a fourth setting, FruitTrees, for the fruit of the six fruit trees Pierre sells saplings for
+// (Apple, Apricot, Cherry, Orange, Peach, Pomegranate). Same levels and same mechanism as the other
+// groups: one Price field per item in Data/Objects, one patch per level, nothing at 100 %.
+// - Vanilla prices: the {{tprice|<sell price>}} values of the Traveling Cart page (revision 192698),
+//   the table that tools/stardew/projects/fair-traveling-cart/pack.js already copies (Apple 100,
+//   Apricot 50, Cherry 80, Orange 100, Peach 140, Pomegranate 140).
+// - Bonus: Tiller, like the field crops; tree fruit is category Fruit (-79) and not foraged
+//   (Farming skill and Modding:Items pages above). No shop in the list above sells any of them, so
+//   no price needs a cap; the Traveling Cart rule still protects them (checked below).
+// - Wine, juice, jelly and dried fruit made from them take their price from the fruit, so they
+//   follow this setting, as with the crops.
+// - Its own setting instead of joining Crops: configs saved with 1.0 keep exactly the prices they
+//   had, and the new field starts at 100 % (the normal game).
+// - Banana and Mango (Ginger Island) stay out for now: their prices are not in a table of the repo
+//   and the wiki could not be read when 1.1 was built (LEFT_OUT).
 
 import { CONFIG_DE } from './de.js';
 
@@ -103,6 +119,12 @@ export const GROUPS = {
       Grape: 80, Pumpkin: 320, Yam: 160,
       // Special
       'Ancient Fruit': 550, Pineapple: 300, 'Taro Root': 100, 'Sweet Gem Berry': 3000, 'Tea Leaves': 50
+    }
+  },
+  FruitTrees: {
+    bonus: 1.1, // Tiller
+    items: {
+      Apple: 100, Apricot: 50, Cherry: 80, Orange: 100, Peach: 140, Pomegranate: 140
     }
   },
   AnimalProducts: {
@@ -139,7 +161,9 @@ export const LEFT_OUT = {
   'Cactus Fruit': 'Sandy sells it for 150g and its wine already sells for more',
   Oil: 'Pierre sells it for 200g, JojaMart sells Sunflower Seeds (one Oil each) for 125g',
   Vinegar: 'Pierre sells it for 200g and Rice (two Vinegar) for 200g',
-  Coffee: 'not an artisan good; Gus sells it for 300g'
+  Coffee: 'not an artisan good; Gus sells it for 300g',
+  Banana: 'island fruit tree; price not yet taken from a documented table',
+  Mango: 'island fruit tree; price not yet taken from a documented table'
 };
 
 // Gold prices shops ask for items of the groups (sources in the header). [shop, price]
@@ -168,6 +192,11 @@ export const CONFIG = {
     Default: DEFAULT,
     Description: 'Sell price of crops (vegetables, fruit and flowers from the field) in percent of the normal price. Wine, juice, jelly, pickles, dried fruit and flower honey take their price from the crop and change with it. 100 is the normal game.'
   },
+  FruitTrees: {
+    AllowValues: Object.keys(LEVELS).join(', '),
+    Default: DEFAULT,
+    Description: 'Sell price of fruit from the fruit trees (apple, apricot, cherry, orange, peach, pomegranate) in percent of the normal price. Wine, juice, jelly and dried fruit made from them change with it. 100 is the normal game.'
+  },
   AnimalProducts: {
     AllowValues: Object.keys(LEVELS).join(', '),
     Default: DEFAULT,
@@ -182,10 +211,11 @@ export const CONFIG = {
 const LABELS = { 75: '75 %', 100: '100 % (normal)', 125: '125 %', 150: '150 %' };
 export const CONFIG_TEXT = {
   Crops: { name: 'Crop prices', values: LABELS },
+  FruitTrees: { name: 'Tree fruit prices', values: LABELS },
   AnimalProducts: { name: 'Animal product prices', values: LABELS },
   ArtisanGoods: { name: 'Artisan goods prices', values: LABELS }
 };
-const LOG_NAMES = { Crops: 'Crop', AnimalProducts: 'Animal product', ArtisanGoods: 'Artisan goods' };
+const LOG_NAMES = { Crops: 'Crop', FruitTrees: 'Tree fruit', AnimalProducts: 'Animal product', ArtisanGoods: 'Artisan goods' };
 
 // texts: field → { name, description, values: { <AllowValues value>: label } }
 // → { 'config.<field>.name', 'config.<field>.description', 'config.<field>.values.<value>' }

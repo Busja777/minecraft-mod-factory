@@ -14,6 +14,16 @@
         "1.6.14",
         "1.6.15"
       ]
+    },
+    {
+      "version": "1.1",
+      "file": "HonestSellPrices-1.1.zip",
+      "changelog": "## Honest Sell Prices 1.1\n\nFruit trees get their own setting.\n\n- New setting \"Tree fruit prices\" for apples, apricots, cherries, oranges, peaches and pomegranates: 75 %, 100 % (default, the normal game), 125 % or 150 %, like the other three groups.\n- Wine, juice, jelly and dried fruit made from that fruit follow the new price.\n- The Tiller profession and fruit quality still apply on top.\n- In English and German in the config menu.\n- Your saved settings stay as they are; the new setting starts at 100 %, so nothing changes until you pick a level.\n- Banana and mango keep their normal price for now.",
+      "status": "due",
+      "gameVersions": [
+        "1.6.14",
+        "1.6.15"
+      ]
     }
   ]
 }
