@@ -1,6 +1,7 @@
 // Seasonal Care Packages: twice a season a friendly villager sends a short letter with a small parcel
 // of seasonal goods. Eight letters (two per season), each once per save, on day 10 and day 20 of its
-// season. No money, nothing beyond a few forage items, crops or treats.
+// season, and since 1.3 four more from year 2 on (day 5). No money, nothing beyond a few forage
+// items, crops, treats or farm goods.
 //
 // How the letters are sent (Stardew Valley 1.6, documented on the wiki, not tested in the game):
 // - The letters are Data/mail entries ("<text>[#]<letter name>", @ = player name, ^ = line break).
@@ -38,10 +39,26 @@
 // Star 25; https://stardewvalleywiki.com/Festivals). Their parcels are farm goods: crops, eggs,
 // milk and cheese; their sell prices are the ones Honest Sell Prices documents with their wiki
 // revisions (Crops 193979, Animals 195447, Artisan Goods 195351).
+//
+// 1.3, year two: Evelyn, Gus, Caroline and Marnie write a second letter, from year 2 on, on day 5
+// of their season. Condition "SEASON_DAY <season> 5, YEAR 2, PLAYER_HAS_MET Current <sender>,
+// PLAYER_HAS_MAIL Current {{ModId}}_<their 1.0 letter>": YEAR <min> without a max is "this year or
+// later" (Modding:Game_state_queries, Date & time), and PLAYER_HAS_MAIL with its default type Any
+// includes the received list (same page, revision 193977, as noted in Museum Rewards Plus). So the
+// year-two letter never comes before the first one: a sender met late in year 1 sends the first
+// letter on day 10 of year 2 and the second one on day 5 of the following year. Day 5 rather than
+// day 10: two letters from the same sender can never arrive on the same morning, and day 5 is no
+// festival day in any season (list above). Same rules: once per save, at most 300g per choice, no
+// money. Their parcels are again goods the sender would have at hand, with the sell prices that
+// Honest Sell Prices documents (same revisions as above): flowers and a cauliflower from Evelyn,
+// hot peppers, radishes or a melon from Gus, tea leaves, green tea or amaranth from Caroline, large
+// eggs, goat milk or mayonnaise from Marnie. The 1.0 and 1.2 letters keep their IDs and days.
 
 import { DE, SEASONS_DE } from './de.js';
 
-export const DAYS = [10, 20]; // no festival falls on day 10 or 20 of any season (https://stardewvalleywiki.com/Festivals)
+export const DAYS = [5, 10, 20]; // no festival falls on day 5, 10 or 20 of any season (https://stardewvalleywiki.com/Festivals)
+// since 1.3: letters for year 2 on (day 5), each waits for the sender's first letter
+export const YEAR_TWO = { spring3: 'spring', summer3: 'summer', fall3: 'fall', winter3: 'winter' };
 export const MAX_VALUE = 300;
 
 // sell prices (base quality) from the item pages on the wiki
@@ -54,7 +71,12 @@ export const PRICES = {
   '(O)24': 35, '(O)192': 80, '(O)250': 110,
   '(O)256': 60, '(O)270': 50, '(O)258': 50,
   '(O)282': 75, '(O)272': 60, '(O)280': 160,
-  '(O)176': 50, '(O)184': 125, '(O)424': 230
+  '(O)176': 50, '(O)184': 125, '(O)424': 230,
+  // since 1.3 (same source)
+  '(O)591': 30, '(O)597': 50, '(O)190': 175,
+  '(O)260': 40, '(O)264': 90, '(O)254': 250,
+  '(O)815': 50, '(O)614': 100, '(O)300': 150,
+  '(O)174': 95, '(O)436': 225, '(O)306': 190
 };
 
 // letter key → season, day, sender, the three possible parcels [item ID, count], letter text, title.
@@ -124,6 +146,39 @@ export const PACKAGES = {
     items: [['(O)176', 5], ['(O)184', 2], ['(O)424', 1]],
     text: "Hi @!^^I stocked up the kitchen for winter and ended up with way too much. I had a feeling someone out on the farm could use a little extra warmth this month.^^Stay cozy!^^   -Emily",
     title: 'A Winter Parcel From Emily'
+  },
+  // since 1.3: year two, on day 5, from the senders of the 1.0 letters
+  spring3: {
+    season: 'spring',
+    day: 5,
+    from: 'Evelyn',
+    items: [['(O)591', 5], ['(O)597', 3], ['(O)190', 1]],
+    text: "Dear @,^^Can you believe it has been a whole year since I sent you that first parcel? The flowers are coming up again, and George grumbles about the bees, as he does every spring.^^I picked a little something from the garden for you. Thank you for bringing the old farm back to life.^^   -Evelyn",
+    title: 'A Second Spring Parcel From Evelyn'
+  },
+  summer3: {
+    season: 'summer',
+    day: 5,
+    from: 'Gus',
+    items: [['(O)260', 5], ['(O)264', 3], ['(O)254', 1]],
+    text: "Hey, @!^^Another summer, and you're still out there working the land. The whole saloon is impressed. I had more fresh produce in the kitchen than I could cook this week, so I set some aside for you.^^Spicy, crunchy or sweet, let it be a surprise.^^   -Your friend, Gus",
+    title: 'A Second Summer Parcel From Gus'
+  },
+  fall3: {
+    season: 'fall',
+    day: 5,
+    from: 'Caroline',
+    items: [['(O)815', 5], ['(O)614', 2], ['(O)300', 2]],
+    text: "Dear @,^^Fall is here again, my favorite time for a warm cup and a quiet afternoon. My little garden did well this year, so I packed a bit of it for you.^^If you ever want to sit and talk over tea, you know where to find me.^^   -Caroline",
+    title: 'A Second Fall Parcel From Caroline'
+  },
+  winter3: {
+    season: 'winter',
+    day: 5,
+    from: 'Marnie',
+    items: [['(O)174', 3], ['(O)436', 1], ['(O)306', 1]],
+    text: "Dear @,^^Your second winter in the valley! The animals and I have settled in for the cold, and they've been generous lately, so I put a little extra aside for you.^^Don't forget to bring your own animals in when the wind turns sharp.^^   -Marnie",
+    title: 'A Second Winter Parcel From Marnie'
   }
 };
 
@@ -139,6 +194,9 @@ export default async function ({ items, npcs }) {
   for (const [key, p] of Object.entries(PACKAGES)) {
     const { season } = p;
     if (!SEASONS_DE[season]) throw new Error(`${key}: unknown season ${season}`);
+    const first = YEAR_TWO[key];
+    if ((p.day === 5) !== Boolean(first)) throw new Error(`${key}: day 5 is for the year-two letters only`);
+    if (first && (PACKAGES[first]?.from !== p.from || PACKAGES[first].season !== season)) throw new Error(`${key}: a year-two letter comes from the sender of the first ${season} letter`);
     if (!DAYS.includes(p.day)) throw new Error(`${key}: day ${p.day} is not one of ${DAYS.join(', ')}`);
     if (slots.has(`${season} ${p.day}`)) throw new Error(`${key}: two letters on ${season} ${p.day}`);
     slots.add(`${season} ${p.day}`);
@@ -170,7 +228,9 @@ export default async function ({ items, npcs }) {
     triggers[id] = {
       Id: id,
       Trigger: 'DayStarted',
-      Condition: `SEASON_DAY ${season} ${p.day}, PLAYER_HAS_MET Current ${p.from}`,
+      Condition: first
+        ? `SEASON_DAY ${season} ${p.day}, YEAR 2, PLAYER_HAS_MET Current ${p.from}, PLAYER_HAS_MAIL Current {{ModId}}_${cap(first)}`
+        : `SEASON_DAY ${season} ${p.day}, PLAYER_HAS_MET Current ${p.from}`,
       Actions: [`AddMail Current ${id} Now`]
     };
   }
@@ -181,7 +241,7 @@ export default async function ({ items, npcs }) {
       Format: '2.9.0',
       Changes: [
         { LogName: 'Care package letters', Action: 'EditData', Target: 'Data/mail', Entries: mail },
-        { LogName: 'Send a parcel on day 10 and day 20 of each season', Action: 'EditData', Target: 'Data/TriggerActions', Entries: triggers }
+        { LogName: 'Send a parcel on day 10 and day 20 of each season, and on day 5 from year 2 on', Action: 'EditData', Target: 'Data/TriggerActions', Entries: triggers }
       ]
     },
     'i18n/default.json': i18n,
