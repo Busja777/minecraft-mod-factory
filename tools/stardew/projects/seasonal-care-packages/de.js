@@ -15,6 +15,8 @@
 // 1.2: Jodi, Lewis, Leah and Emily keep their English names in the German game, like the senders
 // above (the German wiki was not reachable in the night session that wrote these letters, so no
 // revisions here). The new letters name no item and no place either.
+// 1.3: the year-two letters of Evelyn, Gus, Caroline and Marnie, same rules; "die Kneipe" as above,
+// George as above. No item names (the parcel stays a surprise).
 
 // season → [German letter text (signed), title]
 export const DE = {
@@ -34,7 +36,16 @@ export const DE = {
   fall2: ['Hallo @,^^jemand hat mir eine Schnitzerei mit einem ganzen Korb Gemüse bezahlt, viel mehr, als ein Mensch allein essen kann. Ich teile lieber mit jemandem aus der Nachbarschaft, als etwas verderben zu lassen.^^Genieß die bunten Herbstfarben da draußen!^^   -Leah',
     'Ein Herbstpaket von Leah'],
   winter2: ['Hallo @!^^Ich habe die Küche für den Winter gefüllt und am Ende viel zu viel gekauft. Ich hatte so ein Gefühl, dass jemand draußen auf der Farm diesen Monat ein bisschen extra Wärme gebrauchen kann.^^Mach es dir gemütlich!^^   -Emily',
-    'Ein Winterpaket von Emily']
+    'Ein Winterpaket von Emily'],
+  // since 1.3: year two
+  spring3: ['Hallo @,^^kaum zu glauben, dass es schon ein ganzes Jahr her ist, seit ich dir das erste Paket geschickt habe! Die Blumen kommen wieder, und George schimpft über die Bienen, wie jeden Frühling.^^Ich habe dir etwas aus dem Garten gepflückt. Danke, dass du die alte Farm wieder zum Leben erweckt hast.^^   -Evelyn',
+    'Ein zweites Frühlingspaket von Evelyn'],
+  summer3: ['Hallo @!^^Wieder ein Sommer, und du bist immer noch da draußen und bewirtschaftest das Land. Die ganze Kneipe ist beeindruckt. Diese Woche hatte ich mehr frisches Gemüse in der Küche, als ich kochen konnte, also habe ich dir etwas davon beiseitegelegt.^^Scharf, knackig oder süß, lass dich überraschen.^^   -Dein Freund Gus',
+    'Ein zweites Sommerpaket von Gus'],
+  fall3: ['Hallo @,^^der Herbst ist wieder da, meine liebste Zeit für eine warme Tasse und einen ruhigen Nachmittag. Mein kleiner Garten hat dieses Jahr gut getragen, also habe ich dir etwas davon eingepackt.^^Wenn du mal bei einem Tee plaudern möchtest, weißt du ja, wo du mich findest.^^   -Caroline',
+    'Ein zweites Herbstpaket von Caroline'],
+  winter3: ['Hallo @,^^dein zweiter Winter im Tal! Die Tiere und ich haben uns auf die Kälte eingestellt, und sie waren in letzter Zeit fleißig, also habe ich dir ein bisschen extra beiseitegelegt.^^Vergiss nicht, deine eigenen Tiere hereinzuholen, wenn der Wind scharf wird.^^   -Marnie',
+    'Ein zweites Winterpaket von Marnie']
 };
 
 // season → its German name (Jahreszeiten, de 29775); every title names it

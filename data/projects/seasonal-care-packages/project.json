@@ -34,6 +34,16 @@
         "1.6.14",
         "1.6.15"
       ]
+    },
+    {
+      "version": "1.3",
+      "file": "SeasonalCarePackages-1.3.zip",
+      "changelog": "## Seasonal Care Packages 1.3\n\nYear two: the first senders write again.\n\n- From your second year on, Evelyn, Gus, Caroline and Marnie each send a second letter with a new parcel, on day 5 of their season.\n- New parcels: tulips, blue jazz or a cauliflower from Evelyn, hot peppers, radishes or a melon from Gus, tea leaves, green tea or amaranth from Caroline, and large eggs, goat milk or mayonnaise from Marnie. One of three, as before.\n- A second letter only comes after you got that sender's first one, so they always arrive in order and never on the same day.\n- Same rules as before: each letter arrives once per save, no money, and no parcel is worth more than 300g.\n- The new letters are in English and German. All letters from 1.0 to 1.2 stay as they are, on the same days.",
+      "status": "due",
+      "gameVersions": [
+        "1.6.14",
+        "1.6.15"
+      ]
     }
   ]
 }
