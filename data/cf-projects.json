@@ -368,11 +368,17 @@
     "cfName": "Abandoned Magic Mages",
     "projectId": 1505098,
     "status": "published",
-    "version": "1.1",
-    "lastPublishedAt": "2026-05-18T16:44:07.213Z",
-    "nextUpdateDue": "2026-06-10T01:25:12.283Z",
-    "updateCount": 0,
-    "files": [],
+    "version": "1.2",
+    "lastPublishedAt": "2026-12-20T17:09:44.400Z",
+    "nextUpdateDue": "2027-01-13T01:28:51.887Z",
+    "updateCount": 1,
+    "files": [
+      {
+        "fileId": 10473541,
+        "version": "1.2",
+        "uploadedAt": "2026-12-20T17:09:44.400Z"
+      }
+    ],
     "game": "bedrock"
   },
   {

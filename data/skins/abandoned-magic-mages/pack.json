@@ -119,15 +119,17 @@
           "story": "The serpents of the flooded cellar taught her their language, and the fangs on her cobra hood are the only thing they asked for in return."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Mystical_Mages_Pack_V1_2_Complete.mcpack",
+      "status": "published",
       "note": "When the academy fell silent, three mages pulled up their hoods and kept practising in the dark: a hermit of the moon, a hexer of blood and a mystic who speaks with serpents.",
       "media": [
         "media/v1.2-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10473541,
+      "publishedAt": "2026-12-20T17:09:44.400Z",
+      "forged": true,
+      "changelog": "## V1.2 — The Hooded Circle\n\n3 new skins join the pack: Moonveil Hermit, Bloodthorn Hexer and Venom Mystic.\n\nWhen the academy fell silent, three mages pulled up their hoods and kept practising in the dark: a hermit of the moon, a hexer of blood and a mystic who speaks with serpents.\n\nNew skins:\n- **Moonveil Hermit** — She hid in the empty observatory for a hundred nights, and now the pale crescent she prayed to shines on her own chest.\n- **Bloodthorn Hexer** — He traded his voice for a curse, so he hides his mouth behind a crimson veil and lets the thorns on his chest speak for him.\n- **Venom Mystic** — The serpents of the flooded cellar taught her their language, and the fangs on her cobra hood are the only thing they asked for in return.\n\nThis download contains all 12 skins of the pack, so new players get everything in one file.\n\n![V1.2 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/abandoned-magic-mages/media/v1.2-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -217,5 +219,6 @@
     "26.13"
   ],
   "logoPrompt": "Square logo: a single blocky Minecraft-style mage figure in near-black navy robes, glowing ice-blue eyes, an ice-blue glowing core on the chest and bright ice-blue light pooling in both hands, scattered small frost-blue glowing pixels on the robe, dramatic rim light and soft blue haze, pitch-dark background, centered composition, NO text.",
-  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style mages standing side by side in the ruined hall of an abandoned magic tower at night. Left: Ember Oracle in dark reddish-brown robes with glowing orange eyes, chest sparks and hands. Center: Void Prophet in deep purple-black robes with glowing violet eyes, chest and hands. Right: Frostweaver in near-black navy robes with glowing ice-blue eyes, chest core and hands. Broken bookshelves, cracked arched windows with moonlight, floating dust, coloured glow reflecting on the stone floor. Big stylised glowing letters at the top reading \"Abandoned Magic Mages\"."
+  "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style mages standing side by side in the ruined hall of an abandoned magic tower at night. Left: Ember Oracle in dark reddish-brown robes with glowing orange eyes, chest sparks and hands. Center: Void Prophet in deep purple-black robes with glowing violet eyes, chest and hands. Right: Frostweaver in near-black navy robes with glowing ice-blue eyes, chest core and hands. Broken bookshelves, cracked arched windows with moonlight, floating dust, coloured glow reflecting on the stone floor. Big stylised glowing letters at the top reading \"Abandoned Magic Mages\".",
+  "collection": "media/collection.png"
 }
