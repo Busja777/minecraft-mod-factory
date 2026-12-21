@@ -100,6 +100,19 @@
 //   had, and the new field starts at 100 % (the normal game).
 // - Banana and Mango (Ginger Island) stay out for now: their prices are not in a table of the repo
 //   and the wiki could not be read when 1.1 was built (LEFT_OUT).
+//
+// 1.2: presets. A fifth setting, Preset, sets all four groups at once: Custom (default: each group
+// as set in its own setting, exactly as in 1.1), 75, 125 or 150 (every group at that level).
+// - No new mechanism: each Price patch of a group and level now has two forms, one with
+//   When { Preset: Custom, <group>: <level> } and one with When { Preset: <level> }. Several
+//   conditions in one When must all match (author-guide.md#conditions), and only one Preset value
+//   can be set, so at most one price patch per group applies, as before.
+// - The levels and the prices are the same table as before (priceTable), so every fair-play check
+//   and the Beer cap hold for the presets too. There is no preset at 100: "Custom" with the default
+//   settings is the normal game.
+// - Configs saved with 1.1 get the new field at its default, Custom (config.md: a missing field
+//   takes its Default), so their prices stay exactly as they were.
+// - Preset comes first in ConfigSchema, so it is the first line of the config menu.
 
 import { CONFIG_DE } from './de.js';
 
@@ -185,8 +198,17 @@ export const priceOf = (vanilla, share) => Math.max(1, Math.round(vanilla * shar
 // The highest price that, with the bonus, stays below a shop price.
 export const capOf = (shopPrice, bonus) => Math.ceil(shopPrice / bonus) - 1;
 
+// Preset: 'Custom' plus every level but 100; a preset sets all groups to that level.
+export const CUSTOM = 'Custom';
+export const PRESETS = [CUSTOM, ...Object.keys(LEVELS).filter(l => LEVELS[l] !== 1)];
+
 // Config texts: English (the description is the ConfigSchema Description), German in de.js.
 export const CONFIG = {
+  Preset: {
+    AllowValues: PRESETS.join(', '),
+    Default: CUSTOM,
+    Description: 'Sets all four price groups at once. Custom uses each setting below on its own. 75, 125 or 150 puts crops, tree fruit, animal products and artisan goods at that percent of the normal price and ignores the settings below. Beer stays below the 400g Gus asks for it.'
+  },
   Crops: {
     AllowValues: Object.keys(LEVELS).join(', '),
     Default: DEFAULT,
@@ -210,6 +232,7 @@ export const CONFIG = {
 };
 const LABELS = { 75: '75 %', 100: '100 % (normal)', 125: '125 %', 150: '150 %' };
 export const CONFIG_TEXT = {
+  Preset: { name: 'Preset', values: { Custom: 'Custom (settings below)', 75: 'All at 75 %', 125: 'All at 125 %', 150: 'All at 150 %' } },
   Crops: { name: 'Crop prices', values: LABELS },
   FruitTrees: { name: 'Tree fruit prices', values: LABELS },
   AnimalProducts: { name: 'Animal product prices', values: LABELS },
@@ -286,6 +309,9 @@ export default async function ({ items }) {
     }
   }
   for (const name of Object.keys(SHOPS)) if (!seen.has(name)) throw new Error(`${name}: shop price for an item of no group`);
+  if (Object.keys(CONFIG)[0] !== 'Preset' || CONFIG.Preset.Default !== CUSTOM) throw new Error('Preset must be the first setting and default to Custom');
+  if (Object.keys(CONFIG).filter(f => f !== 'Preset').join() !== Object.keys(GROUPS).join()) throw new Error('every group needs exactly one setting besides Preset');
+  for (const p of PRESETS) if (p !== CUSTOM && !(p in LEVELS && LEVELS[p] !== 1)) throw new Error(`preset ${p} is no level`);
 
   // prices and the fair-play checks
   const table = priceTable();
@@ -320,7 +346,14 @@ export default async function ({ items }) {
         Action: 'EditData',
         Target: 'Data/Objects',
         Fields: fields,
-        When: { [field]: level }
+        When: { Preset: CUSTOM, [field]: level }
+      });
+      changes.push({
+        LogName: `${LOG_NAMES[field]} sell prices at ${level} % (preset)`,
+        Action: 'EditData',
+        Target: 'Data/Objects',
+        Fields: fields,
+        When: { Preset: level }
       });
     }
   }
@@ -331,6 +364,10 @@ export default async function ({ items }) {
   const de = configKeys(CONFIG, CONFIG_DE, 'German');
   for (const field of Object.keys(CONFIG)) {
     for (const n of CONFIG[field].Description.match(/\d+/g) || []) if (!CONFIG_DE[field].description.includes(n)) throw new Error(`de.js: ${field}: the German description lacks ${n}`);
+    if (field === 'Preset') {
+      for (const v of PRESETS) if (v !== CUSTOM && !de[`config.Preset.values.${v}`].includes(`${v} %`)) throw new Error(`German label of preset ${v} must name ${v} %`);
+      continue;
+    }
     for (const v of Object.keys(LEVELS)) if (!de[`config.${field}.values.${v}`].startsWith(`${v} %`)) throw new Error(`German label of ${field} ${v} must start with ${v} %`);
   }
   for (const [key, text] of Object.entries(de)) if (/\b(Sie|Ihnen|Ihr|Ihre)\b/.test(text)) throw new Error(`${key}: German config texts use the Du-form`);

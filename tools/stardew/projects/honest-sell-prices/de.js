@@ -22,8 +22,14 @@
 //     (German names as in the item lists of de.stardewvalleywiki.com; not re-read for 1.1, the
 //     wiki could not be reached)
 //   Gus: villager names stay English in German.
+//   1.2, presets: "Vorlage" (setting name), "Eigene" for Custom; all other words as above.
 
 export const CONFIG_DE = {
+  Preset: {
+    name: 'Vorlage',
+    description: 'Stellt alle vier Preisgruppen auf einmal ein. Eigene nimmt jede Einstellung darunter für sich. 75, 125 oder 150 setzt Nutzpflanzen, Obst von Bäumen, Tierprodukte und Handwerkswaren auf so viel Prozent des normalen Preises und übergeht die Einstellungen darunter. Bier bleibt unter den 400g, die Gus dafür verlangt.',
+    values: { Custom: 'Eigene (Einstellungen darunter)', 75: 'Alle auf 75 %', 125: 'Alle auf 125 %', 150: 'Alle auf 150 %' }
+  },
   Crops: {
     name: 'Preise für Nutzpflanzen',
     description: 'Verkaufspreis von Nutzpflanzen (Gemüse, Früchte und Blumen vom Feld) in Prozent des normalen Preises. Wein, Saft, Gelee, Eingelegtes, Trockenfrüchte und Honig von Blumen richten sich nach dem Preis der Nutzpflanze und ändern sich mit. 100 ist das normale Spiel.',

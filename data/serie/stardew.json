@@ -456,8 +456,8 @@
       "art": "CP",
       "was": "Verkaufspreise einstellbar (Ernte, Tierprodukte, Veredeltes)",
       "updates": [
-        "Vorlagen",
         "Banane und Mango (sobald die Preise aus dem Wiki belegt sind)",
+        "Karotte, Sommerkürbis, Brokkoli und Pulvermelone (sobald ihre 1.6-IDs in tools/stardew/data/items.json stehen)",
         "Feinschliff nach Kommentaren"
       ]
     },
