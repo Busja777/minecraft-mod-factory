@@ -122,15 +122,17 @@
           "story": "Behind the golden jackal mask is a hunter who has never once lost a trail in the shifting sand."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Assassin_Skin_Pack_V1_3_Complete.mcpack",
+      "status": "published",
       "note": "Beyond the ruins lies a city buried in sand, and three assassins have walked out of it: a wanderer of the storm, a keeper of the scarab and a hunter in a jackal hood.",
       "media": [
         "media/v1.3-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10507635,
+      "publishedAt": "2026-12-21T18:58:48.345Z",
+      "forged": true,
+      "changelog": "## V1.3 — Sands of the Fallen City\n\n3 new skins join the pack: Sandstorm Assassin, Scarab Assassin and Jackal Assassin.\n\nBeyond the ruins lies a city buried in sand, and three assassins have walked out of it: a wanderer of the storm, a keeper of the scarab and a hunter in a jackal hood.\n\nNew skins:\n- **Sandstorm Assassin** — He crosses the dunes with his face wrapped against the wind, and when the sandstorm clears, his target is already gone.\n- **Scarab Assassin** — Sworn to the golden scarab of the sunken temple, she guards its last chamber from every thief who digs too deep.\n- **Jackal Assassin** — Behind the golden jackal mask is a hunter who has never once lost a trail in the shifting sand.\n\nThis download contains all 10 skins of the pack, so new players get everything in one file.\n\n![V1.3 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/the-ruins-assassins-skinpack/media/v1.3-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -219,5 +221,6 @@
     "26.13"
   ],
   "logoPrompt": "Square logo, single blocky Minecraft-style hooded assassin in deep violet purple robes and hood, face half hidden in hood shadow with dark hair strands, a glowing cyan diagonal slash mark across the chest emitting a dramatic cyan glow, darker purple gloves and boots, pixelated voxel style, dark night background with faint purple mist and crumbling stone silhouettes, rim lighting, no text",
-  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style hooded assassins standing side by side: left, Shadow Assassin in charcoal grey and black robes with a white streak in his hair, brown gloves and boots, a glowing white diagonal slash on his chest; centre, Void Assassin in deep violet purple robes with a glowing cyan diagonal slash on the chest; right, Royal Assassin in dark olive-gold and brown robes with a glowing yellow-gold diagonal slash on the chest. Faces half hidden by hoods. Background of moonlit ancient ruins, broken pillars, drifting fog and embers. Big stylised carved-stone title letters reading \"The Ruins Assassins\" glowing faintly at the top"
+  "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style hooded assassins standing side by side: left, Shadow Assassin in charcoal grey and black robes with a white streak in his hair, brown gloves and boots, a glowing white diagonal slash on his chest; centre, Void Assassin in deep violet purple robes with a glowing cyan diagonal slash on the chest; right, Royal Assassin in dark olive-gold and brown robes with a glowing yellow-gold diagonal slash on the chest. Faces half hidden by hoods. Background of moonlit ancient ruins, broken pillars, drifting fog and embers. Big stylised carved-stone title letters reading \"The Ruins Assassins\" glowing faintly at the top",
+  "collection": "media/collection.png"
 }
