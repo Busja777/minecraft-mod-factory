@@ -168,14 +168,17 @@
           "story": "Ascended MURAMASA lets the curse out: hot pink cracks split his whole armour as the bloodthirsty blade takes over."
         }
       ],
-      "mcpack": "SamuraiSaga_ChapterIV.mcpack",
-      "status": "due",
+      "mcpack": "Samurai_Saga_V1_3_Complete.mcpack",
+      "status": "published",
       "note": "The Evolution Arc: SHINKI, RYUJIN and MURAMASA each come in two forms, a dim sealed form and an ascended form that blazes in a new colour. Once the seal breaks, they can't go back.",
       "media": [
         "media/v1.3-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null
+      "fileId": 10531349,
+      "publishedAt": "2026-12-22T18:13:43.339Z",
+      "sourceMcpack": "SamuraiSaga_ChapterIV.mcpack",
+      "changelog": "## V1.3 — The Evolution Arc\n\n6 new skins join the pack: SHINKI (魂鬼), RYUJIN (龍神) and MURAMASA (村正).\n\nThe Evolution Arc: SHINKI, RYUJIN and MURAMASA each come in two forms, a dim sealed form and an ascended form that blazes in a new colour. Once the seal breaks, they can't go back.\n\nNew skins:\n- **SHINKI (魂鬼) — Sealed** — Sealed SHINKI is a dim crimson ember, his soul-demon chained inside black armour, only faint red eyes betraying it.\n- **SHINKI (魂鬼) — Ascended** — Ascended SHINKI breaks the seal, and blazing gold floods his helmet, chest and limbs like a demon reborn as sun.\n- **RYUJIN (龍神) — Sealed** — Sealed RYUJIN, the dragon god, sleeps behind sky-blue eyes, his power trickling out only through his glowing gauntlets.\n- **RYUJIN (龍神) — Ascended** — Ascended RYUJIN awakens in lime-green fire, dragon scales of light spreading across his chest and helmet.\n- **MURAMASA (村正) — Sealed** — Sealed MURAMASA is almost invisible, a faint purple glow hinting at the cursed blade still hungry inside him.\n- **MURAMASA (村正) — Ascended** — Ascended MURAMASA lets the curse out: hot pink cracks split his whole armour as the bloodthirsty blade takes over.\n\nThis download contains all 17 skins of the pack, so new players get everything in one file.\n\n![V1.3 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/glowing-samurai/media/v1.3-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "U4",
@@ -275,5 +278,6 @@
     "26.40",
     "26.50",
     "26.60"
-  ]
+  ],
+  "collection": "media/collection.png"
 }
