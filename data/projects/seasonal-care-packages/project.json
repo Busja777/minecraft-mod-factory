@@ -44,6 +44,16 @@
         "1.6.14",
         "1.6.15"
       ]
+    },
+    {
+      "version": "1.4",
+      "file": "SeasonalCarePackages-1.4.zip",
+      "changelog": "## Seasonal Care Packages 1.4\n\nA welcome parcel for new farmers.\n\n- On the second morning of a new farm, Mayor Lewis sends a welcome letter with a small starter parcel: ten parsnip seeds, three potatoes or four leeks. One of three, as before.\n- It only comes in spring of year one, once per save. A save that is already past spring 2 of year one does not get it.\n- Same rules as before: no money, and no parcel is worth more than 300g.\n- The new letter is in English and German. All other letters stay as they are, on the same days.",
+      "status": "due",
+      "gameVersions": [
+        "1.6.14",
+        "1.6.15"
+      ]
     }
   ]
 }

@@ -48,9 +48,9 @@
       "art": "CP",
       "was": "Päckchen von Freunden je Jahreszeit",
       "updates": [
-        "Willkommenspaket am ersten Tag (aus Welcome Kit, Nr. 8, zurückgestellt: Fair Play)",
         "Feinschliff nach Kommentaren",
-        "Balance nach Kommentaren"
+        "Balance nach Kommentaren",
+        "Jahr 2 auch für Jodi, Lewis, Leah und Emily (zweiter Brief an einem Tag ohne Fest, wartet auf den ersten, wie 1.3)"
       ],
       "banner": {
         "from": "chatgpt",
@@ -126,7 +126,7 @@
       "slug": "welcome-kit",
       "name": "Welcome Kit",
       "art": "CP",
-      "was": "Startpaket per Post am ersten Tag. ZURÜCKGESTELLT (24.11.): Die Reihe hat schon vier Brief-Pakete (Grandpa's Letters, Seasonal Care Packages, Joja Junk Mail, Villager Birthday Reminders). Ein Paket am ersten Tag passt besser als Update von Seasonal Care Packages (Fair Play: ähnliche Inhalte in ein Projekt).",
+      "was": "Startpaket per Post am ersten Tag. ZURÜCKGESTELLT (24.11.): Die Reihe hat schon vier Brief-Pakete (Grandpa's Letters, Seasonal Care Packages, Joja Junk Mail, Villager Birthday Reminders). Ein Paket am ersten Tag passt besser als Update von Seasonal Care Packages (Fair Play: ähnliche Inhalte in ein Projekt). UMGESETZT (23.12.) als Seasonal Care Packages V1.4: Willkommensbrief von Lewis am 2. Frühlingstag im Jahr 1.",
       "updates": [
         "drei Größen",
         "je Jahreszeit",
