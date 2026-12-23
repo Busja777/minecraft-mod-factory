@@ -53,12 +53,25 @@
 // Honest Sell Prices documents (same revisions as above): flowers and a cauliflower from Evelyn,
 // hot peppers, radishes or a melon from Gus, tea leaves, green tea or amaranth from Caroline, large
 // eggs, goat milk or mayonnaise from Marnie. The 1.0 and 1.2 letters keep their IDs and days.
+//
+// 1.4, welcome parcel (the idea of the set-aside Welcome Kit, Nr. 8 of the plan, which fits better
+// here: similar content in one project): Mayor Lewis sends a welcome letter with a small starter
+// parcel on the second morning of a new farm. Condition "SEASON_DAY spring 2, YEAR 1 1" (first year
+// only, as Grandpa's Letters and Joja Junk Mail use it), no PLAYER_HAS_MET: Lewis greets every new
+// farmer on arrival, and the letter does not claim that the player talked to him. Day 2 rather than
+// day 1: the first morning starts right after the arrival, and day 2 is a normal morning; it is no
+// festival day (list above) and no other letter of this pack falls on it. A save that is already past
+// spring 2 of year 1 does not get it (a welcome letter in year 3 would make no sense). Same rules:
+// once per save, at most 300g per choice, no money. The choices are items whose sell prices are
+// already documented above: ten parsnip seeds, three potatoes or four leeks.
 
 import { DE, SEASONS_DE } from './de.js';
 
-export const DAYS = [5, 10, 20]; // no festival falls on day 5, 10 or 20 of any season (https://stardewvalleywiki.com/Festivals)
+export const DAYS = [2, 5, 10, 20]; // no festival falls on day 2, 5, 10 or 20 of any season (https://stardewvalleywiki.com/Festivals)
 // since 1.3: letters for year 2 on (day 5), each waits for the sender's first letter
 export const YEAR_TWO = { spring3: 'spring', summer3: 'summer', fall3: 'fall', winter3: 'winter' };
+// since 1.4: the welcome letter, the only letter on day 2 and the only one without PLAYER_HAS_MET
+export const WELCOME = 'welcome';
 export const MAX_VALUE = 300;
 
 // sell prices (base quality) from the item pages on the wiki
@@ -179,6 +192,15 @@ export const PACKAGES = {
     items: [['(O)174', 3], ['(O)436', 1], ['(O)306', 1]],
     text: "Dear @,^^Your second winter in the valley! The animals and I have settled in for the cold, and they've been generous lately, so I put a little extra aside for you.^^Don't forget to bring your own animals in when the wind turns sharp.^^   -Marnie",
     title: 'A Second Winter Parcel From Marnie'
+  },
+  // since 1.4: the welcome parcel, on the second morning of a new farm (first year only)
+  welcome: {
+    season: 'spring',
+    day: 2,
+    from: 'Lewis',
+    items: [['(O)472', 10], ['(O)192', 3], ['(O)20', 4]],
+    text: "Dear @,^^Welcome to Pelican Town! It has been a long time since anyone lived on that old farm, and the whole town is glad to see a light in the window again.^^Every newcomer gets a little something from the town to help with the first days, so here is yours. If you need anything, my door is always open.^^   -Lewis",
+    title: 'A Welcome Parcel From Lewis'
   }
 };
 
@@ -195,12 +217,15 @@ export default async function ({ items, npcs }) {
     const { season } = p;
     if (!SEASONS_DE[season]) throw new Error(`${key}: unknown season ${season}`);
     const first = YEAR_TWO[key];
+    const welcome = key === WELCOME;
     if ((p.day === 5) !== Boolean(first)) throw new Error(`${key}: day 5 is for the year-two letters only`);
+    if ((p.day === 2) !== welcome) throw new Error(`${key}: day 2 is for the welcome letter only`);
+    if (welcome && season !== 'spring') throw new Error(`${key}: the welcome letter comes in spring of year 1`);
     if (first && (PACKAGES[first]?.from !== p.from || PACKAGES[first].season !== season)) throw new Error(`${key}: a year-two letter comes from the sender of the first ${season} letter`);
     if (!DAYS.includes(p.day)) throw new Error(`${key}: day ${p.day} is not one of ${DAYS.join(', ')}`);
     if (slots.has(`${season} ${p.day}`)) throw new Error(`${key}: two letters on ${season} ${p.day}`);
     slots.add(`${season} ${p.day}`);
-    if (!new RegExp(`^${season}\\d*$`).test(key)) throw new Error(`${key}: the key must start with its season`);
+    if (!welcome && !new RegExp(`^${season}\\d*$`).test(key)) throw new Error(`${key}: the key must start with its season`);
     if (!npcs.npcs[p.from]) throw new Error(`${p.from} is not in npcs.json`);
     if (npcs.npcs[p.from].island) throw new Error(`${p.from} lives on Ginger Island`);
     if (!p.text.includes(`-${p.from}`) && !p.text.includes(`, ${p.from}`)) throw new Error(`${key}: the letter is not signed by ${p.from}`);
@@ -221,16 +246,18 @@ export default async function ({ items, npcs }) {
     if (!deText.startsWith('Hallo @')) throw new Error(`${key}: the German letter must greet the player ("Hallo @,")`);
     if (/\b(Sie|Ihnen|Ihr|Ihre)\b/.test(deText)) throw new Error(`${key}: German letters use the Du-form`);
     if (!new RegExp(`(-|\\s)${p.from}$`).test(deText)) throw new Error(`${key}: the German letter is not signed by ${p.from}`);
-    if (!deTitle.includes(SEASONS_DE[season]) || !deTitle.endsWith(` ${p.from}`)) throw new Error(`${key}: the German title must name ${SEASONS_DE[season]} and ${p.from}`);
+    if (!deTitle.includes(welcome ? 'Willkommen' : SEASONS_DE[season]) || !deTitle.endsWith(` ${p.from}`)) throw new Error(`${key}: the German title must name ${welcome ? 'Willkommen' : SEASONS_DE[season]} and ${p.from}`);
     de[`letter.${key}`] = deText;
     de[`title.${key}`] = deTitle;
     mail[id] = `{{i18n:letter.${key}}}%item id ${parcel} %%[#]{{i18n:title.${key}}}`;
     triggers[id] = {
       Id: id,
       Trigger: 'DayStarted',
-      Condition: first
-        ? `SEASON_DAY ${season} ${p.day}, YEAR 2, PLAYER_HAS_MET Current ${p.from}, PLAYER_HAS_MAIL Current {{ModId}}_${cap(first)}`
-        : `SEASON_DAY ${season} ${p.day}, PLAYER_HAS_MET Current ${p.from}`,
+      Condition: welcome
+        ? `SEASON_DAY ${season} ${p.day}, YEAR 1 1`
+        : first
+          ? `SEASON_DAY ${season} ${p.day}, YEAR 2, PLAYER_HAS_MET Current ${p.from}, PLAYER_HAS_MAIL Current {{ModId}}_${cap(first)}`
+          : `SEASON_DAY ${season} ${p.day}, PLAYER_HAS_MET Current ${p.from}`,
       Actions: [`AddMail Current ${id} Now`]
     };
   }
@@ -241,7 +268,7 @@ export default async function ({ items, npcs }) {
       Format: '2.9.0',
       Changes: [
         { LogName: 'Care package letters', Action: 'EditData', Target: 'Data/mail', Entries: mail },
-        { LogName: 'Send a parcel on day 10 and day 20 of each season, and on day 5 from year 2 on', Action: 'EditData', Target: 'Data/TriggerActions', Entries: triggers }
+        { LogName: 'Send a parcel on day 10 and day 20 of each season, on day 5 from year 2 on, and a welcome parcel on spring 2 of year 1', Action: 'EditData', Target: 'Data/TriggerActions', Entries: triggers }
       ]
     },
     'i18n/default.json': i18n,

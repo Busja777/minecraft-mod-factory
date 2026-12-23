@@ -17,6 +17,9 @@
 // revisions here). The new letters name no item and no place either.
 // 1.3: the year-two letters of Evelyn, Gus, Caroline and Marnie, same rules; "die Kneipe" as above,
 // George as above. No item names (the parcel stays a surprise).
+// 1.4: Lewis's welcome letter, same rules; "Bürgermeister" (mayor) in the signature,
+// "Pelikan Stadt" for Pelican Town (German name as documented in Joja Junk Mail's de.js, Pelican Town
+// rev 192583). The title names "Willkommen" instead of a season.
 
 // season → [German letter text (signed), title]
 export const DE = {
@@ -45,7 +48,10 @@ export const DE = {
   fall3: ['Hallo @,^^der Herbst ist wieder da, meine liebste Zeit für eine warme Tasse und einen ruhigen Nachmittag. Mein kleiner Garten hat dieses Jahr gut getragen, also habe ich dir etwas davon eingepackt.^^Wenn du mal bei einem Tee plaudern möchtest, weißt du ja, wo du mich findest.^^   -Caroline',
     'Ein zweites Herbstpaket von Caroline'],
   winter3: ['Hallo @,^^dein zweiter Winter im Tal! Die Tiere und ich haben uns auf die Kälte eingestellt, und sie waren in letzter Zeit fleißig, also habe ich dir ein bisschen extra beiseitegelegt.^^Vergiss nicht, deine eigenen Tiere hereinzuholen, wenn der Wind scharf wird.^^   -Marnie',
-    'Ein zweites Winterpaket von Marnie']
+    'Ein zweites Winterpaket von Marnie'],
+  // since 1.4: the welcome letter
+  welcome: ['Hallo @,^^willkommen in Pelikan Stadt! Auf der alten Farm hat schon lange niemand mehr gewohnt, und die ganze Stadt freut sich, dass dort wieder Licht im Fenster brennt.^^Jeder Neuankömmling bekommt von der Stadt eine Kleinigkeit für die ersten Tage, und hier ist deine. Wenn du etwas brauchst, meine Tür steht dir immer offen.^^   -Bürgermeister Lewis',
+    'Ein Willkommenspaket von Lewis']
 };
 
 // season → its German name (Jahreszeiten, de 29775); every title names it

@@ -1,6 +1,6 @@
 {
   "name": "Seasonal Care Packages",
-  "description": "Twice a season a friendly villager mails you a small parcel of seasonal goods, and from year two a few more.",
+  "description": "Twice a season a friendly villager mails you a small parcel of seasonal goods, from year two a few more, and the mayor welcomes every new farmer.",
   "uniqueId": "SevEvolution.SeasonalCarePackages",
   "minimumApiVersion": "4.4.0",
   "contentPatcher": "2.9.0",
