@@ -102,7 +102,7 @@
         "media/v1.2-skins.png"
       ],
       "fileId": 9703541,
-      "publishedAt": "2026-11-19T18:05:43.110Z",
+      "publishedAt": "2026-11-19T18:05:42.870Z",
       "changelog": "## V1.2\n\n2 new skins join the pack: Neon Shogun and Cursed Marionette.\n\nA Neon Shogun in gold armour with a crimson seal on his chest has come to claim the fallen. A pale Cursed Marionette with white doll eyes follows close behind.\n\nNew skins:\n- **Neon Shogun** — The new lord of the lost, gold-trimmed armour and a crimson seal burning on his chest, gathering every fallen ninja under one banner.\n- **Cursed Marionette** — A pale puppet with mismatched white eyes that walks beside the Shogun, moving without anyone pulling its strings.\n\nThis download contains all 8 skins of the pack, so new players get everything in one file.\n\n![V1.2 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/the-last-ninjas/media/v1.2-skins.png)\n",
       "manual": false
     },
@@ -130,15 +130,17 @@
           "story": "Nobody hears him coming; the blue light just rises around your feet like water, and then he is already behind you."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Glow_Ninja_Pack_V1_3_Complete.mcpack",
+      "status": "published",
       "note": "The Neon Shogun does not walk alone any more: three guards answer his banner, a pink blade, a lantern bearer and a ninja who moves like the tide.",
       "media": [
         "media/v1.3-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10584299,
+      "publishedAt": "2026-12-24T19:17:33.745Z",
+      "forged": true,
+      "changelog": "## V1.3 — The Shogun's Guard\n\n3 new skins join the pack: Sakura Blade, Iron Lantern and Tide Walker.\n\nThe Neon Shogun does not walk alone any more: three guards answer his banner, a pink blade, a lantern bearer and a ninja who moves like the tide.\n\nNew skins:\n- **Sakura Blade** — She trained under the cherry trees that burned with the dojo, and her blade still leaves pink petals of light in the air.\n- **Iron Lantern** — He carries the last flame of the dojo inside his chest, a ring of amber light that guides the lost through the dark.\n- **Tide Walker** — Nobody hears him coming; the blue light just rises around your feet like water, and then he is already behind you.\n\nThis download contains all 11 skins of the pack, so new players get everything in one file.\n\n![V1.3 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/the-last-ninjas/media/v1.3-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -212,7 +214,15 @@
     "26.0.02",
     "26.0",
     "26.3",
-    "26.10"
+    "26.10",
+    "26.11",
+    "26.12",
+    "26.20",
+    "26.13",
+    "26.30",
+    "26.40",
+    "26.50",
+    "26.60"
   ],
   "logoPrompt": "Square logo, a single blocky Minecraft-style ninja figure (Shadow Ninja) in an all-black pixelated suit, a glowing teal-cyan visor slit across the eyes, thin teal neon lines on the chest, shoulders and belt, and a teal glowing stripe along the bottom of the feet, dramatic teal rim light and soft bloom, deep dark navy-black background with faint mist, low-angle heroic pose, high contrast, no text",
   "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style ninja figures standing side by side in all-black pixelated armour: on the left the Shadow Ninja with a teal-cyan visor slit and thin teal glowing lines on chest and feet; in the centre the Neon Shogun with gold-amber glowing helmet crest, gold eye slit, gold stripes on arms and legs and a glowing crimson-red emblem on the chest; on the right the Oni Ninja with two blood-red glowing eyes and red glowing marks on the chest and a red stripe at the feet. Background: a burned Japanese dojo at night under a dark moonlit sky, drifting embers and fog, neon glow reflecting on wet stone. Big stylised glowing title text \"THE LAST NINJAS\" across the top in Japanese-brush-inspired neon letters.",
