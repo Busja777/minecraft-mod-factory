@@ -15,6 +15,6 @@ export const CONFIG_DE = {
   Surcharge: {
     name: 'Aufpreis außerhalb der Saison',
     description: 'Aufpreis in Prozent für Saat, die Pierre und Sandy außerhalb ihrer Saison verkaufen. Gepflanzt wächst sie trotzdem nur in ihrer eigenen Saison.',
-    values: { 25: '+25 %', 50: '+50 %', 100: '+100 % (doppelter Preis)' }
+    values: { 0: '+0 % (normaler Preis)', 25: '+25 %', 50: '+50 %', 100: '+100 % (doppelter Preis)' }
   }
 };

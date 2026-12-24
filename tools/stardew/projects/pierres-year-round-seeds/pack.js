@@ -1,5 +1,6 @@
 // Pierre's Year-Round Seeds: Pierre also sells the seeds of the other seasons, at a surcharge the
-// player picks in the Content Patcher config (+25 %, +50 % = default, +100 %). Since 1.1 Sandy's
+// player picks in the Content Patcher config (+0 % since 1.3, +25 %, +50 % = default, +100 %).
+// Since 1.1 Sandy's
 // Oasis shop does the same for her seasonal seeds, with the same surcharge setting. Crops still
 // only grow in their own season: the pack does not touch Data/Crops or anything else.
 //
@@ -31,6 +32,10 @@
 //   all keys optional, not case-sensitive) and picks the file of the game language
 //   (translations.md). The ConfigSchema Description stays as it was and is also the English
 //   description text.
+// - 1.3, surcharge 0: a fourth AllowValues value "0" for relaxed saves; priceWith(base, 0) is the
+//   in-season price, so out-of-season seeds cost the same as in their own season. Same entries,
+//   same IDs and conditions as the other values; only Price differs. The default stays 50 and every
+//   older value is still allowed, so a saved setting carries over.
 //
 // Seeds and in-season prices: https://stardewvalleywiki.com/Pierre%27s_General_Store (Spring, Summer
 // and Fall Stock, revision 195226). Pierre sells no seasonal seeds in winter; Strawberry Seeds
@@ -98,7 +103,7 @@ export const SHOPS = {
 };
 
 // Config values (percent, as Content Patcher compares them as text).
-export const SURCHARGES = ['25', '50', '100'];
+export const SURCHARGES = ['0', '25', '50', '100'];
 export const DEFAULT = '50';
 const SEASONS = ['spring', 'summer', 'fall', 'winter'];
 
@@ -118,7 +123,7 @@ export const CONFIG = {
 export const CONFIG_TEXT = {
   Surcharge: {
     name: 'Out-of-season surcharge',
-    values: { 25: '+25 %', 50: '+50 %', 100: '+100 % (double price)' }
+    values: { 0: '+0 % (normal price)', 25: '+25 %', 50: '+50 %', 100: '+100 % (double price)' }
   }
 };
 
@@ -146,6 +151,9 @@ export default async function ({ items }) {
   const idOf = {};
   for (const [id, name] of Object.entries(items.items)) if (/^\(O\)/.test(id)) idOf[name] = id;
   if (!SURCHARGES.includes(DEFAULT)) throw new Error(`default ${DEFAULT} is not an allowed value`);
+  if (SURCHARGES.some(v => !/^(0|[1-9]\d*)$/.test(v))) throw new Error('surcharges must be whole non-negative percent values');
+  if (new Set(SURCHARGES).size !== SURCHARGES.length) throw new Error('a surcharge value appears twice');
+  if (priceWith(80, '0') !== 80) throw new Error('+0 % must keep the in-season price');
   for (const { seeds } of Object.values(SHOPS)) {
     for (const [name, [seasons, price]] of Object.entries(seeds)) {
       if (!idOf[name]) throw new Error(`${name} is not in items.json`);
