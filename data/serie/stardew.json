@@ -112,9 +112,9 @@
       "art": "CP",
       "was": "Saat ganzjährig, Aufpreis einstellbar",
       "updates": [
-        "Aufpreis-Stufe 0 % für entspannte Spielstände",
         "Feinschliff nach Kommentaren",
-        "Balance nach Kommentaren"
+        "Balance nach Kommentaren",
+        "Erdbeersamen nach dem Eierfest bei Pierre (nur wenn Bedingung und Preis aus Modding:Shops belegt sind, nicht raten)"
       ],
       "banner": {
         "from": "chatgpt",
