@@ -631,15 +631,20 @@
     "cfName": "Yubi's Easter Skins",
     "projectId": 1496747,
     "status": "published",
-    "version": "1.1",
-    "lastPublishedAt": "2026-11-20T20:45:31.400Z",
-    "nextUpdateDue": "2026-12-15T04:16:07.409Z",
-    "updateCount": 1,
+    "version": "1.2",
+    "lastPublishedAt": "2026-12-25T18:16:45.078Z",
+    "nextUpdateDue": "2027-01-20T05:38:42.327Z",
+    "updateCount": 2,
     "files": [
       {
         "fileId": 9722275,
         "version": "1.1",
         "uploadedAt": "2026-11-20T20:45:31.400Z"
+      },
+      {
+        "fileId": 10605529,
+        "version": "1.2",
+        "uploadedAt": "2026-12-25T18:16:45.078Z"
       }
     ],
     "game": "bedrock"

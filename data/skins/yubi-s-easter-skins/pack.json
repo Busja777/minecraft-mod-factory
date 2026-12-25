@@ -81,7 +81,7 @@
         "media/v1.1-skins.png"
       ],
       "fileId": 9722275,
-      "publishedAt": "2026-11-20T20:45:31.400Z",
+      "publishedAt": "2026-11-20T20:45:30.953Z",
       "forged": true,
       "changelog": "## V1.1 — The Great Egg Hunt\n\n3 new skins join the pack: Egg Hunter, Eggshell Knight and Spring Lamb.\n\nThe sun is up and the eggs are hidden: a young egg hunter with a full basket, a knight in painted eggshell armour and a little spring lamb join the Easter crowd.\n\nNew skins:\n- **Egg Hunter** — She was first out of the door on Easter morning, and her basket is already so full of painted eggs that she has to carry it with both hands.\n- **Eggshell Knight** — He guards the hidden eggs in armour painted like the finest Easter egg, and the zigzag on his helmet is his family crest.\n- **Spring Lamb** — She was born on the first warm morning of spring, and the pink ribbon and the little golden bell were a present from the whole meadow.\n\nThis download contains all 7 skins of the pack, so new players get everything in one file.\n\n![V1.1 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/yubi-s-easter-skins/media/v1.1-skins.png)\n",
       "manual": false
@@ -110,15 +110,17 @@
           "story": "He is the busiest bee in the Easter garden and still finds time to dip into the honey pot, which is why there is always a sticky drop on his hood."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Easter_Skin_Pack_V1_2_Complete.mcpack",
+      "status": "published",
       "note": "Spring has reached the vegetable patch and the flower beds: a carrot pulled fresh from the soil, a tulip in full bloom and a busy honey bee come out to play.",
       "media": [
         "media/v1.2-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10605529,
+      "publishedAt": "2026-12-25T18:16:45.078Z",
+      "forged": true,
+      "changelog": "## V1.2 — The Garden Wakes Up\n\n3 new skins join the pack: Carrot Patch, Tulip Bloom and Honey Bee.\n\nSpring has reached the vegetable patch and the flower beds: a carrot pulled fresh from the soil, a tulip in full bloom and a busy honey bee come out to play.\n\nNew skins:\n- **Carrot Patch** — He was the biggest carrot in the Easter garden until the bunnies tried to pull him up, so he simply climbed out by himself, soil still on his boots.\n- **Tulip Bloom** — She sleeps curled up in a tulip bud all winter, and on the first sunny day of spring the red petals open around her face like a bonnet.\n- **Honey Bee** — He is the busiest bee in the Easter garden and still finds time to dip into the honey pot, which is why there is always a sticky drop on his hood.\n\nThis download contains all 10 skins of the pack, so new players get everything in one file.\n\n![V1.2 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/yubi-s-easter-skins/media/v1.2-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F3",
@@ -208,7 +210,15 @@
     "26.0.02",
     "26.0",
     "26.3",
-    "26.10"
+    "26.10",
+    "26.11",
+    "26.12",
+    "26.20",
+    "26.13",
+    "26.30",
+    "26.40",
+    "26.50",
+    "26.60"
   ],
   "logoPrompt": "Square logo: a blocky Minecraft-style Chocolate Knight figure in dark brown cocoa-textured armour with shiny gold bands across the chest, waist and helmet visor, decorated with pastel candy gems in pink, mint green and lavender, standing heroically with a warm golden glow around the gold trim and soft pastel sparkles, dark navy background, dramatic lighting, no text.",
   "coverPrompt": "Wide cinematic cover: three blocky Minecraft-style characters side by side in a misty spring meadow at sunrise, with pastel painted eggs hidden in the grass and blossoming trees behind them. Left: the Easter Bunny in a white bunny hood with pink-lined ears and a pink face, a lavender top and light blue trousers. Centre: the Chocolate Knight in dark brown chocolate armour with gold bands and pink, mint green and lavender candy gems. Right: the Baby Chick in a bright yellow chick costume with an orange beak, white collar and orange legs. Soft golden-pink light. Big stylised pastel letters across the top read \"Yubi's Easter Skins\".",
