@@ -94,7 +94,7 @@
         "media/v1.1-skins.png"
       ],
       "fileId": 9779293,
-      "publishedAt": "2026-11-23T20:05:22.369Z",
+      "publishedAt": "2026-11-23T20:05:21.967Z",
       "sourceMcpack": "OpasPack.mcpack",
       "changelog": "## V1.1\n\n4 new skins join the pack: Grandpa Gunter, Grandpa Heinz, Grandpa Leopold and Grandpa Walter.\n\nWhen winter came, four more chairs turned up by the fire. Gunter, Heinz, Leopold and Walter join the circle, bringing goggles, glasses and one very festive sweater.\n\nNew skins:\n- **Grandpa Gunter** — Grandpa Gunter has white hair, rosy cheeks and purple overalls with a teal collar, and he smiles like he knows your secrets.\n- **Grandpa Heinz** — Grandpa Heinz wears a brown jacket, grey trousers and a neat grey moustache, and he still walks the old roads every dawn.\n- **Grandpa Leopold** — Grandpa Leopold hides behind dark goggles and a full white beard, and his green robe with its golden collar smells of potions.\n- **Grandpa Walter** — Grandpa Walter shows up every winter in his red snowflake sweater, cheeks rosy, with presents nobody remembers wishing for.\n\nThis download contains all 9 skins of the pack, so new players get everything in one file.\n\n![V1.1 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/old-grandpa-skinpack/media/v1.1-skins.png)\n",
       "manual": false
@@ -123,15 +123,17 @@
           "story": "Grandpa Desmond keeps a pencil behind his ear and sawdust in his white beard, and every chair around the well was built by his hands."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Grandpa_Skin_Pack_V1_2_Complete.mcpack",
+      "status": "published",
       "note": "Spring brings three more grandpas to the bench by the well, and every one of them brought his hobby along: a fishing rod, a garden trowel and a carpenter's pencil.",
       "media": [
         "media/v1.2-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10630371,
+      "publishedAt": "2026-12-26T18:10:52.540Z",
+      "forged": true,
+      "changelog": "## V1.2 — The Hobby Bench\n\n3 new skins join the pack: Grandpa Bernard, Grandpa Alfredo and Grandpa Desmond.\n\nSpring brings three more grandpas to the bench by the well, and every one of them brought his hobby along: a fishing rod, a garden trowel and a carpenter's pencil.\n\nNew skins:\n- **Grandpa Bernard** — Grandpa Bernard wears a bucket hat full of fishing lures and a vest with a pocket for every bait, and the fish he caught grows a little bigger every time he tells it.\n- **Grandpa Alfredo** — Grandpa Alfredo grows the biggest tomatoes in the village under his wide straw hat, and his green apron always has one more seed packet in the pocket for you.\n- **Grandpa Desmond** — Grandpa Desmond keeps a pencil behind his ear and sawdust in his white beard, and every chair around the well was built by his hands.\n\nThis download contains all 12 skins of the pack, so new players get everything in one file.\n\n![V1.2 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/old-grandpa-skinpack/media/v1.2-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F2",
@@ -180,7 +182,15 @@
     "26.0.02",
     "26.0",
     "26.3",
-    "26.10"
+    "26.10",
+    "26.11",
+    "26.12",
+    "26.20",
+    "26.13",
+    "26.30",
+    "26.40",
+    "26.50",
+    "26.60"
   ],
   "logoPrompt": "Square logo of a blocky Minecraft-style elderly grandpa figure with grey hair, a big bushy grey beard and moustache, green eyes, a red shirt and dark trousers, in a warm dramatic rim light like a lantern glow, against a dark navy background, pixel-art textures, cinematic lighting, no text",
   "coverPrompt": "Wide cinematic cover showing three blocky Minecraft-style grandpa figures side by side: on the left, a grandpa with grey hair, green eyes, a teal shirt and purple trousers; in the middle, a grandpa with white bushy hair, blue eyes, a grey moustache, a green shirt and dark brown trousers; on the right, a grandpa with white hair, rosy cheeks, a grey moustache, a red Christmas sweater with white snowflake patterns and grey trousers. They stand in a cozy Minecraft village at sunset with warm lanterns and a wooden bench. Big stylised blocky title text reads \"Old Grandpa Skinpack\"",
