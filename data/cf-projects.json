@@ -171,15 +171,20 @@
     "cfName": "StoneAge Glowing",
     "projectId": 1509298,
     "status": "published",
-    "version": "1.1",
-    "lastPublishedAt": "2026-11-24T18:52:31.333Z",
-    "nextUpdateDue": "2026-12-20T09:40:02.640Z",
-    "updateCount": 1,
+    "version": "1.2",
+    "lastPublishedAt": "2026-12-27T19:30:43.214Z",
+    "nextUpdateDue": "2027-01-21T07:33:35.590Z",
+    "updateCount": 2,
     "files": [
       {
         "fileId": 9796721,
         "version": "1.1",
         "uploadedAt": "2026-11-24T18:52:31.333Z"
+      },
+      {
+        "fileId": 10658775,
+        "version": "1.2",
+        "uploadedAt": "2026-12-27T19:30:43.214Z"
       }
     ],
     "game": "bedrock"

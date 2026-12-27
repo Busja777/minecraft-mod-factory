@@ -69,7 +69,7 @@
         "media/v1.1-skins.png"
       ],
       "fileId": 9796721,
-      "publishedAt": "2026-11-24T18:52:31.333Z",
+      "publishedAt": "2026-11-24T18:52:31.130Z",
       "changelog": "## V1.1\n\n3 new skins join the pack: Lightning Chief, Blood Shaman and Spirit Warrior.\n\nThree new warriors join the tribe: the yellow-lit Lightning Chief, the blood-red Blood Shaman and the violet-visored Spirit Warrior.\n\nNew skins:\n- **Lightning Chief** — Lightning Chief rules the tribe with yellow lightning crackling across his mask and shoulders, a chief struck by the storm and left standing.\n- **Blood Shaman** — Blood Shaman paints his oaths in glowing red, and the stone drinks every one of them.\n- **Spirit Warrior** — Behind a solid violet visor, Spirit Warrior hears the voices of fallen warriors whispering through the purple seams of his armour.\n\nThis download contains all 5 skins of the pack, so new players get everything in one file.\n\n![V1.1 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/stoneage-glowing/media/v1.1-skins.png)\n",
       "manual": false
     },
@@ -97,14 +97,16 @@
           "story": "Shadow Wolf moves unseen through the night, only his bone-white markings betraying the hunter inside the shadow."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Glow_Stone_Age_Pack_V1_2_Complete.mcpack",
+      "status": "published",
       "note": "From ice, swamp and shadow come Ice Hunter, Venom Hexer and Shadow Wolf, glowing pale blue, toxic green and bone white.",
       "media": [
         "media/v1.2-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null
+      "fileId": 10658775,
+      "publishedAt": "2026-12-27T19:30:43.214Z",
+      "changelog": "## V1.2\n\n3 new skins join the pack: Ice Hunter, Venom Hexer and Shadow Wolf.\n\nFrom ice, swamp and shadow come Ice Hunter, Venom Hexer and Shadow Wolf, glowing pale blue, toxic green and bone white.\n\nNew skins:\n- **Ice Hunter** — Ice Hunter stalks the frozen ridges, his pale ice-blue visor glinting like a glacier at dawn.\n- **Venom Hexer** — Venom Hexer brews his venom in the swamps, and its toxic green glow now seeps from every joint of his armour.\n- **Shadow Wolf** — Shadow Wolf moves unseen through the night, only his bone-white markings betraying the hunter inside the shadow.\n\nThis download contains all 8 skins of the pack, so new players get everything in one file.\n\n![V1.2 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/stoneage-glowing/media/v1.2-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "U3",
@@ -205,7 +207,15 @@
     "26.0.02",
     "26.0",
     "26.3",
-    "26.10"
+    "26.10",
+    "26.11",
+    "26.12",
+    "26.20",
+    "26.13",
+    "26.30",
+    "26.40",
+    "26.50",
+    "26.60"
   ],
   "logoPrompt": "Square logo, a single blocky Minecraft-style stone-age shaman in pitch-black segmented stone armour, glowing cyan light lines tracing the mask, chest plates, arm edges and boot rims, intense cyan glow radiating into a dark smoky background, dramatic low-angle lighting, faint drifting light particles, no text.",
   "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style stone-age warriors standing side by side in pitch-black segmented stone armour: left with glowing orange light lines on mask, chest and boots, center with glowing cyan light lines, right with glowing violet-purple lines and a solid purple visor. Background: a dark prehistoric valley at night with jagged cliffs, a huge pale moon, embers and mist. Big stylised glowing stone-carved title letters reading \"StoneAge Glowing\" across the top.",
