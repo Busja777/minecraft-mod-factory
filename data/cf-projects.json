@@ -286,15 +286,20 @@
     "cfName": "Arabic Knights",
     "projectId": 1511857,
     "status": "published",
-    "version": "1.1",
-    "lastPublishedAt": "2026-11-26T17:25:43.911Z",
-    "nextUpdateDue": "2026-12-22T07:09:04.918Z",
-    "updateCount": 1,
+    "version": "1.2",
+    "lastPublishedAt": "2026-12-29T19:06:55.679Z",
+    "nextUpdateDue": "2027-01-24T08:47:33.839Z",
+    "updateCount": 2,
     "files": [
       {
         "fileId": 9830741,
         "version": "1.1",
         "uploadedAt": "2026-11-26T17:25:43.911Z"
+      },
+      {
+        "fileId": 10715925,
+        "version": "1.2",
+        "uploadedAt": "2026-12-29T19:06:55.679Z"
       }
     ],
     "game": "bedrock"
