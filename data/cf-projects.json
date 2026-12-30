@@ -151,15 +151,20 @@
     "cfName": "Medival Rome",
     "projectId": 1512775,
     "status": "published",
-    "version": "1.1",
-    "lastPublishedAt": "2026-11-27T19:39:43.745Z",
-    "nextUpdateDue": "2026-12-22T15:32:32.793Z",
-    "updateCount": 1,
+    "version": "1.2",
+    "lastPublishedAt": "2026-12-30T17:10:50.178Z",
+    "nextUpdateDue": "2027-01-24T11:22:42.899Z",
+    "updateCount": 2,
     "files": [
       {
         "fileId": 9854497,
         "version": "1.1",
         "uploadedAt": "2026-11-27T19:39:43.745Z"
+      },
+      {
+        "fileId": 10743555,
+        "version": "1.2",
+        "uploadedAt": "2026-12-30T17:10:50.178Z"
       }
     ],
     "game": "bedrock"
