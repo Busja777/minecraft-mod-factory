@@ -266,7 +266,7 @@
       "slug": "camp-cooking",
       "name": "Camp Cooking",
       "art": "CP",
-      "was": "6 neue Rezepte mit eigenen Bildern",
+      "was": "6 neue Rezepte mit eigenen Bildern. ZURÜCKGESTELLT (31.12., Nacht-Sitzung): Die neuen Gerichte brauchen eigene Gegenstandsbilder, die die Nacht-Sitzung nicht malen darf (keine Bilder); Bilder vorhandener Gerichte wiederzuverwenden wäre ein anderes Projekt. Erst bauen, wenn die Sprites von woanders kommen.",
       "updates": [
         "Wintersuppen",
         "Fest-Snacks",
@@ -466,7 +466,7 @@
       "slug": "gentle-bundles",
       "name": "Gentle Bundles",
       "art": "CP",
-      "was": "Leichtere Bündel im Gemeindezentrum (höchstes Fehlerrisiko der Reihe)",
+      "was": "Leichtere Bündel im Gemeindezentrum (höchstes Fehlerrisiko der Reihe). ZURÜCKGESTELLT (31.12., Nacht-Sitzung): Im Repo liegen keine Referenzdaten für `Data/Bundles` (nur items.json und npcs.json), und Modding:Bundles ist aus der Cloud nicht erreichbar. Schlüssel, Format und das Verhalten in bestehenden Spielständen lassen sich so nicht belegen, und ein Fehler kann das Gemeindezentrum eines Spielstands beschädigen. Erst bauen, wenn die Bündel-Daten in tools/stardew/data/ liegen (Werkzeug, dein Wort).",
       "updates": [
         "Stufen",
         "Remix-Bündel",
