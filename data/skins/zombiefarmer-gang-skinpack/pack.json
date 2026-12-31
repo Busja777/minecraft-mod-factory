@@ -126,7 +126,7 @@
         "media/v1.2-skins.png"
       ],
       "fileId": 9873511,
-      "publishedAt": "2026-11-28T17:20:36.459Z",
+      "publishedAt": "2026-11-28T17:20:36.233Z",
       "forged": true,
       "changelog": "## V1.2 — Harvest Moon\n\n3 new skins join the pack: Zombie Farmer Pumpkin, Zombie Farmer Scarecrow and Zombie Farmer Beekeeper.\n\nWhen the harvest moon rises over the fields, three new farmers join the gang: one who grew a little too close to his pumpkins, one who guards the crows instead of scaring them, and one who keeps bees and regrets it.\n\nNew skins:\n- **Zombie Farmer Pumpkin** — He fell asleep in the pumpkin patch on harvest night and woke up carved, glowing and grinning, and honestly he likes it better this way.\n- **Zombie Farmer Scarecrow** — The crows took pity on the old scarecrow, so now he stands in the cornfield with button eyes and a stitched smile and lets them eat whatever they like.\n- **Zombie Farmer Beekeeper** — He lifted his veil for just one second to smell the honey, and the bees have been reminding him of it ever since.\n\nThis download contains all 12 skins of the pack, so new players get everything in one file.\n\n![V1.2 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/zombiefarmer-gang-skinpack/media/v1.2-skins.png)\n",
       "manual": false
@@ -155,15 +155,17 @@
           "story": "He spent one hot summer rolling in the mud with the pigs, and when the mud finally dried he came out pink, snouted and with a curly little tail."
         }
       ],
-      "mcpack": null,
-      "status": "due",
+      "mcpack": "Zombie_Farmer_Skin_Pack_V1_3_Complete.mcpack",
+      "status": "published",
       "note": "The animals on the farm got tired of being chased, so the gang made friends with them instead: one farmer moved into a cow costume, one lets a chicken nest on his head, and one simply became a pig.",
       "media": [
         "media/v1.3-skins.png"
       ],
-      "fileId": null,
-      "publishedAt": null,
-      "forged": true
+      "fileId": 10778803,
+      "publishedAt": "2026-12-31T18:45:10.925Z",
+      "forged": true,
+      "changelog": "## V1.3 — The Barnyard Gang\n\n3 new skins join the pack: Zombie Farmer Cow, Zombie Farmer Chicken and Zombie Farmer Pig.\n\nThe animals on the farm got tired of being chased, so the gang made friends with them instead: one farmer moved into a cow costume, one lets a chicken nest on his head, and one simply became a pig.\n\nNew skins:\n- **Zombie Farmer Cow** — The herd only listens to one of their own, so he zipped himself into a spotted cow suit, horns and all, and has been chewing the same piece of wheat for a week.\n- **Zombie Farmer Chicken** — A brown hen chose his straw hair as the warmest nest on the farm, and he is far too scared of her beak to ever take it off.\n- **Zombie Farmer Pig** — He spent one hot summer rolling in the mud with the pigs, and when the mud finally dried he came out pink, snouted and with a curly little tail.\n\nThis download contains all 15 skins of the pack, so new players get everything in one file.\n\n![V1.3 skins](https://raw.githubusercontent.com/Busja777/minecraft-mod-factory/main/data/skins/zombiefarmer-gang-skinpack/media/v1.3-skins.png)\n",
+      "manual": false
     },
     {
       "stage": "F3",
@@ -209,7 +211,15 @@
     "26.0.02",
     "26.0",
     "26.3",
-    "26.10"
+    "26.10",
+    "26.11",
+    "26.12",
+    "26.20",
+    "26.13",
+    "26.30",
+    "26.40",
+    "26.50",
+    "26.60"
   ],
   "logoPrompt": "Square logo, a single blocky Minecraft-style zombie farmer with green pixel skin, dark hollow eyes and a small open mouth, wearing a flat golden-tan straw hat and brown overalls, standing at night in a moonlit field, dramatic rim light and faint green haze around him, deep dark navy background, no text.",
   "coverPrompt": "Wide cinematic cover, three blocky Minecraft-style zombie farmers standing side by side: on the left a green-skinned zombie in a flat golden-tan straw hat and brown overalls; in the middle a completely pale icy-blue zombie with light blue hat and blue clothes; on the right a green-skinned zombie in a black hat and dark grey armour with a red band across the chest and grey gauntlets. Behind them a moonlit haunted farm with crooked fences, a barn and rows of crops under fog. Big stylised blocky title letters reading \"Zombiefarmer Gang\" across the top.",
